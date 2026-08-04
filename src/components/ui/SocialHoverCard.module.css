@@ -1,0 +1,95 @@
+/* Social platform row — compact 6-icon design */
+
+.label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.28);
+  margin-bottom: 10px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.icon {
+  position: relative;
+  z-index: 2;
+  color: rgba(255, 255, 255, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.22s ease, transform 0.22s ease;
+}
+
+.btn:hover {
+  transform: translateY(-3px) scale(1.08);
+  border-color: transparent;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.btn:hover::before { opacity: 1; }
+
+.btn:hover .icon {
+  color: #fff;
+  transform: scale(1.1);
+}
+
+/* Instagram */
+.ig::before {
+  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285AEB 90%);
+}
+
+/* TikTok */
+.tt::before {
+  background: linear-gradient(135deg, #ff0050 0%, #010101 55%, #69c9d0 100%);
+}
+
+/* Facebook */
+.fb::before {
+  background: linear-gradient(135deg, #1877f2 0%, #0c5fcd 100%);
+}
+
+/* WhatsApp */
+.wa::before {
+  background: linear-gradient(135deg, #25d366 0%, #075e54 100%);
+}
+
+/* Snapchat — yellow, icon goes dark */
+.sc::before {
+  background: linear-gradient(135deg, #fffc00 0%, #f7c600 100%);
+}
+.sc:hover .icon { color: #111; }
+
+/* Pinterest */
+.pi::before {
+  background: linear-gradient(135deg, #e60023 0%, #ad081b 100%);
+}

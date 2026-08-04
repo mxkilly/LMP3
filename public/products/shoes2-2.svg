@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="400" height="500" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="p" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="32" stroke="white" stroke-width="0.6" stroke-opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="500" fill="#C8A080"/>
+  <rect width="400" height="500" fill="url(#p)"/>
+  <path d="M92 305 L138 195 C151 170 173 160 200 160 L252 160 C272 160 285 174 285 192 L285 218 L315 240 C336 253 342 275 330 293 L310 303 L270 308 Z" fill="white" fill-opacity="0.198"/><rect x="92" y="302" width="240" height="22" rx="4" fill="white" fill-opacity="0.126"/>
+  <rect x="0" y="444" width="400" height="56" fill="rgba(0,0,0,0.2)"/>
+  <line x1="158" y1="460" x2="242" y2="460" stroke="rgba(255,255,255,0.55)" stroke-width="0.8"/>
+  <text x="200" y="476" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" font-weight="700" fill="rgba(255,255,255,0.55)" text-anchor="middle" letter-spacing="5">LAMPSI</text>
+  <text x="200" y="492" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7.5" fill="rgba(255,255,255,0.38)" text-anchor="middle" letter-spacing="2.5">SANDALS ALT</text>
+</svg>

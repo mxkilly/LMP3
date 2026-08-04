@@ -1,0 +1,129 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+
+interface BannerSlide {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string;
+  mobileImageUrl: string | null;
+  link: string | null;
+  ctaText: string;
+  secondaryLink: string | null;
+  secondaryCtaText: string | null;
+}
+
+const FALLBACK_SLIDES: BannerSlide[] = [
+  {
+    id: "new-season", title: "New Season\nDropping Now", subtitle: "Bold styles for bold Ghanaians.",
+    ctaText: "Shop Women", link: "/category/women", secondaryCtaText: "Shop Men", secondaryLink: "/category/men",
+    imageUrl: "https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=1400&h=780&fit=crop&auto=format&q=80", mobileImageUrl: null,
+  },
+  {
+    id: "trending", title: "Trending in\nAccra", subtitle: "What Accra, Kumasi & Takoradi are wearing.",
+    ctaText: "Shop Trending", link: "/shop?sort=trending", secondaryCtaText: "Under GH₵100", secondaryLink: "/shop?maxPrice=100",
+    imageUrl: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1400&h=780&fit=crop&auto=format&q=80", mobileImageUrl: null,
+  },
+  {
+    id: "heritage", title: "Ankara &\nKente Vibes", subtitle: "Celebrate your roots. Ghana-inspired prints.",
+    ctaText: "Shop Ankara", link: "/category/ankara-inspired", secondaryCtaText: "Shop Kente", secondaryLink: "/category/kente-inspired",
+    imageUrl: "https://images.unsplash.com/photo-1509631179647-0177331693ae?w=1400&h=780&fit=crop&auto=format&q=80", mobileImageUrl: null,
+  },
+];
+
+function safeHref(href: string | null): string {
+  return href && (href.startsWith("/") || href.startsWith("https://")) ? href : "/shop";
+}
+
+export default function HeroBanner() {
+  const [slides, setSlides] = useState<BannerSlide[]>(FALLBACK_SLIDES);
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [autoplayMs, setAutoplayMs] = useState(5_500);
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadBanners() {
+      try {
+        const response = await fetch("/api/banners", { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("Unable to load banners");
+        const data = await response.json() as { banners?: BannerSlide[]; autoplayMs?: number };
+        if (data.banners?.length) setSlides(data.banners);
+        if (typeof data.autoplayMs === "number") setAutoplayMs(data.autoplayMs);
+      } catch {
+        // The curated fallback keeps the storefront usable if content is temporarily unavailable.
+      }
+    }
+    void loadBanners();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    setActive((current) => current % slides.length);
+  }, [slides.length]);
+
+  useEffect(() => {
+    if (reducedMotion || paused || slides.length < 2) return;
+    const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), autoplayMs);
+    return () => window.clearInterval(timer);
+  }, [autoplayMs, paused, reducedMotion, slides.length]);
+
+  const slide = slides[active];
+  if (!slide) return null;
+
+  return (
+    <section
+      className="relative h-[78vh] min-h-[520px] max-h-[820px] overflow-hidden bg-brand-black"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      aria-roledescription="carousel"
+      aria-label="Featured collections"
+    >
+      {slides.map((item, index) => (
+        <div key={item.id} className={`absolute inset-0 transition-opacity duration-700 ${index === active ? "opacity-100" : "opacity-0"}`} aria-hidden={index !== active}>
+          <Image src={item.imageUrl} alt="" fill priority={index === 0} className="object-cover object-top" sizes="100vw" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />
+          <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/70 to-transparent" />
+        </div>
+      ))}
+
+      <div className="relative z-10 container-store flex h-full flex-col justify-center">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={slide.id}
+            initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -12 }}
+            transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="max-w-2xl"
+          >
+            <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.38em] text-brand-pink">LAMPSI GH — Featured drop</p>
+            <h1 className="whitespace-pre-line text-5xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-6xl md:text-7xl">{slide.title}</h1>
+            {slide.subtitle && <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/75 sm:text-base">{slide.subtitle}</p>}
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href={safeHref(slide.link)} className="btn-pink px-8 py-3.5 text-xs sm:text-sm">{slide.ctaText}</Link>
+              {slide.secondaryLink && slide.secondaryCtaText && (
+                <Link href={safeHref(slide.secondaryLink)} className="border border-white/40 px-8 py-3.5 text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-white/10 sm:text-sm">
+                  {slide.secondaryCtaText}
+                </Link>
+              )}
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {slides.length > 1 && (
+        <div className="absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 gap-2">
+          {slides.map((item, index) => (
+            <button key={item.id} type="button" onClick={() => setActive(index)} className={`h-1 transition-all ${index === active ? "w-10 bg-brand-pink" : "w-3 bg-white/40 hover:bg-white/75"}`} aria-label={`Show slide ${index + 1}: ${item.title}`} aria-current={index === active} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

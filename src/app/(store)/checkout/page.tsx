@@ -1,0 +1,721 @@
+"use client";
+
+import { useEffect, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { useCart } from "@/context/CartContext";
+import { formatPrice, GHANA_REGIONS } from "@/lib/utils";
+import type { Product } from "@/types";
+
+// Load address autocomplete client-only (uses fetch + document APIs)
+const AddressAutocomplete = dynamic(
+  () => import("@/components/ui/AddressAutocomplete"),
+  {
+    ssr: false,
+    loading: () => (
+      <input
+        type="text"
+        className="input-field"
+        placeholder="e.g. 12 Osu Badu St, East Legon"
+      />
+    ),
+  }
+);
+
+const PAYSTACK_ENABLED = process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true";
+
+const PAYMENT_METHODS = [
+  { id: "cash", label: "Pay on Delivery", dot: "#15803D", dotText: "#fff", abbr: "₵", desc: "Cash or MoMo when your order arrives" },
+  ...(PAYSTACK_ENABLED
+    ? [{ id: "card", label: "Debit / Credit Card", dot: "#1C1917", dotText: "#fff", abbr: "▦", desc: "Online payment via Paystack" }]
+    : []),
+];
+
+const DELIVERY_METHODS = [
+  { id: "standard", label: "Standard Delivery", desc: "2-5 business days" },
+  { id: "express",  label: "Express (Accra only)", desc: "Same day or next day" },
+  { id: "pickup",   label: "Pickup Point", desc: "Collect from our Accra office" },
+];
+
+interface DeliveryFees {
+  delivery_standard: number;
+  delivery_express: number;
+  delivery_pickup: number;
+}
+
+const FEE_DEFAULTS: DeliveryFees = {
+  delivery_standard: 25,
+  delivery_express: 50,
+  delivery_pickup: 0,
+};
+
+const METHOD_FEE_KEY: Record<string, keyof DeliveryFees> = {
+  standard: "delivery_standard",
+  express:  "delivery_express",
+  pickup:   "delivery_pickup",
+};
+
+interface SavedAddress {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  city: string;
+  region: string;
+  isDefault: boolean;
+}
+
+export default function CheckoutPage() {
+  const { items, clearCart } = useCart();
+  const router = useRouter();
+
+  const [products, setProducts]         = useState<Record<string, Product>>({});
+  const [loading, setLoading]           = useState(true);
+  const [submitting, setSubmitting]     = useState(false);
+  const [error, setError]               = useState("");
+  const [fees, setFees]                 = useState<DeliveryFees>(FEE_DEFAULTS);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [userEmail, setUserEmail]       = useState("");
+
+  const [form, setForm] = useState({
+    name:           "",
+    email:          "",
+    phone:          "",
+    address:        "",
+    city:           "",
+    region:         "Greater Accra",
+    deliveryMethod: "standard",
+    paymentMethod:  "cash",
+    notes:          "",
+    couponCode:     "",
+  });
+
+  const [couponStatus, setCouponStatus] = useState<{
+    validating: boolean;
+    valid: boolean | null;
+    message: string;
+    discount: number;
+  }>({ validating: false, valid: null, message: "", discount: 0 });
+
+  const couponDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Fetch products, delivery fees, and user saved addresses on mount
+  useEffect(() => {
+    if (items.length === 0) {
+      router.replace("/cart");
+      return;
+    }
+    const ids = [...new Set(items.map((i) => i.productId))];
+    // Use allSettled so auth/addresses failures don't block product loading
+    Promise.allSettled([
+      Promise.all(ids.map((id) => fetch(`/api/products/${id}`).then((r) => r.json()))),
+      fetch("/api/settings").then((r) => r.json()),
+      fetch("/api/auth/me").then((r) => r.ok ? r.json() : null),
+      fetch("/api/account/addresses").then((r) => r.ok ? r.json() : null),
+    ]).then(([productsRes, settingsRes, meRes, addrRes]) => {
+        if (productsRes.status === "fulfilled") {
+          const map: Record<string, Product> = {};
+          (productsRes.value as { product?: Product }[]).forEach(({ product }) => {
+            if (product) map[product.id] = product;
+          });
+          setProducts(map);
+        }
+        if (settingsRes.status === "fulfilled") {
+          const s = settingsRes.value;
+          if (s && typeof s === "object") {
+            setFees({
+              delivery_standard: Number(s.delivery_standard) || FEE_DEFAULTS.delivery_standard,
+              delivery_express:  Number(s.delivery_express)  || FEE_DEFAULTS.delivery_express,
+              delivery_pickup:   Number(s.delivery_pickup)   ?? FEE_DEFAULTS.delivery_pickup,
+            });
+          }
+        }
+        const meData  = meRes.status  === "fulfilled" ? meRes.value  : null;
+        const addrData = addrRes.status === "fulfilled" ? addrRes.value : null;
+        if (meData?.user?.email) setUserEmail(meData.user.email);
+        if (addrData?.addresses?.length) {
+          const addrs: SavedAddress[] = addrData.addresses;
+          setSavedAddresses(addrs);
+          const def = addrs.find((a: SavedAddress) => a.isDefault) ?? addrs[0];
+          setForm((f) => ({
+            ...f,
+            name:    def.name    || f.name,
+            phone:   def.phone   || f.phone,
+            address: def.address || f.address,
+            city:    def.city    || f.city,
+            region:  def.region  || f.region,
+          }));
+        } else if (meData?.user) {
+          setForm((f) => ({ ...f, name: meData.user.name || f.name, email: meData.user.email || f.email }));
+        }
+      }).finally(() => setLoading(false));
+  }, [items, router]);
+
+  function update(field: string, value: string) {
+    setForm((f) => ({ ...f, [field]: value }));
+  }
+
+  function handleCouponChange(value: string) {
+    const code = value.toUpperCase().replace(/[^A-Z0-9\-_]/g, "");
+    update("couponCode", code);
+    setCouponStatus({ validating: false, valid: null, message: "", discount: 0 });
+    if (couponDebounceRef.current) clearTimeout(couponDebounceRef.current);
+    if (!code) return;
+    couponDebounceRef.current = setTimeout(() => {
+      setCouponStatus((s) => ({ ...s, validating: true }));
+      fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotal }),
+      })
+        .then((r) => r.json().then((d) => ({ ok: r.ok, ...d })))
+        .then((data) => {
+          if (data.ok) {
+            setCouponStatus({
+              validating: false,
+              valid: true,
+              message: data.description
+                ? `${data.description} — saving ${data.type === "PERCENTAGE" ? `${data.value}%` : `GH₵${data.discount.toFixed(2)}`}`
+                : `${data.type === "PERCENTAGE" ? `${data.value}% off` : `GH₵${data.discount.toFixed(2)} off`} applied!`,
+              discount: data.discount,
+            });
+          } else {
+            setCouponStatus({ validating: false, valid: false, message: data.error || "Invalid code", discount: 0 });
+          }
+        })
+        .catch(() => setCouponStatus({ validating: false, valid: false, message: "Could not validate coupon", discount: 0 }));
+    }, 600);
+  }
+
+  // Format Ghana phone as user types: 0XXX XXX XXX  or  +233 XX XXX XXXX
+  function handlePhoneChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const raw = e.target.value;
+    const digits = raw.replace(/\D/g, "");
+
+    let formatted = raw;
+    if (raw.startsWith("+233")) {
+      const rest = digits.slice(3, 12); // up to 9 digits after 233
+      const p = [rest.slice(0, 2), rest.slice(2, 5), rest.slice(5, 9)].filter(Boolean);
+      formatted = "+233 " + p.join(" ");
+    } else if (raw.startsWith("0") || (!raw.startsWith("+") && digits.startsWith("0"))) {
+      const d = digits.slice(0, 10);
+      const p = [d.slice(0, 4), d.slice(4, 7), d.slice(7, 10)].filter(Boolean);
+      formatted = p.join(" ");
+    } else if (raw === "+" || raw === "") {
+      formatted = raw;
+    }
+    update("phone", formatted);
+  }
+
+  // Auto-fill city + region from address autocomplete
+  function handleAddressSelect(_addr: string, city: string, region: string) {
+    if (city)   update("city", city);
+    if (region) update("region", region);
+  }
+
+  const deliveryFee = fees[METHOD_FEE_KEY[form.deliveryMethod]] ?? fees.delivery_standard;
+
+  const subtotal = items.reduce((sum, item) => {
+    const product = products[item.productId];
+    if (!product) return sum;
+    const variant = product.variants.find((v) => v.id === item.variantId);
+    return sum + (variant?.price ?? product.price) * item.quantity;
+  }, 0);
+
+  const couponDiscount = couponStatus.valid ? couponStatus.discount : 0;
+  const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setError("");
+
+    try {
+      const payload = {
+        ...form,
+        // Send undefined instead of empty string so server treats email as absent
+        email: form.email.trim() || undefined,
+        items: items.map((i) => ({
+          productId: i.productId,
+          variantId: i.variantId,
+          quantity:  i.quantity,
+          size:      i.size,
+          color:     i.color,
+        })),
+      };
+
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Checkout failed");
+        return;
+      }
+
+      // Auto-save address for logged-in users who don't have this address saved yet
+      if (userEmail && form.address && form.phone) {
+        const alreadySaved = savedAddresses.some(
+          (a) => a.address === form.address && a.phone === form.phone
+        );
+        if (!alreadySaved) {
+          fetch("/api/account/addresses", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name:      form.name,
+              phone:     form.phone,
+              address:   form.address,
+              city:      form.city,
+              region:    form.region,
+              isDefault: savedAddresses.length === 0,
+            }),
+          }).catch(() => {});
+        }
+      }
+
+      // For card payments, redirect to Paystack
+      if (form.paymentMethod === "card") {
+        const paystackRes = await fetch("/api/checkout/paystack/initialize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderNumber: data.order.orderNumber,
+            accessToken: data.accessToken,
+          }),
+        });
+        const paystackData = await paystackRes.json();
+        if (paystackRes.ok && paystackData.authorizationUrl) {
+          clearCart();
+          window.location.href = paystackData.authorizationUrl;
+          return;
+        }
+        setError(
+          paystackData.error ||
+            `Order ${data.order.orderNumber} was created, but online payment could not start. Contact support before placing another order.`
+        );
+        return;
+      }
+
+      clearCart();
+      router.push(
+        `/checkout/success?order=${encodeURIComponent(data.order.orderNumber)}&access=${encodeURIComponent(data.accessToken)}`
+      );
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="container-store py-12">
+        <div className="h-8 bg-gray-100 shimmer w-48 mb-8" />
+        <div className="grid md:grid-cols-2 gap-8">
+          <div className="space-y-4">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="h-12 bg-gray-100 shimmer" />
+            ))}
+          </div>
+          <div className="h-64 bg-gray-100 shimmer" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container-store py-8">
+      <h1 className="section-heading mb-8">Checkout</h1>
+
+      <form onSubmit={handleSubmit} className="grid lg:grid-cols-2 gap-10">
+        {/* ── Left: form ─────────────────────────────────────────────── */}
+        <div className="space-y-8">
+
+          {/* Contact */}
+          <section>
+            <h2 className="font-bold text-sm uppercase tracking-widest mb-4 border-b pb-2">
+              Contact Info
+            </h2>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Full Name <span className="text-brand-red">*</span>
+                </label>
+                <input
+                  required
+                  type="text"
+                  className="input-field"
+                  value={form.name}
+                  onChange={(e) => update("name", e.target.value)}
+                  placeholder="e.g. Akua Mensah"
+                  maxLength={120}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Phone <span className="text-brand-red">*</span>
+                </label>
+                <input
+                  required
+                  type="tel"
+                  className="input-field"
+                  value={form.phone}
+                  onChange={handlePhoneChange}
+                  placeholder="e.g. 0244 000 000"
+                  maxLength={20}
+                  inputMode="tel"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="checkout-email" className="block text-xs font-semibold mb-1">
+                  Email{" "}
+                  {form.paymentMethod === "card" ? (
+                    <span className="text-brand-red">*</span>
+                  ) : (
+                    <span className="text-gray-400 font-normal">(optional)</span>
+                  )}
+                </label>
+                <input
+                  id="checkout-email"
+                  required={form.paymentMethod === "card"}
+                  type="email"
+                  className="input-field"
+                  value={form.email}
+                  onChange={(e) => update("email", e.target.value)}
+                  placeholder="your@email.com"
+                  maxLength={255}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Delivery address */}
+          <section>
+            <h2 className="font-bold text-sm uppercase tracking-widest mb-4 border-b pb-2">
+              Delivery Address
+            </h2>
+
+            {/* Saved address quick-fill for logged-in users */}
+            {savedAddresses.length > 0 && (
+              <div className="mb-4 bg-gray-50 border border-gray-200 p-3 rounded-sm">
+                <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+                  Saved Addresses
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {savedAddresses.map((addr) => (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => setForm((f) => ({
+                        ...f,
+                        name:    addr.name,
+                        phone:   addr.phone,
+                        address: addr.address,
+                        city:    addr.city,
+                        region:  addr.region,
+                        email:   f.email || userEmail,
+                      }))}
+                      className={`text-left text-xs border px-2.5 py-1.5 transition-colors hover:border-brand-black ${
+                        form.address === addr.address && form.phone === addr.phone
+                          ? "border-brand-black bg-white font-semibold"
+                          : "border-gray-300 bg-white"
+                      }`}
+                    >
+                      {addr.name} · {addr.address.slice(0, 22)}{addr.address.length > 22 ? "…" : ""}
+                      {addr.isDefault && <span className="ml-1 text-brand-gold">★</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Street Address <span className="text-brand-red">*</span>
+                </label>
+                <AddressAutocomplete
+                  value={form.address}
+                  onChange={(val) => update("address", val)}
+                  onSelectSuggestion={handleAddressSelect}
+                  placeholder="e.g. 12 Osu Badu St, East Legon"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Start typing to see suggestions
+                </p>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    City
+                  </label>
+                  <input
+                    type="text"
+                    className="input-field"
+                    value={form.city}
+                    onChange={(e) => update("city", e.target.value)}
+                    placeholder="e.g. Accra"
+                    maxLength={80}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Region
+                  </label>
+                  <select
+                    className="input-field"
+                    value={form.region}
+                    onChange={(e) => update("region", e.target.value)}
+                  >
+                    {GHANA_REGIONS.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Delivery method */}
+          <section>
+            <h2 className="font-bold text-sm uppercase tracking-widest mb-4 border-b pb-2">
+              Delivery Method
+            </h2>
+            <div className="space-y-2">
+              {DELIVERY_METHODS.map((m) => {
+                const fee = fees[METHOD_FEE_KEY[m.id]];
+                return (
+                  <label
+                    key={m.id}
+                    className={`flex items-center justify-between p-4 border cursor-pointer transition-colors ${
+                      form.deliveryMethod === m.id
+                        ? "border-brand-black bg-gray-50"
+                        : "border-gray-200 hover:border-gray-400"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="deliveryMethod"
+                        value={m.id}
+                        checked={form.deliveryMethod === m.id}
+                        onChange={() => update("deliveryMethod", m.id)}
+                        className="accent-brand-black"
+                      />
+                      <div>
+                        <p className="font-semibold text-sm">{m.label}</p>
+                        <p className="text-xs text-gray-500">{m.desc}</p>
+                      </div>
+                    </div>
+                    <span className="font-bold text-sm">
+                      {fee === 0 ? "FREE" : formatPrice(fee)}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Payment */}
+          <section>
+            <h2 className="font-bold text-sm uppercase tracking-widest mb-4 border-b pb-2">
+              Payment Method
+            </h2>
+            <div className="grid grid-cols-1 gap-2">
+              {PAYMENT_METHODS.map((p) => {
+                const selected = form.paymentMethod === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => update("paymentMethod", p.id)}
+                    className={`group flex items-center gap-3 p-4 border-2 cursor-pointer text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-pink ${
+                      selected
+                        ? "border-brand-black bg-black text-white shadow-lg"
+                        : "border-gray-200 bg-white hover:border-gray-900 hover:shadow-md hover:-translate-y-0.5"
+                    }`}
+                    role="radio"
+                    aria-checked={selected}
+                  >
+                    <span
+                      className={`inline-flex h-10 w-10 items-center justify-center rounded-full text-[11px] font-black flex-shrink-0 transition-transform duration-200 ${
+                        selected ? "scale-110" : "group-hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: p.dot, color: p.dotText }}
+                    >
+                      {p.abbr}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className={`font-bold text-sm transition-colors ${selected ? "text-white" : "text-gray-900"}`}>
+                        {p.label}
+                      </p>
+                      <p className={`text-xs transition-colors truncate ${selected ? "text-white/60" : "text-gray-500"}`}>
+                        {p.desc}
+                      </p>
+                    </div>
+                    <span
+                      className={`flex-shrink-0 h-5 w-5 rounded-full border-2 flex items-center justify-center transition-all duration-200 ${
+                        selected
+                          ? "border-white bg-brand-pink"
+                          : "border-gray-300 bg-transparent"
+                      }`}
+                    >
+                      {selected && <span className="h-2 w-2 rounded-full bg-white block" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-3 bg-blue-50 border border-blue-200 px-3 py-2 text-xs text-blue-700">
+              <strong>Secure payment</strong> — Card payments are processed by Paystack.
+            </div>
+          </section>
+
+          {/* Coupon */}
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              Coupon Code{" "}
+              <span className="text-gray-400 font-normal">(optional)</span>
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                className={`input-field uppercase pr-8 ${
+                  couponStatus.valid === true  ? "border-green-500 bg-green-50" :
+                  couponStatus.valid === false ? "border-red-400 bg-red-50"    : ""
+                }`}
+                value={form.couponCode}
+                onChange={(e) => handleCouponChange(e.target.value)}
+                placeholder="e.g. LAMPSI10"
+                maxLength={40}
+              />
+              {couponStatus.validating && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 border-2 border-gray-300 border-t-brand-black rounded-full animate-spin" />
+              )}
+            </div>
+            {couponStatus.message && (
+              <p className={`text-xs mt-1.5 font-medium ${couponStatus.valid ? "text-green-600" : "text-red-500"}`}>
+                {couponStatus.message}
+              </p>
+            )}
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              Order Notes{" "}
+              <span className="text-gray-400 font-normal">(optional)</span>
+            </label>
+            <textarea
+              className="input-field resize-none"
+              rows={2}
+              value={form.notes}
+              onChange={(e) => update("notes", e.target.value)}
+              placeholder="Any special instructions for delivery?"
+              maxLength={500}
+            />
+          </div>
+        </div>
+
+        {/* ── Right: summary ─────────────────────────────────────────── */}
+        <div>
+          {/* Trust badges */}
+          <div className="mb-4 backdrop-blur-sm bg-brand-black/95 border border-white/10 p-4 rounded-sm flex flex-wrap gap-3 text-white">
+            <div className="flex items-center gap-2 text-xs">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>256-bit SSL secure</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+              <span>Free returns in 7 days</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 5v4h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+              <span>Nation-wide delivery</span>
+            </div>
+          </div>
+
+          <div className="border border-gray-200 p-6 sticky top-24">
+            <h2 className="font-black text-base uppercase tracking-wide mb-4">
+              Order Summary
+            </h2>
+
+            <div className="space-y-3 mb-4 max-h-48 overflow-y-auto">
+              {items.map((item) => {
+                const product = products[item.productId];
+                if (!product) return null;
+                const variant = product.variants.find((v) => v.id === item.variantId);
+                const price = variant?.price ?? product.price;
+                return (
+                  <div
+                    key={`${item.productId}-${item.variantId}`}
+                    className="flex justify-between text-sm gap-2"
+                  >
+                    <span className="text-gray-700 truncate">
+                      {product.name}
+                      {item.size && ` (${item.size})`} × {item.quantity}
+                    </span>
+                    <span className="font-semibold whitespace-nowrap">
+                      {formatPrice(price * item.quantity)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="border-t pt-3 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Subtotal</span>
+                <span>{formatPrice(subtotal)}</span>
+              </div>
+              {couponDiscount > 0 && (
+                <div className="flex justify-between text-green-600 font-semibold">
+                  <span>Discount ({form.couponCode})</span>
+                  <span>-{formatPrice(couponDiscount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-gray-500">Delivery</span>
+                <span>
+                  {deliveryFee === 0 ? (
+                    <span className="text-green-600 font-semibold">FREE</span>
+                  ) : (
+                    formatPrice(deliveryFee)
+                  )}
+                </span>
+              </div>
+              <div className="flex justify-between font-black text-base border-t pt-2">
+                <span>Total</span>
+                <span>{formatPrice(total)}</span>
+              </div>
+            </div>
+
+            {error && (
+              <p className="text-brand-red text-sm mt-3 font-medium">{error}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-primary w-full mt-5 py-4 text-base"
+            >
+              {submitting ? "Placing Order..." : `Place Order · ${formatPrice(total)}`}
+            </button>
+
+            <p className="text-xs text-gray-400 text-center mt-2">
+              By placing your order you agree to our{" "}
+              <a href="/terms" className="underline">
+                Terms
+              </a>
+            </p>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}

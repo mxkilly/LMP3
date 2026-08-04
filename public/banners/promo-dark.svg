@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1400" height="700" viewBox="0 0 1400 700" xmlns="http://www.w3.org/2000/svg">
+  
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111111"/>
+      <stop offset="100%" stop-color="#0A0A0A"/>
+    </linearGradient>
+    <pattern id="pat" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="60" stroke="white" stroke-width="0.8" stroke-opacity="0.06"/>
+    </pattern>
+  </defs>
+  <rect width="1400" height="700" fill="url(#bg)"/>
+  <rect width="1400" height="700" fill="url(#pat)"/>
+  
+  <g transform="translate(1050, 50) scale(2.2)" opacity="0.08" fill="white">
+    <path d="M65 45 Q100 25 135 45 L158 95 L140 108 L140 290 L60 290 L60 108 L42 95 Z"/>
+  </g>
+  <rect x="0" y="0" width="1400" height="700" fill="rgba(0,0,0,0.12)"/>
+  <text x="700" y="660" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" font-weight="700" fill="rgba(255,255,255,0.2)" text-anchor="middle" letter-spacing="8">LAMPSI — UNDER GH₵100</text>
+</svg>

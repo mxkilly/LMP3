@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="400" height="500" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="p" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="32" stroke="white" stroke-width="0.6" stroke-opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="500" fill="#B8945A"/>
+  <rect width="400" height="500" fill="url(#p)"/>
+  <path d="M143 200 L257 200 C269 200 280 211 280 223 L280 378 C280 390 269 400 257 400 L143 400 C131 400 120 390 120 378 L120 223 C120 211 131 200 143 200 Z" fill="white" fill-opacity="0.18"/><path d="M167 200 L167 162 C167 138 233 138 233 162 L233 200" fill="none" stroke="white" stroke-width="3" stroke-opacity="0.23399999999999999" stroke-linecap="round"/><rect x="182" y="278" width="36" height="26" rx="13" fill="white" fill-opacity="0.09"/>
+  <rect x="0" y="444" width="400" height="56" fill="rgba(0,0,0,0.2)"/>
+  <line x1="158" y1="460" x2="242" y2="460" stroke="rgba(255,255,255,0.55)" stroke-width="0.8"/>
+  <text x="200" y="476" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" font-weight="700" fill="rgba(255,255,255,0.55)" text-anchor="middle" letter-spacing="5">LAMPSI</text>
+  <text x="200" y="492" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7.5" fill="rgba(255,255,255,0.38)" text-anchor="middle" letter-spacing="2.5">HANDBAG</text>
+</svg>

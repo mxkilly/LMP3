@@ -1,0 +1,17 @@
+node_modules
+.next
+.git
+.vercel
+_references
+LAMPSI-vercel-deploy-*
+LAMPSI-VERCEL-*
+
+.env
+.env*.local
+*.log
+*.zip
+*.tsbuildinfo
+
+prisma/*.db
+prisma/*.db-journal
+prisma/schema.production.prisma

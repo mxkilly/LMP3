@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="400" height="500" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="p" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="32" stroke="white" stroke-width="0.6" stroke-opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="500" fill="#A01828"/>
+  <rect width="400" height="500" fill="url(#p)"/>
+  <path d="M168 88 Q200 64 232 88 L265 150 L246 165 L250 402 L150 402 L154 165 L135 150 Z" fill="white" fill-opacity="0.198"/><circle cx="200" cy="58" r="24" fill="white" fill-opacity="0.099"/><ellipse cx="200" cy="210" rx="45" ry="6" fill="white" fill-opacity="0.054"/>
+  <rect x="0" y="444" width="400" height="56" fill="rgba(0,0,0,0.2)"/>
+  <line x1="158" y1="460" x2="242" y2="460" stroke="rgba(255,255,255,0.55)" stroke-width="0.8"/>
+  <text x="200" y="476" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="10" font-weight="700" fill="rgba(255,255,255,0.55)" text-anchor="middle" letter-spacing="5">LAMPSI</text>
+  <text x="200" y="492" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="7.5" fill="rgba(255,255,255,0.38)" text-anchor="middle" letter-spacing="2.5">PARTY DRESS ALT</text>
+</svg>

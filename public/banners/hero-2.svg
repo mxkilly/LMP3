@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1400" height="700" viewBox="0 0 1400 700" xmlns="http://www.w3.org/2000/svg">
+  
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="60%" y2="100%">
+      <stop offset="0%" stop-color="#0A0A14"/>
+      <stop offset="100%" stop-color="#1A0A1A"/>
+    </linearGradient>
+  </defs>
+  <rect width="1400" height="700" fill="url(#bg)"/>
+  <circle cx="1100" cy="150" r="280" fill="white" fill-opacity="0.04"/>
+  <circle cx="1050" cy="600" r="180" fill="white" fill-opacity="0.03"/>
+  <circle cx="1250" cy="350" r="120" fill="#D62828" fill-opacity="0.08"/>
+  <rect x="900" y="0" width="2" height="700" fill="white" fill-opacity="0.05"/>
+  <rect x="1050" y="0" width="1" height="700" fill="white" fill-opacity="0.04"/>
+  
+  <g transform="translate(1050, 50) scale(2.2)" opacity="0.08" fill="white">
+    <path d="M65 45 Q100 25 135 45 L158 95 L140 108 L140 290 L60 290 L60 108 L42 95 Z"/>
+  </g>
+  <rect x="0" y="0" width="1400" height="700" fill="rgba(0,0,0,0.12)"/>
+  <text x="700" y="660" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="11" font-weight="700" fill="rgba(255,255,255,0.2)" text-anchor="middle" letter-spacing="8">LAMPSI — TRENDING NOW</text>
+</svg>

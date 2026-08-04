@@ -1,0 +1,132 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
+    --font-display: var(--font-syne), "Syne", system-ui, sans-serif;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-white text-gray-900 antialiased;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+
+  * {
+    @apply border-gray-200;
+  }
+}
+
+@layer components {
+  .container-store {
+    @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Fashion Nova-style primary CTA — bold black */
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-none bg-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-all duration-200 hover:bg-brand-pink active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
+    font-family: var(--font-display);
+  }
+
+  /* Hot pink CTA — Fashion Nova energy */
+  .btn-pink {
+    @apply inline-flex items-center justify-center rounded-none bg-brand-pink px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-all duration-200 hover:bg-brand-pink-dark active:scale-95 disabled:opacity-50 cursor-pointer;
+    font-family: var(--font-display);
+  }
+
+  .btn-gold {
+    @apply inline-flex items-center justify-center rounded-none bg-brand-gold px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-all duration-200 hover:bg-brand-gold-dark active:scale-95 disabled:opacity-50 cursor-pointer;
+    font-family: var(--font-display);
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center rounded-none border-2 border-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-brand-black transition-all duration-200 hover:bg-brand-black hover:text-white active:scale-95 cursor-pointer;
+    font-family: var(--font-display);
+  }
+
+  /* Section headings use Syne display font */
+  .section-heading {
+    @apply text-2xl font-extrabold uppercase tracking-tight text-brand-black sm:text-3xl;
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .product-card-hover {
+    @apply transition-transform duration-300 hover:-translate-y-1;
+  }
+
+  .shimmer {
+    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  /* Product badges */
+  .badge-new {
+    @apply inline-flex items-center bg-brand-pink px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white;
+  }
+
+  .badge-sale {
+    @apply inline-flex items-center bg-brand-red px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white;
+  }
+
+  .badge-trending {
+    @apply inline-flex items-center bg-brand-gold px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white;
+  }
+
+  .input-field {
+    @apply w-full border border-gray-300 px-4 py-3 text-sm text-gray-900 placeholder-gray-400 focus:border-brand-black focus:outline-none focus:ring-1 focus:ring-brand-black;
+  }
+}
+
+/* Nav dropdown — smooth fade + slide (replaces hidden/group-hover:block pattern) */
+.nav-dropdown {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.22s ease, visibility 0s linear 0.22s;
+}
+.group:hover .nav-dropdown {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition: opacity 0.2s ease, transform 0.22s ease, visibility 0s;
+}
+
+/* Search overlay slide-down */
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.search-overlay-enter { animation: slideDown 0.25s ease forwards; }
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Fashion Nova dark section helper */
+  .section-dark {
+    @apply bg-brand-black text-white;
+  }
+}

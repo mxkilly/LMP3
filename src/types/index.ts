@@ -1,0 +1,120 @@
+export interface ProductImage {
+  id: string;
+  url: string;
+  alt?: string | null;
+  position: number;
+}
+
+export interface ProductVariant {
+  id: string;
+  size?: string | null;
+  color?: string | null;
+  colorHex?: string | null;
+  stock: number;
+  sku?: string | null;
+  price?: number | null;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  image?: string | null;
+  parentId?: string | null;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  price: number;
+  comparePrice?: number | null;
+  categoryId: string;
+  category?: Category;
+  images: ProductImage[];
+  variants: ProductVariant[];
+  isActive: boolean;
+  isFeatured: boolean;
+  isNew: boolean;
+  isTrending: boolean;
+  tags: string;
+  fabric?: string | null;
+  careGuide?: string | null;
+  createdAt: Date | string;
+}
+
+export interface CartItem {
+  id: string;
+  product: Product;
+  productId: string;
+  variantId?: string | null;
+  variant?: ProductVariant | null;
+  quantity: number;
+  size?: string;
+  color?: string;
+}
+
+export interface Cart {
+  items: CartItem[];
+  subtotal: number;
+  discount: number;
+  deliveryFee: number;
+  total: number;
+  couponCode?: string;
+}
+
+export interface OrderItem {
+  id: string;
+  productId: string;
+  name: string;
+  price: number;
+  size?: string | null;
+  color?: string | null;
+  quantity: number;
+  imageUrl?: string | null;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  region: string;
+  items: OrderItem[];
+  subtotal: number;
+  discount: number;
+  deliveryFee: number;
+  total: number;
+  paymentMethod: string;
+  paymentStatus: string;
+  deliveryMethod: string;
+  status: string;
+  couponCode?: string | null;
+  notes?: string | null;
+  createdAt: Date | string;
+}
+
+export interface CheckoutForm {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  region: string;
+  deliveryMethod: string;
+  paymentMethod: string;
+  notes?: string;
+}
+
+export type LocalCartItem = {
+  productId: string;
+  variantId?: string;
+  quantity: number;
+  size?: string;
+  color?: string;
+};
