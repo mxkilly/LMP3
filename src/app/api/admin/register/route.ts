@@ -9,13 +9,28 @@ const registrationSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(255).toLowerCase(),
   password: z.string().min(12, "Use at least 12 characters for the administrator password").max(128),
-  setupToken: z.string().min(1).max(512),
+  setupToken: z.string().max(512).optional().default(""),
 });
 
 function matchesSetupToken(value: string, expected: string): boolean {
   const valueHash = createHash("sha256").update(value).digest();
   const expectedHash = createHash("sha256").update(expected).digest();
   return timingSafeEqual(valueHash, expectedHash);
+}
+
+/**
+ * Lets the registration screen determine whether this is first-time setup or
+ * an authenticated administrator adding a colleague. No private user data is
+ * returned.
+ */
+export async function GET() {
+  const adminCount = await prisma.user.count({ where: { role: "ADMIN" } });
+  const authenticated = adminCount > 0 ? Boolean(await getAdminSession()) : false;
+
+  return NextResponse.json({
+    adminExists: adminCount > 0,
+    authenticated,
+  });
 }
 
 /**
@@ -34,11 +49,11 @@ export async function POST(req: NextRequest) {
 
     if (adminCount === 0) {
       const setupToken = process.env.ADMIN_SETUP_TOKEN;
-      if (!setupToken || !matchesSetupToken(data.setupToken, setupToken)) {
+      if (!setupToken || !data.setupToken || !matchesSetupToken(data.setupToken, setupToken)) {
         return NextResponse.json({ error: "A valid administrator setup token is required." }, { status: 403 });
       }
     } else if (!(await getAdminSession())) {
-      return NextResponse.json({ error: "Only an administrator can create another administrator." }, { status: 403 });
+      return NextResponse.json({ error: "Only a signed-in administrator can create another administrator." }, { status: 403 });
     }
 
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
@@ -56,9 +71,10 @@ export async function POST(req: NextRequest) {
       select: { id: true, name: true, email: true },
     });
 
-    if (adminCount === 0) await setAdminSession(admin.id);
+    const isFirstAdmin = adminCount === 0;
+    if (isFirstAdmin) await setAdminSession(admin.id);
 
-    return NextResponse.json({ admin }, { status: 201 });
+    return NextResponse.json({ admin, isFirstAdmin }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.errors[0]?.message ?? "Invalid registration data." }, { status: 400 });

@@ -27,6 +27,8 @@ export async function GET(
       ],
     },
     include: {
+      requests: { orderBy: { createdAt: "desc" } },
+      statusEvents: { orderBy: { createdAt: "asc" } },
       items: {
         select: {
           id: true,

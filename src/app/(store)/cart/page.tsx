@@ -6,6 +6,8 @@ import Image from "next/image";
 import { Trash2, Plus, Minus, ShoppingBag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/utils";
+import { calculateDeliveryFee, roundMoney } from "@/lib/commerceRules";
+import { settingNumber } from "@/lib/publicSettings";
 import type { Product } from "@/types";
 
 interface CartProductMap {
@@ -33,9 +35,10 @@ export default function CartPage() {
     fetch("/api/settings")
       .then((r) => r.json())
       .then((data) => {
+        const settings = data?.settings ?? {};
         setSiteSettings({
-          delivery_standard:      Number(data.delivery_standard)      || SETTINGS_DEFAULTS.delivery_standard,
-          free_delivery_threshold: Number(data.free_delivery_threshold) || SETTINGS_DEFAULTS.free_delivery_threshold,
+          delivery_standard: settingNumber(settings.delivery_standard, SETTINGS_DEFAULTS.delivery_standard, { min: 0 }),
+          free_delivery_threshold: settingNumber(settings.free_delivery_threshold, SETTINGS_DEFAULTS.free_delivery_threshold, { min: 0 }),
         });
       })
       .catch(() => {});
@@ -58,18 +61,25 @@ export default function CartPage() {
     }).finally(() => setLoading(false));
   }, [items]);
 
-  const subtotal = items.reduce((sum, item) => {
+  const subtotal = roundMoney(items.reduce((sum, item) => {
     const product = products[item.productId];
     if (!product) return sum;
     const variant = product.variants.find((v) => v.id === item.variantId);
     const price = variant?.price ?? product.price;
-    return sum + price * item.quantity;
-  }, 0);
+    return sum + Number(price) * item.quantity;
+  }, 0));
 
   const { delivery_standard: standardFee, free_delivery_threshold: freeThreshold } = siteSettings;
-  const deliveryFee   = subtotal >= freeThreshold ? 0 : standardFee;
-  const toFreeDelivery = freeThreshold - subtotal;
-  const total          = subtotal + deliveryFee;
+  const deliveryFee = calculateDeliveryFee({
+    subtotal,
+    deliveryMethod: "standard",
+    standardFee,
+    expressFee: standardFee,
+    pickupFee: 0,
+    freeDeliveryThreshold: freeThreshold,
+  });
+  const toFreeDelivery = Math.max(0, roundMoney(freeThreshold - subtotal));
+  const total = roundMoney(subtotal + deliveryFee);
 
   if (loading) {
     return (
@@ -111,7 +121,7 @@ export default function CartPage() {
           <div className="mt-2 h-1.5 bg-gray-200 rounded-full overflow-hidden">
             <div
               className="h-full bg-brand-gold rounded-full transition-all"
-              style={{ width: `${Math.min(100, (subtotal / freeThreshold) * 100)}%` }}
+              style={{ width: `${freeThreshold > 0 ? Math.min(100, (subtotal / freeThreshold) * 100) : 100}%` }}
             />
           </div>
         </div>
@@ -207,7 +217,7 @@ export default function CartPage() {
 
             {/* Coupon hint — real validation happens at checkout */}
             <div className="bg-gray-50 border border-gray-200 px-3 py-2.5 text-xs text-gray-500">
-              Have a coupon code? Apply it on the checkout page.
+              Have a coupon or gift card? Apply it on the checkout page.
             </div>
 
             {/* Totals */}

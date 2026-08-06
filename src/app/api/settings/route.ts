@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getPublicSettings } from "@/lib/siteSettings.server";
 
-const PUBLIC_KEYS = ["footer_show_payment_badges", "footer_show_social", "site_name"];
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const rows = await prisma.siteSetting.findMany({ where: { key: { in: PUBLIC_KEYS } } });
-  return NextResponse.json({ settings: Object.fromEntries(rows.map((row) => [row.key, row.value])) }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
+  const settings = await getPublicSettings();
+  return NextResponse.json(
+    { settings },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

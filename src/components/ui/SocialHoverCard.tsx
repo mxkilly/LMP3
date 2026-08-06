@@ -1,13 +1,8 @@
 "use client";
 
 import styles from "./SocialHoverCard.module.css";
-
-const instagramUrl = process.env.NEXT_PUBLIC_INSTAGRAM_URL  || "https://instagram.com/lampsi.gh";
-const tiktokUrl    = process.env.NEXT_PUBLIC_TIKTOK_URL     || "https://tiktok.com/@lampsi.gh";
-const facebookUrl  = process.env.NEXT_PUBLIC_FACEBOOK_URL   || "https://facebook.com/lampsi.gh";
-const waNumber     = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "233244000000";
-const snapchatUrl  = process.env.NEXT_PUBLIC_SNAPCHAT_URL   || "https://snapchat.com/add/lampsi";
-const pinterestUrl = process.env.NEXT_PUBLIC_PINTEREST_URL  || "https://pinterest.com/lampsi";
+import { usePublicSettings } from "@/hooks/usePublicSettings";
+import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
 
 function InstagramIcon() {
   return (
@@ -53,28 +48,37 @@ function PinterestIcon() {
 }
 
 export default function SocialHoverCard() {
+  const settings = usePublicSettings();
+  const waNumber = normalizeWhatsAppNumber(
+    settings.contact_whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER
+  );
+  const links = [
+    { label: "Instagram", href: settings.social_instagram_url || process.env.NEXT_PUBLIC_INSTAGRAM_URL || "", className: styles.ig, icon: <InstagramIcon /> },
+    { label: "TikTok", href: settings.social_tiktok_url || process.env.NEXT_PUBLIC_TIKTOK_URL || "", className: styles.tt, icon: <TikTokIcon /> },
+    { label: "Facebook", href: settings.social_facebook_url || process.env.NEXT_PUBLIC_FACEBOOK_URL || "", className: styles.fb, icon: <FacebookIcon /> },
+    { label: "WhatsApp", href: waNumber ? `https://wa.me/${waNumber}` : "", className: styles.wa, icon: <WhatsAppIcon /> },
+    { label: "Snapchat", href: settings.social_snapchat_url || process.env.NEXT_PUBLIC_SNAPCHAT_URL || "", className: styles.sc, icon: <SnapchatIcon /> },
+    { label: "Pinterest", href: settings.social_pinterest_url || process.env.NEXT_PUBLIC_PINTEREST_URL || "", className: styles.pi, icon: <PinterestIcon /> },
+  ].filter((link) => link.href);
+
+  if (links.length === 0) return null;
+
   return (
     <div>
       <p className={styles.label}>Follow Us</p>
       <div className={styles.row}>
-        <a href={instagramUrl} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className={`${styles.btn} ${styles.ig}`}>
-          <span className={styles.icon}><InstagramIcon /></span>
-        </a>
-        <a href={tiktokUrl} target="_blank" rel="noopener noreferrer" aria-label="TikTok" className={`${styles.btn} ${styles.tt}`}>
-          <span className={styles.icon}><TikTokIcon /></span>
-        </a>
-        <a href={facebookUrl} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className={`${styles.btn} ${styles.fb}`}>
-          <span className={styles.icon}><FacebookIcon /></span>
-        </a>
-        <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className={`${styles.btn} ${styles.wa}`}>
-          <span className={styles.icon}><WhatsAppIcon /></span>
-        </a>
-        <a href={snapchatUrl} target="_blank" rel="noopener noreferrer" aria-label="Snapchat" className={`${styles.btn} ${styles.sc}`}>
-          <span className={styles.icon}><SnapchatIcon /></span>
-        </a>
-        <a href={pinterestUrl} target="_blank" rel="noopener noreferrer" aria-label="Pinterest" className={`${styles.btn} ${styles.pi}`}>
-          <span className={styles.icon}><PinterestIcon /></span>
-        </a>
+        {links.map((link) => (
+          <a
+            key={link.label}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={link.label}
+            className={`${styles.btn} ${link.className}`}
+          >
+            <span className={styles.icon}>{link.icon}</span>
+          </a>
+        ))}
       </div>
     </div>
   );

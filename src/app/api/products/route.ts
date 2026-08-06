@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
         where: { id: { in: ids }, isActive: true },
         include: {
           images: { orderBy: { position: "asc" } },
-          variants: true,
+          variants: { where: { isActive: true } },
           category: { select: { name: true, slug: true } },
         },
       });
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
         take: limit,
         include: {
           images: { orderBy: { position: "asc" } },
-          variants: true,
+          variants: { where: { isActive: true } },
           category: { select: { name: true, slug: true } },
         },
       }),

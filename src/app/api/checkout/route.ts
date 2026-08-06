@@ -5,101 +5,89 @@ import { getSession } from "@/lib/auth";
 import { createOrderAccessToken } from "@/lib/orderAccess";
 import { rateLimit, getClientIp, LIMITS } from "@/lib/rateLimit";
 import { sendOrderConfirmation, sendAdminOrderAlert } from "@/lib/email";
+import { calculateDeliveryFee, calculateDiscount, roundMoney } from "@/lib/commerceRules";
+import { getSettingMap } from "@/lib/siteSettings.server";
+import { settingNumber } from "@/lib/publicSettings";
 import { z } from "zod";
 
-const DELIVERY_FEE_DEFAULTS: Record<string, number> = {
-  standard: 25,
-  express:  50,
-  pickup:   0,
+const DELIVERY_FEE_DEFAULTS = {
+  delivery_standard: 25,
+  delivery_express: 50,
+  delivery_pickup: 0,
+  free_delivery_threshold: 300,
 };
 
 const GHANA_PHONE_RE = /^(\+233|0)\d[\d\s\-]{7,17}$/;
 
-const checkoutSchema = z.object({
-  name:           z.string().min(2).max(120),
-  // Empty string → undefined so the field is truly optional
-  email: z.preprocess(
-    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
-    z.string().email("Invalid email address").max(255).optional()
-  ),
-  phone:          z.string().min(9).max(20).regex(GHANA_PHONE_RE, "Enter a valid Ghana phone number (e.g. 0244 000 000)"),
-  address:        z.string().min(5).max(255),
-  city:           z.string().max(80).optional(),
-  region:         z.string().max(80).optional(),
-  deliveryMethod: z.enum(["standard", "express", "pickup"]),
-  paymentMethod:  z.enum(["mtn-momo", "telecel-cash", "airtel-money", "card", "cash"]),
-  notes:          z.string().max(500).optional(),
-  couponCode:     z.string().max(40).optional(),
-  items: z
-    .array(
-      z.object({
-        productId: z.string(),
-        variantId: z.string().optional(),
-        quantity:  z.number().int().positive().max(20),
-        size:      z.string().optional(),
-        color:     z.string().optional(),
-      })
-    )
-    .min(1, "Cart cannot be empty"),
-}).superRefine((data, ctx) => {
-  if (data.paymentMethod === "card" && !data.email) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["email"],
-      message: "Email is required for card payments.",
-    });
-  }
-});
+const checkoutSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    email: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+      z.string().email("Invalid email address").max(255).optional()
+    ),
+    phone: z
+      .string()
+      .trim()
+      .min(9)
+      .max(20)
+      .regex(GHANA_PHONE_RE, "Enter a valid Ghana phone number (e.g. 0244 000 000)"),
+    whatsappUpdatesOptIn: z.boolean().optional().default(false),
+    address: z.string().trim().min(5).max(255),
+    city: z.string().trim().max(80).optional(),
+    region: z.string().trim().max(80).optional(),
+    deliveryMethod: z.enum(["standard", "express", "pickup"]),
+    paymentMethod: z.literal("cash"),
+    notes: z.string().trim().max(500).optional(),
+    couponCode: z.string().trim().max(40).optional(),
+    giftCardCode: z.string().trim().max(80).optional(),
+    items: z
+      .array(
+        z.object({
+          productId: z.string(),
+          variantId: z.string().optional(),
+          quantity: z.number().int().positive().max(20),
+          size: z.string().optional(),
+          color: z.string().optional(),
+        })
+      )
+      .min(1, "Cart cannot be empty"),
+  });
 
 export async function POST(req: NextRequest) {
-  // Rate limit
   const ip = getClientIp(req);
   if (!(await rateLimit(`checkout:${ip}`, LIMITS.checkout.limit, LIMITS.checkout.windowMs))) {
     return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
   }
 
   try {
-    const body = await req.json();
-    const data = checkoutSchema.parse(body);
-    if (["mtn-momo", "telecel-cash", "airtel-money"].includes(data.paymentMethod)) {
-      return NextResponse.json(
-        { error: "Direct mobile-money checkout is not currently available. Choose pay on delivery." },
-        { status: 503 }
-      );
-    }
-    if (
-      data.paymentMethod === "card" &&
-      (process.env.NEXT_PUBLIC_PAYSTACK_ENABLED !== "true" || !process.env.PAYSTACK_SECRET_KEY)
-    ) {
-      return NextResponse.json(
-        { error: "Card payments are not currently available. Choose another payment method." },
-        { status: 503 }
-      );
-    }
-    const session = await getSession();
-    const orderNumber = generateOrderNumber();
-    const accessToken = createOrderAccessToken(orderNumber);
+    const data = checkoutSchema.parse(await req.json());
 
-    // Load admin-configured delivery fees (falls back to defaults)
-    const feeRows = await prisma.siteSetting.findMany({
-      where: { key: { in: ["delivery_standard", "delivery_express", "delivery_pickup"] } },
-    });
-    const feeMap = Object.fromEntries(feeRows.map((r) => [r.key.replace("delivery_", ""), parseFloat(r.value)]));
-    const DELIVERY_FEES: Record<string, number> = {
-      standard: isNaN(feeMap.standard) ? DELIVERY_FEE_DEFAULTS.standard : feeMap.standard,
-      express:  isNaN(feeMap.express)  ? DELIVERY_FEE_DEFAULTS.express  : feeMap.express,
-      pickup:   isNaN(feeMap.pickup)   ? DELIVERY_FEE_DEFAULTS.pickup   : feeMap.pickup,
+    const [session, settingMap] = await Promise.all([
+      getSession(),
+      getSettingMap(Object.keys(DELIVERY_FEE_DEFAULTS)),
+    ]);
+
+    const deliverySettings = {
+      standardFee: settingNumber(settingMap.delivery_standard, DELIVERY_FEE_DEFAULTS.delivery_standard, { min: 0 }),
+      expressFee: settingNumber(settingMap.delivery_express, DELIVERY_FEE_DEFAULTS.delivery_express, { min: 0 }),
+      pickupFee: settingNumber(settingMap.delivery_pickup, DELIVERY_FEE_DEFAULTS.delivery_pickup, { min: 0 }),
+      freeDeliveryThreshold: settingNumber(
+        settingMap.free_delivery_threshold,
+        DELIVERY_FEE_DEFAULTS.free_delivery_threshold,
+        { min: 0 }
+      ),
     };
 
-    // Deduplicate productIds — same product can appear twice (different sizes)
-    const uniqueProductIds = [...new Set(data.items.map((i) => i.productId))];
+    const orderNumber = generateOrderNumber();
+    const accessToken = createOrderAccessToken(orderNumber);
+    const uniqueProductIds = [...new Set(data.items.map((item) => item.productId))];
 
-    // Pre-fetch products (outside tx — read-only, avoids long tx)
     const products = await prisma.product.findMany({
       where: { id: { in: uniqueProductIds }, isActive: true },
       include: {
-        images:   { orderBy: { position: "asc" }, take: 1 },
-        variants: true,
+        images: { orderBy: { position: "asc" }, take: 1 },
+        variants: { where: { isActive: true } },
       },
     });
 
@@ -110,174 +98,232 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Stock check per line item
-    for (const item of data.items) {
-      const product = products.find((p) => p.id === item.productId)!;
+    const selectedItems = data.items.map((item) => {
+      const product = products.find((candidate) => candidate.id === item.productId)!;
       const variant = item.variantId
-        ? product.variants.find((v) => v.id === item.variantId)
-        : product.variants[0];
+        ? product.variants.find((candidate) => candidate.id === item.variantId)
+        : product.variants.length === 1
+          ? product.variants[0]
+          : undefined;
 
       if (!variant) {
-        return NextResponse.json(
-          { error: `Variant not found for ${product.name}.` },
-          { status: 400 }
-        );
+        throw new Error(`VARIANT_REQUIRED:${product.name}`);
       }
       if (variant.stock < item.quantity) {
-        return NextResponse.json(
-          {
-            error: `Only ${variant.stock} unit${variant.stock !== 1 ? "s" : ""} of "${product.name}"${variant.size ? ` (${variant.size})` : ""} available.`,
-          },
-          { status: 400 }
+        throw new Error(
+          `STOCK_SHORT:${product.name}:${variant.size ?? ""}:${variant.stock}`
         );
       }
-    }
 
-    // Build order items and subtotal from DB prices (server-authoritative)
-    let subtotal = 0;
-    const orderItems: {
-      productId: string;
-      name:      string;
-      price:     number;
-      size:      string | null;
-      color:     string | null;
-      quantity:  number;
-      imageUrl:  string | null;
-    }[] = [];
+      const unitPrice = roundMoney(Number(variant.price ?? product.price));
+      return {
+        request: item,
+        product,
+        variant,
+        unitPrice,
+        lineTotal: roundMoney(unitPrice * item.quantity),
+      };
+    });
 
-    for (const item of data.items) {
-      const product = products.find((p) => p.id === item.productId)!;
-      const variant = item.variantId
-        ? product.variants.find((v) => v.id === item.variantId)
-        : product.variants[0];
-      const price = variant?.price ?? product.price;
-      subtotal += price * item.quantity;
+    const subtotal = roundMoney(
+      selectedItems.reduce((sum, item) => sum + item.lineTotal, 0)
+    );
 
-      orderItems.push({
-        productId: product.id,
-        name:      product.name,          // snapshot price/name at time of purchase
-        price,
-        // Variant details are server-authoritative. Do not trust cart labels.
-        size:      variant?.size ?? null,
-        color:     variant?.color ?? null,
-        quantity:  item.quantity,
-        imageUrl:  product.images[0]?.url ?? null,
-      });
-    }
-
-    // ── Atomic transaction: coupon + order creation + stock decrement ──────────
     const order = await prisma.$transaction(async (tx) => {
       let discount = 0;
-      let appliedCouponId: string | null = null;
+      let appliedCouponCode: string | null = null;
 
       if (data.couponCode) {
-        const coupon = await tx.coupon.findUnique({
-          where: { code: data.couponCode.toUpperCase(), isActive: true },
-        });
+        const code = data.couponCode.toUpperCase();
+        const coupon = await tx.coupon.findUnique({ where: { code } });
+        if (!coupon || !coupon.isActive) throw new Error("COUPON_INVALID");
+        if (coupon.expiresAt && coupon.expiresAt <= new Date()) throw new Error("COUPON_EXPIRED");
+        if (coupon.minOrder && subtotal < Number(coupon.minOrder)) throw new Error("COUPON_MINIMUM");
 
-        if (coupon) {
-          const now = new Date();
-          const notExpired   = !coupon.expiresAt || coupon.expiresAt > now;
-          const meetsMinOrder = !coupon.minOrder  || subtotal >= coupon.minOrder;
-          const withinMaxUses = !coupon.maxUses   || coupon.usedCount < coupon.maxUses;
-
-          if (notExpired && meetsMinOrder && withinMaxUses) {
-            discount = coupon.type === "PERCENTAGE"
-              ? Math.min((subtotal * coupon.value) / 100, subtotal)
-              : Math.min(coupon.value, subtotal);
-            appliedCouponId = coupon.id;
-          }
-          // Silently ignore invalid/inapplicable coupons — order still proceeds
+        if (coupon.maxUses !== null) {
+          const claimed = await tx.coupon.updateMany({
+            where: { id: coupon.id, usedCount: { lt: coupon.maxUses } },
+            data: { usedCount: { increment: 1 } },
+          });
+          if (claimed.count !== 1) throw new Error("COUPON_LIMIT");
+        } else {
+          await tx.coupon.update({
+            where: { id: coupon.id },
+            data: { usedCount: { increment: 1 } },
+          });
         }
+
+        discount = calculateDiscount({
+          type: coupon.type,
+          value: Number(coupon.value),
+          subtotal,
+        });
+        appliedCouponCode = coupon.code;
       }
 
-      const deliveryFee = DELIVERY_FEES[data.deliveryMethod];
-      const total = Math.max(0, subtotal - discount) + deliveryFee;
+      const deliveryFee = calculateDeliveryFee({
+        subtotal,
+        deliveryMethod: data.deliveryMethod,
+        ...deliverySettings,
+      });
+      const beforeGiftCard = roundMoney(Math.max(0, subtotal - discount) + deliveryFee);
 
-      // Create order (snapshot prices are baked into orderItems)
+      let giftCardId: string | null = null;
+      let giftCardCode: string | null = null;
+      let giftCardAmount = 0;
+      let giftCardBalanceAfter = 0;
+
+      if (data.giftCardCode) {
+        const code = data.giftCardCode.toUpperCase().replace(/\s+/g, "");
+        const giftCard = await tx.giftCard.findUnique({ where: { code } });
+        if (!giftCard || !giftCard.isActive) throw new Error("GIFT_CARD_INVALID");
+        if (giftCard.expiresAt && giftCard.expiresAt <= new Date()) throw new Error("GIFT_CARD_EXPIRED");
+
+        const balance = roundMoney(Number(giftCard.balance));
+        if (balance <= 0) throw new Error("GIFT_CARD_EMPTY");
+        giftCardAmount = roundMoney(Math.min(balance, beforeGiftCard));
+
+        const claimed = await tx.giftCard.updateMany({
+          where: { id: giftCard.id, isActive: true, balance: { gte: giftCardAmount } },
+          data: {
+            balance: { decrement: giftCardAmount },
+            redeemedBy: data.email || data.phone,
+          },
+        });
+        if (claimed.count !== 1) throw new Error("GIFT_CARD_CHANGED");
+
+        const updatedCard = await tx.giftCard.findUniqueOrThrow({ where: { id: giftCard.id } });
+        giftCardId = giftCard.id;
+        giftCardCode = giftCard.code;
+        giftCardBalanceAfter = roundMoney(Number(updatedCard.balance));
+      }
+
+      const total = roundMoney(Math.max(0, beforeGiftCard - giftCardAmount));
+      const paymentStatus = total === 0 ? "PAID" : "PENDING";
+
       const newOrder = await tx.order.create({
         data: {
           orderNumber,
-          userId:         session?.userId ?? null,
-          name:           data.name,
-          email:          data.email    ?? "",                // optional — empty string when not provided
-          phone:          data.phone,
-          address:        data.address,
-          city:           data.city     ?? "",
-          region:         data.region   ?? "Greater Accra",
+          userId: session?.userId ?? null,
+          name: data.name,
+          email: data.email ?? "",
+          phone: data.phone,
+          whatsappUpdatesOptIn: data.whatsappUpdatesOptIn,
+          address: data.address,
+          city: data.city ?? "",
+          region: data.region ?? "Greater Accra",
           subtotal,
           discount,
           deliveryFee,
           total,
-          paymentMethod:  data.paymentMethod,
+          paymentMethod: data.paymentMethod,
+          paymentStatus,
           deliveryMethod: data.deliveryMethod,
-          couponCode:     data.couponCode ?? null,
-          notes:          data.notes ?? null,
-          items:          { create: orderItems },
+          couponCode: appliedCouponCode,
+          giftCardCode,
+          giftCardAmount,
+          notes: data.notes ?? null,
+          items: {
+            create: selectedItems.map(({ product, variant, request, unitPrice }) => ({
+              productId: product.id,
+              variantId: variant.id,
+              name: product.name,
+              price: unitPrice,
+              size: variant.size ?? null,
+              color: variant.color ?? null,
+              quantity: request.quantity,
+              imageUrl: product.images[0]?.url ?? null,
+            })),
+          },
+          statusEvents: {
+            create: {
+              fromStatus: null,
+              toStatus: "PENDING",
+              paymentStatus,
+              actor: "CUSTOMER",
+              note: "Order placed",
+            },
+          },
         },
         include: { items: true },
       });
 
-      // Decrement stock per line item — optimistic lock: WHERE stock >= quantity
-      // If another concurrent order consumed the stock between pre-check and here,
-      // count=0 and we throw to roll back the entire transaction.
-      for (const item of data.items) {
-        const product = products.find((p) => p.id === item.productId)!;
-        const variant = item.variantId
-          ? product.variants.find((v) => v.id === item.variantId)
-          : product.variants[0];
-        if (variant) {
-          const updated = await tx.productVariant.updateMany({
-            where: { id: variant.id, stock: { gte: item.quantity } },
-            data:  { stock: { decrement: item.quantity } },
-          });
-          if (updated.count === 0) {
-            throw new Error(`STOCK_GONE:${product.name}${variant.size ? `:${variant.size}` : ""}`);
-          }
+      for (const { product, variant, request } of selectedItems) {
+        const updated = await tx.productVariant.updateMany({
+          where: { id: variant.id, stock: { gte: request.quantity } },
+          data: { stock: { decrement: request.quantity } },
+        });
+        if (updated.count === 0) {
+          throw new Error(`STOCK_GONE:${product.name}:${variant.size ?? ""}`);
         }
       }
 
-      // Increment coupon usage only after successful order creation
-      if (appliedCouponId) {
-        await tx.coupon.update({
-          where: { id: appliedCouponId },
-          data:  { usedCount: { increment: 1 } },
+      if (giftCardId && giftCardAmount > 0) {
+        await tx.giftCardTransaction.create({
+          data: {
+            giftCardId,
+            orderId: newOrder.id,
+            type: "REDEMPTION",
+            amount: giftCardAmount,
+            balanceAfter: giftCardBalanceAfter,
+            note: `Applied to ${orderNumber}`,
+          },
         });
       }
 
       return newOrder;
     });
 
-    // Keep Vercel's function alive for email delivery without delaying the response.
-    // Card orders are announced only after Paystack verifies payment.
-    if (order.paymentMethod !== "card") {
-      after(async () => {
-        const emails: Promise<unknown>[] = [sendAdminOrderAlert(order)];
-        if (order.email) emails.push(sendOrderConfirmation(order));
-        await Promise.allSettled(emails);
-      });
-    }
+    after(async () => {
+      const emailTasks: Promise<unknown>[] = [sendAdminOrderAlert(order)];
+      if (order.email) emailTasks.push(sendOrderConfirmation(order));
+      await Promise.allSettled(emailTasks);
+    });
 
-    return NextResponse.json(
-      { order, accessToken },
-      { status: 201 }
-    );
+    return NextResponse.json({ order, accessToken }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const first = error.errors[0];
       return NextResponse.json(
-        { error: first?.message ?? "Invalid checkout data." },
+        { error: error.errors[0]?.message ?? "Invalid checkout data." },
         { status: 400 }
       );
     }
-    // Optimistic-lock failure: stock depleted between pre-check and tx
-    if (error instanceof Error && error.message.startsWith("STOCK_GONE:")) {
-      const item = error.message.replace("STOCK_GONE:", "");
-      return NextResponse.json(
-        { error: `Sorry, "${item}" just sold out. Please remove it from your cart.` },
-        { status: 409 }
-      );
+
+    if (error instanceof Error) {
+      const [code, name, size, available] = error.message.split(":");
+      if (code === "VARIANT_REQUIRED") {
+        return NextResponse.json(
+          { error: `Choose a size or colour for "${name}" before checking out.` },
+          { status: 400 }
+        );
+      }
+      if (code === "STOCK_SHORT") {
+        return NextResponse.json(
+          { error: `Only ${available} unit(s) of "${name}"${size ? ` (${size})` : ""} are available.` },
+          { status: 400 }
+        );
+      }
+      if (code === "STOCK_GONE") {
+        return NextResponse.json(
+          { error: `Sorry, "${name}"${size ? ` (${size})` : ""} just sold out. Update your cart and try again.` },
+          { status: 409 }
+        );
+      }
+      const commerceErrors: Record<string, string> = {
+        COUPON_INVALID: "That coupon code is not valid.",
+        COUPON_EXPIRED: "That coupon has expired.",
+        COUPON_MINIMUM: "Your cart does not meet the coupon's minimum order amount.",
+        COUPON_LIMIT: "That coupon has reached its usage limit.",
+        GIFT_CARD_INVALID: "That gift card code is not valid.",
+        GIFT_CARD_EXPIRED: "That gift card has expired.",
+        GIFT_CARD_EMPTY: "That gift card has no remaining balance.",
+        GIFT_CARD_CHANGED: "The gift card balance changed. Please try again.",
+      };
+      if (commerceErrors[error.message]) {
+        return NextResponse.json({ error: commerceErrors[error.message] }, { status: 400 });
+      }
     }
+
     console.error("[checkout]", error);
     return NextResponse.json(
       { error: "Checkout failed. Please try again." },

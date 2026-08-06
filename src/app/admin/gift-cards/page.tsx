@@ -16,6 +16,7 @@ interface GiftCard {
   expiresAt: string | null;
   isActive: boolean;
   createdAt: string;
+  transactions?: Array<{ id: string; type: string; amount: number; balanceAfter: number; note: string | null; createdAt: string }>;
 }
 
 export default function GiftCardsPage() {
@@ -25,6 +26,7 @@ export default function GiftCardsPage() {
   const [loading, setLoading]   = useState(true);
   const [creating, setCreating] = useState(false);
   const [copied, setCopied]     = useState<string | null>(null);
+  const [message, setMessage]   = useState("");
 
   const [form, setForm] = useState({
     value: "",
@@ -49,6 +51,7 @@ export default function GiftCardsPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setCreating(true);
+    setMessage("");
     try {
       const res = await fetch("/api/admin/gift-cards", {
         method: "POST",
@@ -60,33 +63,54 @@ export default function GiftCardsPage() {
           count: parseInt(form.count) || 1,
         }),
       });
-      if (res.ok) {
-        setForm({ value: "", purchasedBy: "", expiresAt: "", count: "1" });
-        load();
-      }
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.error || "Unable to create gift card.");
+      setForm({ value: "", purchasedBy: "", expiresAt: "", count: "1" });
+      setMessage(`Created ${payload.cards?.length || 1} gift card${payload.cards?.length === 1 ? "" : "s"}.`);
+      load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to create gift card.");
     } finally {
       setCreating(false);
     }
   }
 
   async function toggleActive(id: string, current: boolean) {
-    await fetch("/api/admin/gift-cards", {
+    setMessage("");
+    const response = await fetch("/api/admin/gift-cards", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, isActive: !current }),
     });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setMessage(payload.error || "Unable to update gift card.");
+      return;
+    }
     setCards((prev) => prev.map((c) => (c.id === id ? { ...c, isActive: !current } : c)));
   }
 
   async function deleteCard(id: string) {
-    if (!confirm("Delete this gift card? This cannot be undone.")) return;
-    await fetch("/api/admin/gift-cards", {
+    if (!confirm("Delete this unused gift card? Cards with transaction history will be disabled instead.")) return;
+    setMessage("");
+    const response = await fetch("/api/admin/gift-cards", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     });
-    setCards((prev) => prev.filter((c) => c.id !== id));
-    setTotal((t) => t - 1);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setMessage(payload.error || "Unable to remove gift card.");
+      return;
+    }
+    if (payload.deleted) {
+      setCards((prev) => prev.filter((card) => card.id !== id));
+      setTotal((total) => Math.max(0, total - 1));
+      setMessage("Unused gift card deleted.");
+    } else {
+      setCards((prev) => prev.map((card) => card.id === id ? { ...card, isActive: false } : card));
+      setMessage("Gift card has transaction history and was disabled instead of deleted.");
+    }
   }
 
   function copyCode(code: string) {
@@ -173,6 +197,8 @@ export default function GiftCardsPage() {
             </div>
           </form>
         </div>
+
+        {message && <p className="mb-4 border border-gray-200 bg-white px-4 py-3 text-sm">{message}</p>}
 
         {/* Cards table */}
         {loading ? (

@@ -148,6 +148,25 @@ interface Settings {
   logo_dark_url:           string;
   twitter_handle:          string;
   google_analytics_id:     string;
+  // Contact & legal
+  contact_email:           string;
+  contact_phone:           string;
+  contact_whatsapp:        string;
+  contact_address:         string;
+  contact_hours:           string;
+  returns_address:         string;
+  returns_window_days:     string;
+  refund_processing_time: string;
+  legal_last_updated:      string;
+  // Social
+  social_instagram_url:    string;
+  social_tiktok_url:       string;
+  social_facebook_url:     string;
+  social_snapchat_url:     string;
+  social_pinterest_url:    string;
+  // Marketing
+  marketing_whatsapp_enabled: string;
+  marketing_whatsapp_copy: string;
   // Support
   support_widget_enabled:   string;
   support_whatsapp_enabled: string;
@@ -161,6 +180,10 @@ interface Settings {
   delivery_express:         string;
   delivery_pickup:          string;
   free_delivery_threshold:  string;
+  delivery_standard_estimate: string;
+  delivery_express_estimate: string;
+  pickup_instructions:      string;
+  pay_on_delivery_instructions: string;
   // Homepage
   homepage_new_in_limit:    string;
   homepage_trending_limit:  string;
@@ -171,22 +194,42 @@ interface Settings {
 const DEFAULTS: Settings = {
   site_name:               "LAMPSI",
   site_tagline:            "Ghana's Hottest Fashion Drop",
-  meta_description:        "Shop the latest trends in women's, men's, and kids' fashion. Fast delivery across Ghana. Pay with cash or MoMo on delivery. Free returns.",
+  meta_description:        "Shop the latest trends in women's, men's, and kids' fashion. Delivery options across Ghana and pay-on-delivery checkout.",
   favicon_url:             "",
   logo_url:                "",
   logo_dark_url:           "",
   twitter_handle:          "",
   google_analytics_id:     "",
+  contact_email:           "",
+  contact_phone:           "",
+  contact_whatsapp:        "",
+  contact_address:         "",
+  contact_hours:           "Monday – Saturday, 8am – 8pm GMT",
+  returns_address:         "",
+  returns_window_days:     "7",
+  refund_processing_time: "Timing is confirmed after the returned item is received and inspected.",
+  legal_last_updated:      "2026-08-05",
+  social_instagram_url:    "",
+  social_tiktok_url:       "",
+  social_facebook_url:     "",
+  social_snapchat_url:     "",
+  social_pinterest_url:    "",
+  marketing_whatsapp_enabled: "false",
+  marketing_whatsapp_copy: "Join our WhatsApp alert list for new drops and flash-sale announcements. You can opt out at any time.",
   support_widget_enabled:   "true",
   support_whatsapp_enabled: "true",
   support_tawk_enabled:     "false",
-  support_welcome_message:  "Hi! Need help? We reply in under 5 minutes.",
+  support_welcome_message:  "Hi! Need help? Send us a message and our team will respond during support hours.",
   footer_show_payment_badges: "false",
   footer_show_social:       "true",
   delivery_standard:        "25",
   delivery_express:         "50",
   delivery_pickup:          "0",
   free_delivery_threshold:  "300",
+  delivery_standard_estimate: "Estimated 2–5 business days",
+  delivery_express_estimate: "Same-day or next-business-day where available",
+  pickup_instructions:      "Pickup is available after the store confirms the order is ready.",
+  pay_on_delivery_instructions: "Pay when your order arrives. The store will confirm the accepted payment options before delivery.",
   homepage_new_in_limit:    "5",
   homepage_trending_limit:  "5",
   homepage_hot_deals_limit: "5",
@@ -198,6 +241,7 @@ export default function SettingsPage() {
   const [loading, setLoading]   = useState(true);
   const [saving, setSaving]     = useState(false);
   const [saved, setSaved]       = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const [maintenance, setMaintenance]       = useState(false);
   const [maintenanceLoading, setMaintLoading] = useState(false);
@@ -234,14 +278,23 @@ export default function SettingsPage() {
     e.preventDefault();
     setSaving(true);
     setSaved(false);
-    await fetch("/api/admin/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settings),
-    });
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    setSaveError("");
+    try {
+      const response = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Unable to save settings.");
+      setSaved(true);
+      window.dispatchEvent(new Event("lampsi-settings-updated"));
+      setTimeout(() => setSaved(false), 2500);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Unable to save settings.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function toggle(key: keyof Settings) {
@@ -435,6 +488,85 @@ export default function SettingsPage() {
               </div>
             </section>
 
+            {/* ── Business Contact & Legal ─────────────────────────────── */}
+            <section>
+              <h2 className="text-sm font-bold uppercase tracking-widest mb-1 border-b pb-2">
+                Business Contact &amp; Legal
+              </h2>
+              <p className="text-xs text-gray-400 mb-4">
+                These values replace placeholder contact details across the storefront, support widget, legal pages, and transactional links.
+              </p>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Customer Support Email</label>
+                  <input type="email" className="input-field" value={settings.contact_email} onChange={(e) => setStr("contact_email", e.target.value)} placeholder="support@yourdomain.com" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Customer Support Phone</label>
+                  <input type="tel" className="input-field" value={settings.contact_phone} onChange={(e) => setStr("contact_phone", e.target.value)} placeholder="+233 24 000 0000" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">WhatsApp Number</label>
+                  <input type="tel" className="input-field" value={settings.contact_whatsapp} onChange={(e) => setStr("contact_whatsapp", e.target.value)} placeholder="233240000000 (country code, no +)" />
+                  <p className="text-xs text-gray-400 mt-1">This database setting takes precedence over NEXT_PUBLIC_WHATSAPP_NUMBER.</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Support Hours</label>
+                  <input type="text" className="input-field" value={settings.contact_hours} onChange={(e) => setStr("contact_hours", e.target.value)} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold mb-1">Business / Pickup Address</label>
+                  <input type="text" className="input-field" value={settings.contact_address} onChange={(e) => setStr("contact_address", e.target.value)} placeholder="Your real business or pickup address" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold mb-1">Returns Address / Instructions</label>
+                  <input type="text" className="input-field" value={settings.returns_address} onChange={(e) => setStr("returns_address", e.target.value)} placeholder="Address or instruction provided after return approval" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Return Request Window (days)</label>
+                  <input type="number" min="1" max="90" step="1" className="input-field" value={settings.returns_window_days} onChange={(e) => setNum("returns_window_days", e.target.value)} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Legal Pages Last Reviewed</label>
+                  <input type="date" className="input-field" value={settings.legal_last_updated} onChange={(e) => setStr("legal_last_updated", e.target.value)} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold mb-1">Refund Processing Statement</label>
+                  <input type="text" className="input-field" value={settings.refund_processing_time} onChange={(e) => setStr("refund_processing_time", e.target.value)} maxLength={200} />
+                </div>
+              </div>
+            </section>
+
+            {/* ── Social & WhatsApp Marketing ───────────────────────────── */}
+            <section>
+              <h2 className="text-sm font-bold uppercase tracking-widest mb-1 border-b pb-2">Social &amp; WhatsApp Marketing</h2>
+              <p className="text-xs text-gray-400 mb-4">Leave a social URL blank to hide that network. WhatsApp marketing can be enabled only after the required Meta Cloud API variables and approved templates are configured in Vercel.</p>
+              <div className="space-y-4">
+                {([
+                  { key: "social_instagram_url", label: "Instagram URL" },
+                  { key: "social_tiktok_url", label: "TikTok URL" },
+                  { key: "social_facebook_url", label: "Facebook URL" },
+                  { key: "social_snapchat_url", label: "Snapchat URL" },
+                  { key: "social_pinterest_url", label: "Pinterest URL" },
+                ] as const).map(({ key, label }) => (
+                  <div key={key}>
+                    <label className="block text-xs font-semibold mb-1">{label}</label>
+                    <input type="url" className="input-field" value={settings[key]} onChange={(e) => setStr(key, e.target.value)} placeholder="https://..." />
+                  </div>
+                ))}
+                <label className="flex items-center justify-between py-2 cursor-pointer">
+                  <span className="text-sm">Enable WhatsApp marketing signup</span>
+                  <button type="button" onClick={() => toggle("marketing_whatsapp_enabled")} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${settings.marketing_whatsapp_enabled === "true" ? "bg-brand-pink" : "bg-gray-300"}`}>
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.marketing_whatsapp_enabled === "true" ? "translate-x-6" : "translate-x-1"}`} />
+                  </button>
+                </label>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Marketing Consent Copy</label>
+                  <textarea className="input-field h-20 resize-none" value={settings.marketing_whatsapp_copy} onChange={(e) => setStr("marketing_whatsapp_copy", e.target.value)} maxLength={300} />
+                </div>
+              </div>
+            </section>
+
             {/* ── Delivery Fees ──────────────────────────────────────────── */}
             <section>
               <h2 className="text-sm font-bold uppercase tracking-widest mb-1 border-b pb-2">
@@ -463,6 +595,25 @@ export default function SettingsPage() {
                     <p className="text-xs text-gray-400 mt-0.5">{hint}</p>
                   </div>
                 ))}
+              </div>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Standard Delivery Estimate</label>
+                  <input className="input-field" value={settings.delivery_standard_estimate} onChange={(e) => setStr("delivery_standard_estimate", e.target.value)} maxLength={160} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Express Delivery Estimate</label>
+                  <input className="input-field" value={settings.delivery_express_estimate} onChange={(e) => setStr("delivery_express_estimate", e.target.value)} maxLength={160} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold mb-1">Pickup Instructions</label>
+                  <input className="input-field" value={settings.pickup_instructions} onChange={(e) => setStr("pickup_instructions", e.target.value)} maxLength={300} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold mb-1">Pay-on-delivery Instructions</label>
+                  <input className="input-field" value={settings.pay_on_delivery_instructions} onChange={(e) => setStr("pay_on_delivery_instructions", e.target.value)} maxLength={300} />
+                  <p className="mt-1 text-xs text-gray-400">Shown at checkout and in the storefront trust section. Enter only payment methods your delivery process actually accepts.</p>
+                </div>
               </div>
             </section>
 
@@ -533,7 +684,7 @@ export default function SettingsPage() {
                     className="input-field"
                     value={settings.support_welcome_message}
                     onChange={(e) => setStr("support_welcome_message", e.target.value)}
-                    placeholder="Hi! Need help? We reply in under 5 minutes."
+                    placeholder="Hi! Need help? Send us a message and our team will respond during support hours."
                   />
                   <p className="text-xs text-gray-400 mt-1">
                     Tawk.to env vars: NEXT_PUBLIC_TAWK_PROPERTY_ID + NEXT_PUBLIC_TAWK_WIDGET_ID
@@ -566,8 +717,7 @@ export default function SettingsPage() {
                   </label>
                 ))}
                 <p className="text-xs text-gray-400 bg-blue-50 border border-blue-100 p-3">
-                  <strong>Note:</strong> Footer payment badge visibility requires a server restart after saving
-                  (or set NEXT_PUBLIC_FOOTER_SHOW_PAYMENT=true in .env for immediate effect).
+                  Footer and social visibility now load from the settings API. Changes appear on the next page load; no redeploy is required.
                 </p>
               </div>
             </section>
@@ -599,6 +749,9 @@ export default function SettingsPage() {
                 <p className="flex items-center gap-1.5 text-green-600 text-sm font-semibold">
                   <Check size={15} /> All settings saved.
                 </p>
+              )}
+              {saveError && (
+                <p role="alert" className="text-sm font-semibold text-red-600">{saveError}</p>
               )}
             </div>
           </form>

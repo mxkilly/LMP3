@@ -1,116 +1,54 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import { Truck } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import { getPublicSettings } from "@/lib/siteSettings.server";
+import { settingNumber } from "@/lib/publicSettings";
+import { formatPrice } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Shipping & Delivery" };
-
+export const metadata: Metadata = { title: "Shipping & Delivery", alternates: { canonical: "/shipping" } };
 export const dynamic = "force-dynamic";
 
-async function getDeliverySettings() {
-  const map: Record<string, number> = {
-    delivery_standard: 25,
-    delivery_express: 50,
-    delivery_pickup: 0,
-    free_delivery_threshold: 300,
-  };
-
-  try {
-    const rows = await prisma.siteSetting.findMany({
-      where: { key: { in: ["delivery_standard", "delivery_express", "delivery_pickup", "free_delivery_threshold"] } },
-    });
-    for (const row of rows) {
-      const n = parseFloat(row.value);
-      if (!isNaN(n)) map[row.key] = n;
-    }
-  } catch {
-    // Keep the storefront available with safe defaults during setup or a DB outage.
-  }
-
-  return map;
-}
-
 export default async function ShippingPage() {
-  const fees = await getDeliverySettings();
-
-  const formatFee = (val: number) => (val === 0 ? "FREE" : `GH₵${val}`);
-
+  const settings = await getPublicSettings();
+  const fees = {
+    standard: settingNumber(settings.delivery_standard, 25, { min: 0 }),
+    express: settingNumber(settings.delivery_express, 50, { min: 0 }),
+    pickup: settingNumber(settings.delivery_pickup, 0, { min: 0 }),
+    freeThreshold: settingNumber(settings.free_delivery_threshold, 300, { min: 0 }),
+  };
+  const pickupNote = settings.contact_address || "Pickup address is shared after confirmation";
   const deliveryOptions = [
-    {
-      name: "Standard Delivery",
-      time: "2–5 business days",
-      price: formatFee(fees.delivery_standard),
-      note: "All regions",
-    },
-    {
-      name: "Express Delivery (Accra)",
-      time: "Same day / Next day",
-      price: formatFee(fees.delivery_express),
-      note: "Accra Metro only",
-    },
-    {
-      name: "Pickup",
-      time: "Same day",
-      price: formatFee(fees.delivery_pickup),
-      note: "East Legon, Accra",
-    },
+    { name: "Standard Delivery", time: settings.delivery_standard_estimate, price: fees.standard, note: "Available regions are confirmed at checkout" },
+    { name: "Express Delivery", time: settings.delivery_express_estimate, price: fees.express, note: "Availability depends on the delivery address" },
+    { name: "Pickup", time: settings.pickup_instructions, price: fees.pickup, note: pickupNote },
   ];
 
   return (
-    <div className="container-store py-12 max-w-3xl mx-auto">
+    <div className="container-store mx-auto max-w-3xl py-12">
       <h1 className="section-heading mb-6">Shipping & Delivery</h1>
-      <div className="space-y-8 text-sm text-gray-600 leading-relaxed">
+      <div className="space-y-8 text-sm leading-relaxed text-gray-600">
         <section>
-          <h2 className="font-black text-base text-brand-black uppercase tracking-widest mb-3">
-            Delivery Options
-          </h2>
+          <h2 className="mb-3 text-base font-black uppercase tracking-widest text-brand-black">Delivery Options</h2>
           <div className="space-y-3">
-            {deliveryOptions.map((d) => (
-              <div key={d.name} className="flex items-start gap-4 border border-gray-200 p-4">
-                <Truck size={18} className="text-brand-gold mt-0.5 flex-shrink-0" />
-                <div className="flex-1">
-                  <p className="font-bold text-gray-800">{d.name}</p>
-                  <p>{d.time} · {d.note}</p>
-                </div>
-                <span className="font-bold text-brand-black">{d.price}</span>
+            {deliveryOptions.map((option) => (
+              <div key={option.name} className="flex items-start gap-4 border border-gray-200 p-4">
+                <Truck size={18} className="mt-0.5 flex-shrink-0 text-brand-gold" />
+                <div className="flex-1"><p className="font-bold text-gray-800">{option.name}</p><p>{option.time} · {option.note}</p></div>
+                <span className="font-bold text-brand-black">{option.price === 0 ? "FREE" : formatPrice(option.price)}</span>
               </div>
             ))}
           </div>
         </section>
-
         <section>
-          <h2 className="font-black text-base text-brand-black uppercase tracking-widest mb-3">
-            Free Delivery
-          </h2>
-          <p>
-            Orders above <strong>GH₵{fees.free_delivery_threshold}</strong> qualify for free standard
-            delivery to any region in Ghana.
-          </p>
+          <h2 className="mb-3 text-base font-black uppercase tracking-widest text-brand-black">Free Standard Delivery</h2>
+          <p>{fees.freeThreshold > 0 ? <>Eligible orders with a merchandise subtotal of at least <strong>{formatPrice(fees.freeThreshold)}</strong> receive free standard delivery. Eligibility is based on the merchandise subtotal before coupons and gift-card credit; the checkout server makes the final calculation.</> : "No free-delivery threshold is currently configured."}</p>
         </section>
-
         <section>
-          <h2 className="font-black text-base text-brand-black uppercase tracking-widest mb-3">
-            Delivery Regions
-          </h2>
-          <p className="mb-2">We deliver to all 16 regions:</p>
-          <ul className="grid grid-cols-2 gap-1 list-disc pl-5">
-            {[
-              "Greater Accra", "Ashanti", "Western", "Central", "Eastern",
-              "Northern", "Upper East", "Upper West", "Volta", "Brong-Ahafo",
-              "Savannah", "Bono East", "Ahafo", "North East", "Oti", "Western North",
-            ].map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
+          <h2 className="mb-3 text-base font-black uppercase tracking-widest text-brand-black">Processing and Tracking</h2>
+          <p>Processing and delivery estimates begin after the order is accepted. A secure tracking link is included in the confirmation email when email delivery is configured. Delivery estimates can change because of stock checks, address clarification, weekends, holidays, courier capacity or events outside the store&apos;s control.</p>
         </section>
-
         <section>
-          <h2 className="font-black text-base text-brand-black uppercase tracking-widest mb-3">
-            Order Processing
-          </h2>
-          <p>
-            Orders placed before 2pm are processed same day. Orders after 2pm
-            are processed the next business day. We do not ship on Sundays.
-          </p>
+          <h2 className="mb-3 text-base font-black uppercase tracking-widest text-brand-black">Address Accuracy</h2>
+          <p>Customers should provide a reachable phone number, complete street or landmark information, city and region. Extra delivery costs caused by an incorrect or changed address may require approval before dispatch.</p>
         </section>
       </div>
     </div>

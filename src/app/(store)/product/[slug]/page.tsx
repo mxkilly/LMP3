@@ -27,6 +27,8 @@ import ProductGrid from "@/components/products/ProductGrid";
 import SizeGuideModal from "@/components/ui/SizeGuideModal";
 import type { Product } from "@/types";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { usePublicSettings } from "@/hooks/usePublicSettings";
+import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
 
 const RECENTLY_VIEWED_KEY = "lampsi_recently_viewed";
 
@@ -84,6 +86,8 @@ export default function ProductPage() {
   const ctaRef = useRef<HTMLDivElement>(null);
   const [stickyVisible, setStickyVisible] = useState(false);
 
+  const settings = usePublicSettings();
+  const whatsappNumber = normalizeWhatsAppNumber(settings.contact_whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER);
   const { addItem } = useCart();
   const { toggle, isWishlisted } = useWishlist();
 
@@ -586,16 +590,17 @@ export default function ProductPage() {
             </div>
           )}
 
-          {/* WhatsApp button */}
-          <a
-            href={`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "233244000000"}?text=Hi, I'm interested in: ${product.name} (${formatPrice(product.price)})`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 border border-green-500 text-green-600 py-3 text-sm font-semibold hover:bg-green-50 transition-colors mb-6"
-          >
-            <MessageCircle size={16} />
-            Order via WhatsApp
-          </a>
+          {/* WhatsApp support is shown only when a real number is configured. */}
+          {whatsappNumber && (
+            <a
+              href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.site_name}, I'm interested in ${product.name} (${formatPrice(product.price)}).`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mb-6 flex items-center justify-center gap-2 border border-green-500 py-3 text-sm font-semibold text-green-600 transition-colors hover:bg-green-50"
+            >
+              <MessageCircle size={16} /> Ask about this item on WhatsApp
+            </a>
+          )}
 
           {/* Delivery info chips */}
           <div className="grid grid-cols-3 gap-3 mb-6 border-t pt-5">

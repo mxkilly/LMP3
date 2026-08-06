@@ -10,7 +10,7 @@ export async function GET(
 
     const include = {
       images: { orderBy: { position: "asc" } },
-      variants: true,
+      variants: { where: { isActive: true } },
       category: true,
       reviews: {
         where: { isApproved: true },
@@ -45,7 +45,7 @@ export async function GET(
       take: 6,
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
-        variants: true,
+        variants: { where: { isActive: true } },
       },
     });
 

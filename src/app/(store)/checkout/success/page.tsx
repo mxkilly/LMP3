@@ -3,19 +3,20 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, CheckCircle, Package, MessageCircle } from "lucide-react";
+import { CheckCircle, Package, MessageCircle } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import type { Order } from "@/types";
+import { usePublicSettings } from "@/hooks/usePublicSettings";
+import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
 
 function OrderSuccessContent() {
+  const settings = usePublicSettings();
+  const whatsappNumber = normalizeWhatsAppNumber(settings.contact_whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER);
   const searchParams = useSearchParams();
   const orderNumber = searchParams.get("order");
-  const paystackReturn = searchParams.get("paystack") === "1";
   const accessToken = searchParams.get("access");
-  const paystackRef = searchParams.get("reference");
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
-  const [paymentVerified, setPaymentVerified] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!orderNumber) {
@@ -23,38 +24,26 @@ function OrderSuccessContent() {
       return;
     }
 
-    // Verify Paystack payment if returning from Paystack
-    const verifyPaystack = paystackReturn && paystackRef
-      ? fetch(`/api/checkout/paystack/verify?reference=${paystackRef}`)
-          .then((r) => r.json())
-          .then((d) => setPaymentVerified(d.verified === true))
-          .catch(() => setPaymentVerified(null))
-      : Promise.resolve();
+    fetch(
+      `/api/orders/${encodeURIComponent(orderNumber)}${accessToken ? `?access=${encodeURIComponent(accessToken)}` : ""}`
+    )
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Order details are unavailable");
+        setOrder(payload.order ?? null);
+      })
+      .catch(() => setOrder(null))
+      .finally(() => setLoading(false));
+  }, [orderNumber, accessToken]);
 
-    Promise.all([
-      fetch(
-        `/api/orders/${encodeURIComponent(orderNumber)}${accessToken ? `?access=${encodeURIComponent(accessToken)}` : ""}`
-      ).then((r) => r.json()).then(({ order }) => setOrder(order)),
-      verifyPaystack,
-    ]).finally(() => setLoading(false));
-  }, [orderNumber, paystackReturn, paystackRef, accessToken]);
-
-  const isPaid = paymentVerified === true || order?.paymentStatus === "PAID";
+  const isPaid = order?.paymentStatus === "PAID";
   const isPayOnDelivery = order?.paymentMethod === "cash";
-  const paymentFailed = paystackReturn && paymentVerified === false;
-
-  const heading = paymentFailed
-    ? "Payment Not Confirmed"
-    : isPaid
-      ? "Payment Confirmed"
-      : "Order Received";
-  const headingMessage = paymentFailed
-    ? "Your order exists, but the online payment was not verified. Contact support before placing another order."
-    : isPaid
-      ? "Thank you for shopping with LAMPSI. Your payment and order are confirmed."
-      : isPayOnDelivery
-        ? "Your order has been received. Payment is due when your order arrives."
-        : "Your order has been received and is awaiting payment confirmation.";
+  const heading = isPaid ? "Payment Confirmed" : "Order Received";
+  const headingMessage = isPaid
+    ? "Thank you for shopping with us. Your payment and order are confirmed."
+    : isPayOnDelivery
+      ? "Your order has been received. Payment is due when your order arrives."
+      : "Your order has been received.";
 
   if (loading) {
     return (
@@ -73,35 +62,11 @@ function OrderSuccessContent() {
       {/* Order/payment header */}
       <div className="text-center mb-10">
         <div className="flex justify-center mb-4">
-          {paymentFailed ? (
-            <AlertCircle size={64} className="text-red-500" />
-          ) : (
-            <CheckCircle size={64} className="text-green-500" />
-          )}
+          <CheckCircle size={64} className="text-green-500" />
         </div>
         <h1 className="text-3xl font-black mb-2">{heading}</h1>
         <p className="text-gray-500">{headingMessage}</p>
       </div>
-
-      {/* Paystack payment status */}
-      {paystackReturn && (
-        <div className={`p-4 mb-6 flex items-center gap-3 border ${
-          paymentVerified === true
-            ? "bg-green-50 border-green-200 text-green-800"
-            : paymentVerified === false
-            ? "bg-red-50 border-red-200 text-red-800"
-            : "bg-gray-50 border-gray-200 text-gray-600"
-        }`}>
-          <CheckCircle size={18} className="flex-shrink-0" />
-          <p className="text-sm font-semibold">
-            {paymentVerified === true
-              ? "Payment verified successfully via Paystack."
-              : paymentVerified === false
-              ? "Payment was not verified. Contact support with your order number before trying again."
-              : "Payment verification could not be completed automatically."}
-          </p>
-        </div>
-      )}
 
       {order ? (
         <>
@@ -140,6 +105,12 @@ function OrderSuccessContent() {
                 {order.deliveryMethod} delivery
               </span>
             </div>
+            {(order.giftCardAmount ?? 0) > 0 && (
+              <div className="flex justify-between text-sm text-green-700">
+                <span>Gift card{order.giftCardCode ? ` (${order.giftCardCode})` : ""}</span>
+                <span className="font-medium">-{formatPrice(order.giftCardAmount ?? 0)}</span>
+              </div>
+            )}
             <div className="flex justify-between font-bold border-t pt-3">
               <span>{isPaid ? "Total Paid" : isPayOnDelivery ? "Amount Due on Delivery" : "Order Total"}</span>
               <span>{formatPrice(order.total)}</span>
@@ -176,24 +147,24 @@ function OrderSuccessContent() {
       )}
 
       {/* WhatsApp support */}
-      <div className="bg-green-50 border border-green-200 p-4 flex items-center gap-3 mb-6">
-        <MessageCircle size={20} className="text-green-600 flex-shrink-0" />
-        <div>
-          <p className="text-sm font-semibold text-green-800">Need help?</p>
-          <p className="text-xs text-green-700">
-            Chat us on{" "}
-            <a
-              href={`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "233244000000"}?text=Hi, my order number is ${orderNumber}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-bold"
-            >
-              WhatsApp
-            </a>{" "}
-            with your order number
-          </p>
+      {whatsappNumber && (
+        <div className="mb-6 flex items-center gap-3 border border-green-200 bg-green-50 p-4">
+          <MessageCircle size={20} className="flex-shrink-0 text-green-600" />
+          <div>
+            <p className="text-sm font-semibold text-green-800">Need help?</p>
+            <p className="text-xs text-green-700">
+              <a
+                href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.site_name}, my order number is ${orderNumber || ""}.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold underline"
+              >
+                Contact support on WhatsApp
+              </a>
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Actions */}
       <div className="flex flex-col sm:flex-row gap-3">

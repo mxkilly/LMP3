@@ -1,136 +1,194 @@
-# Deploy LAMPSI to Vercel
+# LAMPSI Production Deployment and Update Guide
 
-Use the audited archive, extract it, and deploy the extracted directory that directly contains `package.json`.
+Release: 2026-08-05 production hardening
 
-## Important root-directory rule
+## 1. Before deploying this update
 
-The Vercel Root Directory is:
+This release contains a PostgreSQL migration that converts money columns to exact `DECIMAL(12,2)`, adds exact variant references to order items, adds cancellation/restock tracking, customer service requests, WhatsApp consent fields, gift-card transactions, and database constraints.
 
-- blank or `.` when `package.json` is at the repository/import root; or
-- the name of the containing folder, such as `LAMPSI`, when a repository contains the app inside that folder.
+1. Create a Neon snapshot or another tested recovery point for the production branch.
+2. Keep `NEXT_PUBLIC_PAYSTACK_ENABLED=false`. Online payment routes deliberately return HTTP 410 until expiring inventory reservations are implemented.
+3. Do not point a Vercel Preview deployment at the production database. The Vercel build runs `prisma migrate deploy`.
+4. Commit the full migration directory with the source update.
 
-Do not set the Root Directory to `..`, `src`, or the ZIP file.
+## 2. Required Vercel Production variables
 
-## Recommended services
+```text
+DATABASE_URL
+AUTH_SECRET
+ADMIN_SETUP_TOKEN
+NEXT_PUBLIC_SITE_URL
+NEXT_PUBLIC_PAYSTACK_ENABLED=false
+```
 
-Create or connect these before public launch:
+`NEXT_PUBLIC_SITE_URL` must be the exact canonical HTTPS origin with no trailing slash, for example `https://shop.example.com`.
 
-1. Managed PostgreSQL, preferably Neon through the Vercel Marketplace.
-2. Vercel Blob for product, banner, ad, and social images.
-3. Upstash Redis for distributed API rate limiting.
-4. Resend for order confirmations and password resets.
-5. Paystack only after completing the online-payment stock-reservation work in `CODE_AUDIT.md`.
-
-## Required Production variables
-
-Set these in Vercel Project Settings → Environment Variables and scope them to Production:
-
-- `DATABASE_URL`
-- `AUTH_SECRET` — at least 48 random characters
-- `ADMIN_SETUP_TOKEN` — at least 48 random characters and different from `AUTH_SECRET`
-- `NEXT_PUBLIC_SITE_URL` — the final HTTPS origin only, for example `https://your-project.vercel.app`
-
-Generate independent secrets from the project directory:
+Generate independent secrets:
 
 ```powershell
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-## Strongly recommended variables
+Run the command twice and use different outputs for `AUTH_SECRET` and `ADMIN_SETUP_TOKEN`.
 
-- `BLOB_READ_WRITE_TOKEN`
-- `UPSTASH_REDIS_REST_URL`
-- `UPSTASH_REDIS_REST_TOKEN`
-- `RESEND_API_KEY`
-- `FROM_EMAIL`, for example `LAMPSI <orders@yourdomain.com>`
-- `ADMIN_EMAIL`
-- `NEXT_PUBLIC_WHATSAPP_NUMBER`
+## 3. Contact details
 
-Online card payments additionally require `PAYSTACK_SECRET_KEY` and `NEXT_PUBLIC_PAYSTACK_ENABLED=true`. Leave the flag unset or `false` until the inventory reservation risk in `CODE_AUDIT.md` is addressed. The uploaded code did not contain a working direct MTN MoMo, Telecel Cash, or AirtelTigo checkout integration; those methods are intentionally hidden and rejected in this audited build. Pay on delivery remains available.
+The preferred location for business information is:
 
-## Dashboard deployment
+```text
+Admin → Settings → Business Contact & Legal
+```
 
-1. Extract the audited ZIP.
-2. Put the extracted folder in a GitHub repository.
-3. In Vercel, select Add New → Project and import the repository.
-4. Set Framework Preset to Next.js if it is not auto-detected.
-5. Set Root Directory to blank/`.` when the displayed directory directly contains `package.json`.
-6. Install Neon, Vercel Blob, and Upstash integrations or manually add their variables.
-7. Add the four required Production variables.
-8. Deploy.
-9. Review the build log. The build must pass environment validation, Prisma migration deployment, ESLint, and `next build`.
-10. Open the production URL and complete the verification checklist below.
+Configure the real:
 
-## CLI deployment from Windows PowerShell
+- support email
+- support phone
+- WhatsApp number
+- business/pickup address
+- support hours
+- returns address
+- return window and refund wording
+- legal review date
 
-Open PowerShell in the extracted folder containing `package.json`:
+These values are stored in PostgreSQL and update the storefront without a code deployment.
+
+`NEXT_PUBLIC_WHATSAPP_NUMBER` is only a fallback for the public WhatsApp support link. Set it in Vercel as digits only, including the country code, with no plus sign, spaces, or punctuation:
+
+```text
+NEXT_PUBLIC_WHATSAPP_NUMBER=233XXXXXXXXX
+```
+
+Because it begins with `NEXT_PUBLIC_`, this value is public and must never contain a secret. A value saved in Admin Settings takes precedence.
+
+## 4. Optional production services
+
+### Vercel Blob — administrator image uploads
+
+Create and connect a public Vercel Blob store to the project. Confirm that Vercel added:
+
+```text
+BLOB_READ_WRITE_TOKEN
+```
+
+Without Blob, existing committed images still work, but new administrator uploads are unavailable.
+
+### Resend — transactional email
+
+Verify a domain or sending subdomain in Resend, create a restricted sending API key, and add:
+
+```text
+RESEND_API_KEY
+FROM_EMAIL=Store Name <orders@verified-domain.example>
+ADMIN_EMAIL=owner@example.com
+```
+
+This enables password resets, order confirmations, status notifications, customer-request decisions, administrator alerts, and back-in-stock messages.
+
+### Upstash Redis — shared rate limiting
+
+Create or connect an Upstash Redis database and add both:
+
+```text
+UPSTASH_REDIS_REST_URL
+UPSTASH_REDIS_REST_TOKEN
+```
+
+Without Redis, the application uses a bounded per-instance memory fallback. That fallback is not shared across Vercel instances.
+
+### WhatsApp Cloud API — automated approved-template messages
+
+The support link does not require the Cloud API. Automated opt-in confirmations, order updates, and drop campaigns do.
+
+Add:
+
+```text
+WHATSAPP_ACCESS_TOKEN
+WHATSAPP_PHONE_NUMBER_ID
+WHATSAPP_GRAPH_API_VERSION
+WHATSAPP_TEMPLATE_LANGUAGE=en_US
+WHATSAPP_OPT_IN_TEMPLATE_NAME
+WHATSAPP_ORDER_STATUS_TEMPLATE_NAME
+WHATSAPP_DROP_TEMPLATE_NAME
+```
+
+Expected approved template bodies:
+
+- opt-in confirmation: no body variables
+- order status: three body variables — order number, status, and tracking URL/number
+- drop alert: two body variables — headline and destination URL
+
+After Meta approves the templates and all variables are present, enable WhatsApp marketing under Admin Settings. The server prevents enabling it while the integration is incomplete. Customers must explicitly consent and can opt out at `/unsubscribe/whatsapp`.
+
+### Tawk.to — optional live chat
+
+Add both:
+
+```text
+NEXT_PUBLIC_TAWK_PROPERTY_ID
+NEXT_PUBLIC_TAWK_WIDGET_ID
+```
+
+Then enable Tawk.to under Admin Settings. Both IDs are public configuration, not secrets.
+
+### remove.bg — optional product-image background removal
+
+```text
+REMOVE_BG_API_KEY
+NEXT_PUBLIC_REMOVE_BG_ENABLED=true
+```
+
+Keep the feature disabled when the API key is absent.
+
+## 5. Safe Git update workflow
+
+Do not upload the entire project through the GitHub browser again.
+
+Extract the update over the local Git repository that already contains `.git`, review the changed files, then run:
 
 ```powershell
+git status
 npm ci
-npx vercel login
-npx vercel link
+npm run test:unit
+npm run lint
+npm run build
+git add .
+git commit -m "Deploy LAMPSI production hardening"
+git push origin main
 ```
 
-Add the required Production values through the Vercel dashboard or with `npx vercel env add VARIABLE production`. Then deploy:
+A push to the connected production branch triggers a Vercel Production deployment. For future larger changes, use a branch and pull request only after Preview has a separate Neon database and separate Preview variables.
 
-```powershell
-npx vercel --prod
+## 6. What the Vercel build does
+
+```text
+environment validation
+PostgreSQL Prisma schema generation
+prisma migrate deploy
+ESLint
+Next.js production build
 ```
 
-The CLI command must be run from the application root. Do not run it from the parent folder unless you pass the application folder path explicitly.
+Do not interrupt the deployment while the database migration is running. If migration or build fails, do not repeatedly edit the production database manually; inspect the Vercel logs and restore from the recovery point only when necessary.
 
-## Database behavior
+## 7. Post-deployment verification
 
-The production build:
+1. Open `/admin/system` and confirm required services are ready. This page checks variable presence, not successful external delivery.
+2. Open `/auth/register` in a private browser and confirm the two-panel registration form is complete and usable on desktop and mobile.
+3. Create a test customer and test pay-on-delivery checkout.
+4. Confirm cart, checkout, and stored order use the same free-delivery calculation.
+5. Test a coupon and gift card.
+6. Cancel a test order and verify the exact variant stock is restored once.
+7. Confirm invalid order/payment status transitions are rejected.
+8. Submit a customer cancellation request and a return request.
+9. Restock a sold-out exact variant and verify one back-in-stock email is sent when Resend is configured.
+10. Confirm `/sitemap.xml` and `/robots.txt` use the custom domain and the `vercel.app` hostname redirects to it in Production.
+11. Review the Contact, Shipping, Returns, Privacy, and Terms pages using the real business information.
 
-1. validates the required environment variables;
-2. generates a PostgreSQL Prisma schema from the committed local SQLite schema;
-3. runs `prisma migrate deploy` using the committed PostgreSQL migration;
-4. runs ESLint; and
-5. runs the Next.js production build.
+## 8. Deliberate limitations
 
-Do not run `prisma/seed.js` against production. It is a legacy reset-style seed.
-
-For Preview deployments, use a separate Preview-scoped PostgreSQL database or Neon branch. Do not expose the production `DATABASE_URL` to untrusted preview branches. Because the configured Vercel build command runs migrations, each deployment environment must point at the intended database.
-
-## First administrator
-
-After the first successful deployment:
-
-1. Open `/admin/register` on the deployed site.
-2. Enter the `ADMIN_SETUP_TOKEN` stored in Vercel.
-3. Create the first administrator with a unique password of at least 12 characters.
-4. Confirm `/admin/dashboard` loads.
-5. Rotate `ADMIN_SETUP_TOKEN` after setup or replace it with another long random value. Existing administrators remain valid.
-
-## Production verification checklist
-
-Verify all of the following before taking orders:
-
-- Storefront and product pages load.
-- `/api/products?limit=1` returns HTTP 200.
-- Registration, login, logout, and account order pages work.
-- Password-reset email is delivered and a token works only once.
-- Admin login and protected admin APIs reject signed-out requests.
-- Image upload returns a Vercel Blob URL and the image displays.
-- Order-number-only tracking shows status but not customer PII.
-- A secure tracking link from an order email shows full order details.
-- Checkout recalculates prices and rejects insufficient stock.
-- CSV exports open without formula execution warnings from user-entered values.
-- Maintenance mode redirects correctly.
-- Resend sending domain is verified.
-- Upstash requests appear in the connected Redis database.
-- Pay on delivery creates a pending order and labels the amount as due on delivery.
-- With online payments still disabled, direct requests for the unsupported mobile-money method IDs are rejected.
-- After the reservation redesign, Paystack webhook signature verification and amount/reference matching pass in test mode before enabling the public flag.
-
-## Domain cutover
-
-After attaching the final custom domain:
-
-1. Change `NEXT_PUBLIC_SITE_URL` to the exact custom HTTPS origin.
-2. Update the verified Resend sending domain and `FROM_EMAIL`.
-3. Update Paystack callback/webhook settings as needed.
-4. Redeploy Production.
-5. Repeat checkout, email, tracking, and authentication smoke tests.
+- Paystack and other online payment routes are disabled until an expiring inventory-reservation design is implemented.
+- Gift cards are issued by an administrator and redeemable at checkout; a public gift-card purchase flow is not included.
+- Return completion records the administrator's resolution. Automatic payment refunds and item-level return restocking are not included.
+- WhatsApp campaigns use approved templates in batches of up to 50; this is not a full campaign analytics or inbound-message system.
+- Legal pages are operational templates and require review for the actual business and applicable law.
+- Included tests cover commerce rules and release contracts; they are not a substitute for full browser end-to-end testing.

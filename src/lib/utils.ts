@@ -5,8 +5,9 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatPrice(amount: number): string {
-  return `GH₵${amount.toFixed(2)}`;
+export function formatPrice(amount: number | string | null | undefined): string {
+  const numeric = Number(amount ?? 0);
+  return `GH₵${(Number.isFinite(numeric) ? numeric : 0).toFixed(2)}`;
 }
 
 export function slugify(text: string): string {
@@ -32,8 +33,11 @@ export function truncate(text: string, length: number): string {
   return text.substring(0, length) + "…";
 }
 
-export function getDiscountPercent(price: number, comparePrice: number): number {
-  return Math.round(((comparePrice - price) / comparePrice) * 100);
+export function getDiscountPercent(price: number | string, comparePrice: number | string): number {
+  const current = Number(price);
+  const compare = Number(comparePrice);
+  if (!Number.isFinite(current) || !Number.isFinite(compare) || compare <= 0 || current >= compare) return 0;
+  return Math.round(((compare - current) / compare) * 100);
 }
 
 export function pluralize(count: number, word: string): string {

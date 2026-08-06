@@ -7,6 +7,7 @@ import { Search, ShoppingBag, Heart, User, Menu, X, ChevronDown } from "lucide-r
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import SearchOverlay from "@/components/layout/SearchOverlay";
+import { usePublicSettings } from "@/hooks/usePublicSettings";
 
 const NAV_CATEGORIES = [
   { label: "Women",  href: "/category/women",           sub: ["Dresses", "Tops", "Jeans", "Sets", "Party Wear"] },
@@ -26,6 +27,8 @@ export default function Header() {
   const { totalItems }                = useCart();
   const { count: wishlistCount }      = useWishlist();
   const headerRef = useRef<HTMLElement>(null);
+  const settings = usePublicSettings();
+  const logo = settings.logo_dark_url || settings.logo_url || "/brand/lampsi-logo.png";
 
   // Float effect: glass + gold underline when scrolled, always visible
   useEffect(() => {
@@ -58,9 +61,9 @@ export default function Header() {
           <Link
             href="/"
             className="flex-shrink-0 transition-opacity hover:opacity-85"
-            aria-label="LAMPSI home"
+            aria-label={`${settings.site_name} home`}
           >
-            <Image src="/brand/lampsi-logo.png" alt="LAMPSI" width={210} height={70} className="h-9 w-auto" priority />
+            <Image src={logo} alt={settings.site_name} width={210} height={70} className="h-9 w-auto object-contain" priority unoptimized={logo.startsWith("http")} />
           </Link>
 
           {/* Desktop nav */}
@@ -142,7 +145,7 @@ export default function Header() {
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
           <div className="absolute left-0 top-0 h-full w-80 max-w-[85vw] bg-brand-black overflow-y-auto animate-slide-in border-r border-white/10">
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-              <Image src="/brand/lampsi-logo.png" alt="LAMPSI" width={180} height={60} className="h-9 w-auto" />
+              <Image src={logo} alt={settings.site_name} width={180} height={60} className="h-9 w-auto object-contain" unoptimized={logo.startsWith("http")} />
               <button onClick={() => setMobileOpen(false)} className="cursor-pointer text-white hover:text-brand-pink transition-colors">
                 <X size={24} />
               </button>

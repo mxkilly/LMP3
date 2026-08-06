@@ -23,6 +23,8 @@ export async function GET(
         subtotal: true,
         discount: true,
         deliveryFee: true,
+        giftCardCode: true,
+        giftCardAmount: true,
         total: true,
         paymentMethod: true,
         paymentStatus: true,

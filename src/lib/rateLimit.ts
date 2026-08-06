@@ -3,6 +3,7 @@ import { Redis } from "@upstash/redis";
 
 const localStore = new Map<string, number[]>();
 const distributedLimiters = new Map<string, Ratelimit>();
+let localOperations = 0;
 
 function distributedLimiter(limit: number, windowMs: number): Ratelimit | null {
   if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) return null;
@@ -26,6 +27,14 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
   if (remote) return (await remote.limit(key)).success;
 
   const now = Date.now();
+  localOperations += 1;
+  if (localOperations % 500 === 0 || localStore.size > 5_000) {
+    for (const [storedKey, timestamps] of localStore) {
+      const active = timestamps.filter((timestamp) => timestamp > now - 24 * 60 * 60 * 1000);
+      if (active.length) localStore.set(storedKey, active);
+      else localStore.delete(storedKey);
+    }
+  }
   const recent = (localStore.get(key) ?? []).filter((timestamp) => timestamp > now - windowMs);
   if (recent.length >= limit) return false;
   recent.push(now);
@@ -48,4 +57,6 @@ export const LIMITS = {
   paymentVerify: { limit: 20, windowMs: 60_000 },
   stockNotify: { limit: 5, windowMs: 60_000 },
   couponValidate: { limit: 20, windowMs: 60_000 },
+  giftCardValidate: { limit: 20, windowMs: 60_000 },
+  write: { limit: 10, windowMs: 60_000 },
 } as const;

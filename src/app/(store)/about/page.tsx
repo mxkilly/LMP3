@@ -1,54 +1,50 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
+import { getPublicSettings } from "@/lib/siteSettings.server";
 
-export const metadata: Metadata = {
-  title: "About LAMPSI",
-  description: "Ghana's hottest fashion brand — bold, affordable, local.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getPublicSettings();
+  return {
+    title: `About ${settings.site_name}`,
+    description: `Learn about ${settings.site_name} and our approach to accessible fashion and delivery across Ghana.`,
+    alternates: { canonical: "/about" },
+  };
+}
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const settings = await getPublicSettings();
+  const name = settings.site_name;
   return (
     <div className="container-store py-16 max-w-3xl mx-auto">
-      <h1 className="section-heading mb-6">About LAMPSI</h1>
+      <h1 className="section-heading mb-6">About {name}</h1>
       <div className="prose prose-sm max-w-none space-y-4 text-gray-600 leading-relaxed">
         <p className="text-lg text-gray-800 font-medium">
-          LAMPSI is Ghana&apos;s home-grown fast-fashion brand — built for the bold,
-          the trendy, and the unapologetically Ghanaian.
+          {name} is a Ghana-focused fashion store built to make current styles easier to discover and order locally.
         </p>
         <p>
-          We started LAMPSI because we saw a gap: Ghanaians deserve access to
-          trendy, affordable fashion without having to wait weeks for
-          international shipping or pay inflated import duties. Our mission is
-          simple — bring the hottest styles to your doorstep anywhere in Ghana,
-          at prices that make sense.
+          Our goal is straightforward: offer clearly priced products, practical delivery options, secure customer accounts,
+          and responsive support. Product availability, delivery timing, payment options, and returns are shown at checkout
+          and in the policies linked below.
         </p>
         <p>
-          From Accra to Kumasi, Takoradi to Tamale — LAMPSI delivers. We stock
-          everything from everyday basics and party fits to Ankara-inspired
-          prints and Kente-occasion wear. Whether you&apos;re dressing for a wedding
-          in Kumasi, a night out in Osu, or a beach day in Cape Coast, we have
-          the look.
+          We serve customers across Ghana. Available categories, sizes, colours, delivery methods, and promotions can change,
+          so the product page and order confirmation are the authoritative record for each purchase.
         </p>
-        <h2 className="text-xl font-black text-brand-black mt-8">
-          Why LAMPSI?
-        </h2>
+        <h2 className="text-xl font-black text-brand-black mt-8">What we focus on</h2>
         <ul className="list-disc pl-5 space-y-2">
-          <li>New drops every week — stay ahead of the trend</li>
-          <li>Affordable GHS pricing — no hidden import fees</li>
-          <li>Pay with cash or MoMo when your order arrives</li>
-          <li>Ghana-wide delivery to all 16 regions</li>
-          <li>Easy 7-day returns</li>
-          <li>Size-inclusive ranges including Curve+</li>
-          <li>Ghana-inspired prints celebrating our culture</li>
+          <li>Clear product and stock information</li>
+          <li>Secure order history and tracking</li>
+          <li>Transparent delivery charges before purchase</li>
+          <li>Customer cancellation and return request tools</li>
+          <li>Support through the contact channels configured by our team</li>
+          <li>Opt-in marketing with an unsubscribe option</li>
         </ul>
         <p>
-          LAMPSI is more than a store — it&apos;s a movement. We celebrate Ghanaian
-          style, support local aesthetics, and bring global fashion energy home.
+          Review our <a href="/shipping">shipping information</a>, <a href="/returns">returns policy</a>,
+          and <a href="/contact">contact page</a> before ordering.
         </p>
         <div className="bg-brand-cream border-l-4 border-brand-gold p-4 mt-6">
-          <p className="font-bold text-brand-black">
-            &ldquo;Dress the way you want to be addressed.&rdquo;
-          </p>
-          <p className="text-xs text-gray-500 mt-1">— The LAMPSI Team</p>
+          <p className="font-bold text-brand-black">Thank you for shopping with {name}.</p>
+          <p className="text-xs text-gray-500 mt-1">— The {name} Team</p>
         </div>
       </div>
     </div>

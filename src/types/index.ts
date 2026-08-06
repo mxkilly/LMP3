@@ -82,6 +82,7 @@ export interface Order {
   name: string;
   email: string;
   phone: string;
+  whatsappUpdatesOptIn?: boolean;
   address: string;
   city: string;
   region: string;
@@ -95,6 +96,8 @@ export interface Order {
   deliveryMethod: string;
   status: string;
   couponCode?: string | null;
+  giftCardCode?: string | null;
+  giftCardAmount?: number;
   notes?: string | null;
   createdAt: Date | string;
 }
@@ -103,6 +106,7 @@ export interface CheckoutForm {
   name: string;
   email: string;
   phone: string;
+  whatsappUpdatesOptIn?: boolean;
   address: string;
   city: string;
   region: string;

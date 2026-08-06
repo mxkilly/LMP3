@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { usePublicSettings } from "@/hooks/usePublicSettings";
 
 interface BannerSlide {
   id: string;
@@ -40,6 +41,7 @@ function safeHref(href: string | null): string {
 }
 
 export default function HeroBanner() {
+  const settings = usePublicSettings();
   const [slides, setSlides] = useState<BannerSlide[]>(FALLBACK_SLIDES);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -102,7 +104,7 @@ export default function HeroBanner() {
             transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="max-w-2xl"
           >
-            <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.38em] text-brand-pink">LAMPSI GH — Featured drop</p>
+            <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.38em] text-brand-pink">{settings.site_name} GH — Featured drop</p>
             <h1 className="whitespace-pre-line text-5xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-6xl md:text-7xl">{slide.title}</h1>
             {slide.subtitle && <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/75 sm:text-base">{slide.subtitle}</p>}
             <div className="mt-8 flex flex-wrap gap-3">

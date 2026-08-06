@@ -8,10 +8,8 @@ import { useReducedMotion } from "motion/react";
 interface Announcement { id: string; message: string; link: string; }
 
 const FALLBACK: Announcement[] = [
-  { id: "delivery", message: "FREE DELIVERY on orders over GH₵300", link: "/shipping" },
-  { id: "first-order", message: "Use code LAMPSI10 for 10% off your first order", link: "/shop" },
-  { id: "drops", message: "New drops every Friday — Don’t miss out", link: "/shop" },
-  { id: "payments", message: "Pay on delivery available across Ghana", link: "/shipping" },
+  { id: "drops", message: "Shop the latest collection", link: "/shop" },
+  { id: "payments", message: "Pay on delivery available", link: "/shipping" },
 ];
 
 export default function AnnouncementBar() {

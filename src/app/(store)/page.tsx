@@ -1,4 +1,4 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import HeroBanner from "@/components/home/HeroBanner";
 import CategoryGrid from "@/components/home/CategoryGrid";
@@ -7,12 +7,16 @@ import TrustBadges from "@/components/home/TrustBadges";
 import Newsletter from "@/components/home/Newsletter";
 import PromoBanner from "@/components/home/PromoBanner";
 import InstagramFeed from "@/components/home/InstagramFeed";
+import { getPublicSettings } from "@/lib/siteSettings.server";
 
-export const metadata: Metadata = {
-  title: "LAMPSI — Ghana's Hottest Fashion Drop",
-  description:
-    "Shop Ghana's freshest fashion drops. Dresses, jeans, tops, shoes and more. Free delivery over GH₵300. Pay on delivery.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getPublicSettings();
+  return {
+    title: settings.site_tagline,
+    description: settings.meta_description,
+    alternates: { canonical: "/" },
+  };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +51,7 @@ async function getHomeProducts() {
       take: newInLimit,
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
-        variants: true,
+        variants: { where: { isActive: true } },
       },
     }),
     prisma.product.findMany({
@@ -55,7 +59,7 @@ async function getHomeProducts() {
       take: trendingLimit,
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
-        variants: true,
+        variants: { where: { isActive: true } },
       },
     }),
     prisma.product.findMany({
@@ -67,7 +71,7 @@ async function getHomeProducts() {
       take: hotDealsLimit,
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
-        variants: true,
+        variants: { where: { isActive: true } },
       },
     }),
     prisma.product.findMany({
@@ -75,7 +79,7 @@ async function getHomeProducts() {
       take: influencerLimit,
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
-        variants: true,
+        variants: { where: { isActive: true } },
       },
     }),
   ]);

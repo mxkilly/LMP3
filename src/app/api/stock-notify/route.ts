@@ -16,49 +16,54 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
   }
 
-  let body: unknown;
-  try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
-
-  const parsed = schema.safeParse(body);
+  const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid data" }, { status: 400 });
 
-  const { email, productId, variantId, size } = parsed.data;
-
+  const { email, productId, size } = parsed.data;
   const product = await prisma.product.findFirst({
     where: { id: productId, isActive: true },
-    select: { id: true },
+    include: { variants: { where: { isActive: true }, select: { id: true, stock: true, size: true } } },
   });
-  if (!product) {
-    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 });
+
+  const variant = parsed.data.variantId
+    ? product.variants.find((item) => item.id === parsed.data.variantId)
+    : product.variants.length === 1
+      ? product.variants[0]
+      : null;
+
+  if (!variant) {
+    return NextResponse.json({ error: "Choose the exact size or variant you want to track." }, { status: 400 });
+  }
+  if (variant.stock > 0) {
+    return NextResponse.json({ error: "This variant is already in stock." }, { status: 400 });
   }
 
-  if (variantId) {
-    const variant = await prisma.productVariant.findFirst({
-      where: { id: variantId, productId },
-      select: { id: true },
+  const normalizedEmail = email.trim().toLowerCase();
+  const existing = await prisma.stockNotification.findFirst({
+    where: { email: normalizedEmail, productId, variantId: variant.id },
+  });
+
+  if (existing) {
+    await prisma.stockNotification.update({
+      where: { id: existing.id },
+      data: {
+        size: size || variant.size || null,
+        sentAt: null,
+        processingAt: null,
+        unsubscribedAt: null,
+      },
     });
-    if (!variant) return NextResponse.json({ error: "Product variant not found" }, { status: 404 });
-  }
-
-  try {
-    const normalizedEmail = email.toLowerCase();
-    const existingNotification = await prisma.stockNotification.findFirst({
-      where: { email: normalizedEmail, productId, variantId: variantId ?? null },
+  } else {
+    await prisma.stockNotification.create({
+      data: {
+        email: normalizedEmail,
+        productId,
+        variantId: variant.id,
+        size: size || variant.size || null,
+      },
     });
-    if (!existingNotification) {
-      await prisma.stockNotification.create({
-        data: {
-          email: normalizedEmail,
-          productId,
-          variantId: variantId ?? null,
-          size: size ?? null,
-        },
-      });
-    }
-  } catch (error) {
-    console.error("[stock-notify]", error);
-    return NextResponse.json({ error: "Unable to save notification" }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, message: "We'll notify you when this item is back in stock." });
+  return NextResponse.json({ ok: true, message: "We'll email you when this exact option is back in stock." });
 }

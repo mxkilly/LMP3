@@ -32,6 +32,8 @@ interface Order {
   subtotal?: number;
   discount?: number;
   deliveryFee?: number;
+  giftCardCode?: string | null;
+  giftCardAmount?: number;
   total?: number;
   paymentMethod?: string;
   paymentStatus?: string;
@@ -234,6 +236,12 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
               <span>Delivery</span>
               <span>{(order.deliveryFee ?? 0) > 0 ? formatPrice(order.deliveryFee ?? 0) : "Free"}</span>
             </div>
+            {(order.giftCardAmount ?? 0) > 0 && (
+              <div className="flex justify-between text-green-600">
+                <span>Gift card{order.giftCardCode ? ` (${order.giftCardCode})` : ""}</span>
+                <span>-{formatPrice(order.giftCardAmount ?? 0)}</span>
+              </div>
+            )}
             <div className="flex justify-between font-black text-base border-t border-gray-200 pt-2">
               <span>Total</span>
               <span>{formatPrice(order.total ?? 0)}</span>

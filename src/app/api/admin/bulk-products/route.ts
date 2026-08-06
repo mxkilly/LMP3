@@ -1,51 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 
+const schema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500), action: z.enum(["activate", "deactivate", "delete"]) });
 export async function POST(req: NextRequest) {
-  const ok = await getAdminSession();
-  if (!ok) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const { ids, action } = await req.json();
-  if (!Array.isArray(ids) || ids.length === 0) {
-    return NextResponse.json({ error: "ids array required" }, { status: 400 });
+  if (!(await getAdminSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message || "Invalid bulk action" }, { status: 400 });
+  const ids = [...new Set(parsed.data.ids)];
+  if (parsed.data.action === "activate" || parsed.data.action === "deactivate") {
+    const result = await prisma.product.updateMany({ where: { id: { in: ids } }, data: { isActive: parsed.data.action === "activate" } });
+    return NextResponse.json({ ok: true, message: `${parsed.data.action === "activate" ? "Activated" : "Deactivated"} ${result.count} products` });
   }
-
-  if (action === "activate") {
-    await prisma.product.updateMany({ where: { id: { in: ids } }, data: { isActive: true } });
-    return NextResponse.json({ ok: true, message: `Activated ${ids.length} products` });
-  }
-
-  if (action === "deactivate") {
-    await prisma.product.updateMany({ where: { id: { in: ids } }, data: { isActive: false } });
-    return NextResponse.json({ ok: true, message: `Deactivated ${ids.length} products` });
-  }
-
-  if (action === "delete") {
-    // Soft delete products with orders, hard delete the rest
-    const withOrders = await prisma.orderItem.findMany({
-      where: { productId: { in: ids } },
-      select: { productId: true },
-      distinct: ["productId"],
-    });
-    const protectedIds = withOrders.map((o) => o.productId);
-    const deletableIds = ids.filter((id: string) => !protectedIds.includes(id));
-
-    if (protectedIds.length > 0) {
-      await prisma.product.updateMany({
-        where: { id: { in: protectedIds } },
-        data: { isActive: false },
-      });
-    }
-    if (deletableIds.length > 0) {
-      await prisma.product.deleteMany({ where: { id: { in: deletableIds } } });
-    }
-
-    return NextResponse.json({
-      ok: true,
-      message: `Deleted ${deletableIds.length}, deactivated ${protectedIds.length} (have orders)`,
-    });
-  }
-
-  return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+  const withOrders = await prisma.orderItem.findMany({ where: { productId: { in: ids } }, select: { productId: true }, distinct: ["productId"] });
+  const protectedIds = new Set(withOrders.map((entry) => entry.productId));
+  const deletableIds = ids.filter((id) => !protectedIds.has(id));
+  await prisma.$transaction([
+    prisma.product.updateMany({ where: { id: { in: [...protectedIds] } }, data: { isActive: false } }),
+    prisma.product.deleteMany({ where: { id: { in: deletableIds } } }),
+  ]);
+  return NextResponse.json({ ok: true, message: `Deleted ${deletableIds.length}; deactivated ${protectedIds.size} with order history.` });
 }

@@ -22,6 +22,8 @@ import {
   Star,
   Gift,
   Mail,
+  UserPlus,
+  ServerCog,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -31,6 +33,7 @@ const NAV_ITEMS = [
   { href: "/admin/orders", icon: ShoppingCart, label: "Orders" },
   { href: "/admin/analytics", icon: TrendingUp, label: "Analytics" },
   { href: "/admin/customers", icon: Users, label: "Customers" },
+  { href: "/admin/register", icon: UserPlus, label: "Administrators" },
   { href: "/admin/discounts", icon: Tag, label: "Discounts" },
   { href: "/admin/gift-cards", icon: Gift, label: "Gift Cards" },
   { href: "/admin/banners", icon: ImageIcon, label: "Banners" },
@@ -42,6 +45,7 @@ const NAV_ITEMS = [
   { href: "/admin/phone-signups", icon: Phone, label: "Phone Signups" },
   { href: "/admin/email-signups", icon: Mail, label: "Email Subscribers" },
   { href: "/admin/settings", icon: Settings, label: "Settings" },
+  { href: "/admin/system", icon: ServerCog, label: "System Status" },
 ];
 
 export default function AdminNav() {

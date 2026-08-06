@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCart } from "@/context/CartContext";
 import { formatPrice, GHANA_REGIONS } from "@/lib/utils";
+import { calculateDeliveryFee, roundMoney } from "@/lib/commerceRules";
+import { settingNumber } from "@/lib/publicSettings";
 import type { Product } from "@/types";
 
 // Load address autocomplete client-only (uses fetch + document APIs)
@@ -22,31 +24,30 @@ const AddressAutocomplete = dynamic(
   }
 );
 
-const PAYSTACK_ENABLED = process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true";
-
 const PAYMENT_METHODS = [
-  { id: "cash", label: "Pay on Delivery", dot: "#15803D", dotText: "#fff", abbr: "₵", desc: "Cash or MoMo when your order arrives" },
-  ...(PAYSTACK_ENABLED
-    ? [{ id: "card", label: "Debit / Credit Card", dot: "#1C1917", dotText: "#fff", abbr: "▦", desc: "Online payment via Paystack" }]
-    : []),
-];
-
-const DELIVERY_METHODS = [
-  { id: "standard", label: "Standard Delivery", desc: "2-5 business days" },
-  { id: "express",  label: "Express (Accra only)", desc: "Same day or next day" },
-  { id: "pickup",   label: "Pickup Point", desc: "Collect from our Accra office" },
+  { id: "cash", label: "Pay on Delivery", dot: "#15803D", dotText: "#fff", abbr: "₵", desc: "Pay when your order arrives" },
 ];
 
 interface DeliveryFees {
   delivery_standard: number;
   delivery_express: number;
   delivery_pickup: number;
+  free_delivery_threshold: number;
 }
 
 const FEE_DEFAULTS: DeliveryFees = {
   delivery_standard: 25,
   delivery_express: 50,
   delivery_pickup: 0,
+  free_delivery_threshold: 300,
+};
+
+const DELIVERY_COPY_DEFAULTS = {
+  delivery_standard_estimate: "Estimated 2–5 business days",
+  delivery_express_estimate: "Same-day or next-business-day where available",
+  pickup_instructions: "Pickup is available after the store confirms the order is ready.",
+  pay_on_delivery_instructions: "Pay when your order arrives. The store will confirm the accepted payment options before delivery.",
+  returns_window_days: 7,
 };
 
 const METHOD_FEE_KEY: Record<string, keyof DeliveryFees> = {
@@ -74,6 +75,7 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting]     = useState(false);
   const [error, setError]               = useState("");
   const [fees, setFees]                 = useState<DeliveryFees>(FEE_DEFAULTS);
+  const [deliveryCopy, setDeliveryCopy] = useState(DELIVERY_COPY_DEFAULTS);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [userEmail, setUserEmail]       = useState("");
 
@@ -81,6 +83,7 @@ export default function CheckoutPage() {
     name:           "",
     email:          "",
     phone:          "",
+    whatsappUpdatesOptIn: false,
     address:        "",
     city:           "",
     region:         "Greater Accra",
@@ -88,6 +91,7 @@ export default function CheckoutPage() {
     paymentMethod:  "cash",
     notes:          "",
     couponCode:     "",
+    giftCardCode:   "",
   });
 
   const [couponStatus, setCouponStatus] = useState<{
@@ -97,7 +101,16 @@ export default function CheckoutPage() {
     discount: number;
   }>({ validating: false, valid: null, message: "", discount: 0 });
 
+  const [giftCardStatus, setGiftCardStatus] = useState<{
+    validating: boolean;
+    valid: boolean | null;
+    message: string;
+    balance: number;
+    applied: number;
+  }>({ validating: false, valid: null, message: "", balance: 0, applied: 0 });
+
   const couponDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const giftCardDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Fetch products, delivery fees, and user saved addresses on mount
   useEffect(() => {
@@ -121,14 +134,20 @@ export default function CheckoutPage() {
           setProducts(map);
         }
         if (settingsRes.status === "fulfilled") {
-          const s = settingsRes.value;
-          if (s && typeof s === "object") {
-            setFees({
-              delivery_standard: Number(s.delivery_standard) || FEE_DEFAULTS.delivery_standard,
-              delivery_express:  Number(s.delivery_express)  || FEE_DEFAULTS.delivery_express,
-              delivery_pickup:   Number(s.delivery_pickup)   ?? FEE_DEFAULTS.delivery_pickup,
-            });
-          }
+          const s = settingsRes.value?.settings ?? {};
+          setFees({
+            delivery_standard: settingNumber(s.delivery_standard, FEE_DEFAULTS.delivery_standard, { min: 0 }),
+            delivery_express: settingNumber(s.delivery_express, FEE_DEFAULTS.delivery_express, { min: 0 }),
+            delivery_pickup: settingNumber(s.delivery_pickup, FEE_DEFAULTS.delivery_pickup, { min: 0 }),
+            free_delivery_threshold: settingNumber(s.free_delivery_threshold, FEE_DEFAULTS.free_delivery_threshold, { min: 0 }),
+          });
+          setDeliveryCopy({
+            delivery_standard_estimate: s.delivery_standard_estimate || DELIVERY_COPY_DEFAULTS.delivery_standard_estimate,
+            delivery_express_estimate: s.delivery_express_estimate || DELIVERY_COPY_DEFAULTS.delivery_express_estimate,
+            pickup_instructions: s.pickup_instructions || DELIVERY_COPY_DEFAULTS.pickup_instructions,
+            pay_on_delivery_instructions: s.pay_on_delivery_instructions || DELIVERY_COPY_DEFAULTS.pay_on_delivery_instructions,
+            returns_window_days: settingNumber(s.returns_window_days, DELIVERY_COPY_DEFAULTS.returns_window_days, { min: 1, max: 90 }),
+          });
         }
         const meData  = meRes.status  === "fulfilled" ? meRes.value  : null;
         const addrData = addrRes.status === "fulfilled" ? addrRes.value : null;
@@ -151,7 +170,7 @@ export default function CheckoutPage() {
       }).finally(() => setLoading(false));
   }, [items, router]);
 
-  function update(field: string, value: string) {
+  function update(field: string, value: string | boolean) {
     setForm((f) => ({ ...f, [field]: value }));
   }
 
@@ -187,6 +206,38 @@ export default function CheckoutPage() {
     }, 600);
   }
 
+
+  function handleGiftCardChange(value: string) {
+    const code = value.toUpperCase().replace(/[^A-Z0-9\-_]/g, "");
+    update("giftCardCode", code);
+    setGiftCardStatus({ validating: false, valid: null, message: "", balance: 0, applied: 0 });
+    if (giftCardDebounceRef.current) clearTimeout(giftCardDebounceRef.current);
+    if (!code) return;
+    giftCardDebounceRef.current = setTimeout(() => {
+      setGiftCardStatus((state) => ({ ...state, validating: true }));
+      fetch("/api/gift-cards/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, amount: Math.max(0, subtotal - couponDiscount + deliveryFee) }),
+      })
+        .then((response) => response.json().then((payload) => ({ ok: response.ok, ...payload })))
+        .then((payload) => {
+          if (!payload.ok) {
+            setGiftCardStatus({ validating: false, valid: false, message: payload.error || "Invalid gift card", balance: 0, applied: 0 });
+            return;
+          }
+          setGiftCardStatus({
+            validating: false,
+            valid: true,
+            message: `Available balance: ${formatPrice(Number(payload.balance))}. The final amount is recalculated when you place the order.`,
+            balance: Number(payload.balance),
+            applied: Number(payload.applied),
+          });
+        })
+        .catch(() => setGiftCardStatus({ validating: false, valid: false, message: "Could not validate gift card", balance: 0, applied: 0 }));
+    }, 500);
+  }
+
   // Format Ghana phone as user types: 0XXX XXX XXX  or  +233 XX XXX XXXX
   function handlePhoneChange(e: React.ChangeEvent<HTMLInputElement>) {
     const raw = e.target.value;
@@ -213,17 +264,36 @@ export default function CheckoutPage() {
     if (region) update("region", region);
   }
 
-  const deliveryFee = fees[METHOD_FEE_KEY[form.deliveryMethod]] ?? fees.delivery_standard;
-
-  const subtotal = items.reduce((sum, item) => {
+  const subtotal = roundMoney(items.reduce((sum, item) => {
     const product = products[item.productId];
     if (!product) return sum;
     const variant = product.variants.find((v) => v.id === item.variantId);
-    return sum + (variant?.price ?? product.price) * item.quantity;
-  }, 0);
+    return sum + Number(variant?.price ?? product.price) * item.quantity;
+  }, 0));
 
-  const couponDiscount = couponStatus.valid ? couponStatus.discount : 0;
-  const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
+  const deliveryFee = calculateDeliveryFee({
+    subtotal,
+    deliveryMethod: form.deliveryMethod as "standard" | "express" | "pickup",
+    standardFee: fees.delivery_standard,
+    expressFee: fees.delivery_express,
+    pickupFee: fees.delivery_pickup,
+    freeDeliveryThreshold: fees.free_delivery_threshold,
+  });
+  const deliveryMethods = [
+    { id: "standard", label: "Standard Delivery", desc: deliveryCopy.delivery_standard_estimate },
+    { id: "express", label: "Express Delivery", desc: deliveryCopy.delivery_express_estimate },
+    { id: "pickup", label: "Pickup Point", desc: deliveryCopy.pickup_instructions },
+  ];
+  const paymentMethods = PAYMENT_METHODS.map((method) => ({
+    ...method,
+    desc: deliveryCopy.pay_on_delivery_instructions,
+  }));
+  const couponDiscount = couponStatus.valid ? roundMoney(couponStatus.discount) : 0;
+  const amountBeforeGiftCard = roundMoney(Math.max(0, subtotal - couponDiscount + deliveryFee));
+  const giftCardApplied = giftCardStatus.valid
+    ? roundMoney(Math.min(giftCardStatus.balance, amountBeforeGiftCard))
+    : 0;
+  const total = roundMoney(Math.max(0, amountBeforeGiftCard - giftCardApplied));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -275,29 +345,6 @@ export default function CheckoutPage() {
             }),
           }).catch(() => {});
         }
-      }
-
-      // For card payments, redirect to Paystack
-      if (form.paymentMethod === "card") {
-        const paystackRes = await fetch("/api/checkout/paystack/initialize", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderNumber: data.order.orderNumber,
-            accessToken: data.accessToken,
-          }),
-        });
-        const paystackData = await paystackRes.json();
-        if (paystackRes.ok && paystackData.authorizationUrl) {
-          clearCart();
-          window.location.href = paystackData.authorizationUrl;
-          return;
-        }
-        setError(
-          paystackData.error ||
-            `Order ${data.order.orderNumber} was created, but online payment could not start. Contact support before placing another order.`
-        );
-        return;
       }
 
       clearCart();
@@ -370,18 +417,22 @@ export default function CheckoutPage() {
                   inputMode="tel"
                 />
               </div>
+              <label className="sm:col-span-2 flex cursor-pointer items-start gap-2 rounded-sm border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs leading-relaxed text-gray-600">
+                <input
+                  type="checkbox"
+                  checked={form.whatsappUpdatesOptIn}
+                  onChange={(event) => update("whatsappUpdatesOptIn", event.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>Send transactional order-status updates to this phone number on WhatsApp. This is separate from promotional alerts and can be left unchecked.</span>
+              </label>
               <div className="sm:col-span-2">
                 <label htmlFor="checkout-email" className="block text-xs font-semibold mb-1">
-                  Email{" "}
-                  {form.paymentMethod === "card" ? (
-                    <span className="text-brand-red">*</span>
-                  ) : (
-                    <span className="text-gray-400 font-normal">(optional)</span>
-                  )}
+                  Email <span className="text-gray-400 font-normal">(optional)</span>
                 </label>
                 <input
                   id="checkout-email"
-                  required={form.paymentMethod === "card"}
+                  required={false}
                   type="email"
                   className="input-field"
                   value={form.email}
@@ -486,7 +537,7 @@ export default function CheckoutPage() {
               Delivery Method
             </h2>
             <div className="space-y-2">
-              {DELIVERY_METHODS.map((m) => {
+              {deliveryMethods.map((m) => {
                 const fee = fees[METHOD_FEE_KEY[m.id]];
                 return (
                   <label
@@ -526,7 +577,7 @@ export default function CheckoutPage() {
               Payment Method
             </h2>
             <div className="grid grid-cols-1 gap-2">
-              {PAYMENT_METHODS.map((p) => {
+              {paymentMethods.map((p) => {
                 const selected = form.paymentMethod === p.id;
                 return (
                   <button
@@ -571,8 +622,8 @@ export default function CheckoutPage() {
               })}
             </div>
 
-            <div className="mt-3 bg-blue-50 border border-blue-200 px-3 py-2 text-xs text-blue-700">
-              <strong>Secure payment</strong> — Card payments are processed by Paystack.
+            <div className="mt-3 border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800">
+              <strong>Pay on delivery</strong> — {deliveryCopy.pay_on_delivery_instructions} No card details are collected at checkout.
             </div>
           </section>
 
@@ -605,6 +656,34 @@ export default function CheckoutPage() {
             )}
           </div>
 
+          {/* Gift card */}
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              Gift Card <span className="text-gray-400 font-normal">(optional)</span>
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                className={`input-field uppercase pr-8 ${
+                  giftCardStatus.valid === true ? "border-green-500 bg-green-50" :
+                  giftCardStatus.valid === false ? "border-red-400 bg-red-50" : ""
+                }`}
+                value={form.giftCardCode}
+                onChange={(e) => handleGiftCardChange(e.target.value)}
+                placeholder="Enter gift card code"
+                maxLength={80}
+              />
+              {giftCardStatus.validating && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 border-2 border-gray-300 border-t-brand-black rounded-full animate-spin" />
+              )}
+            </div>
+            {giftCardStatus.message && (
+              <p className={`text-xs mt-1.5 font-medium ${giftCardStatus.valid ? "text-green-600" : "text-red-500"}`}>
+                {giftCardStatus.message}
+              </p>
+            )}
+          </div>
+
           {/* Notes */}
           <div>
             <label className="block text-xs font-semibold mb-1">
@@ -632,7 +711,7 @@ export default function CheckoutPage() {
             </div>
             <div className="flex items-center gap-2 text-xs">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-              <span>Free returns in 7 days</span>
+              <span>Return requests accepted within {deliveryCopy.returns_window_days} days of delivery</span>
             </div>
             <div className="flex items-center gap-2 text-xs">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 5v4h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
@@ -689,6 +768,12 @@ export default function CheckoutPage() {
                   )}
                 </span>
               </div>
+              {giftCardApplied > 0 && (
+                <div className="flex justify-between text-green-600 font-semibold">
+                  <span>Gift card ({form.giftCardCode})</span>
+                  <span>-{formatPrice(giftCardApplied)}</span>
+                </div>
+              )}
               <div className="flex justify-between font-black text-base border-t pt-2">
                 <span>Total</span>
                 <span>{formatPrice(total)}</span>

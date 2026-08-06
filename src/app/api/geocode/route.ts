@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "LAMPSI-GhanaFashionStore/1.0 (admin@lampsi.com)",
+        "User-Agent": `LMP3-Store/1.0 (${process.env.NEXT_PUBLIC_SITE_URL || "https://example.invalid"})`,
         "Accept-Language": "en",
         "Referer": "https://lampsi.com",
       },

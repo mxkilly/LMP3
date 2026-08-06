@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useCallback, useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowLeft, Package, Truck, CheckCircle, Clock, XCircle,
+  ArrowLeft, Package, Truck, CheckCircle, Clock, XCircle, Printer, RotateCcw,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 
@@ -17,6 +17,26 @@ interface OrderItem {
   size: string | null;
   color: string | null;
   imageUrl: string | null;
+}
+
+interface OrderStatusEventRecord {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  paymentStatus: string | null;
+  actor: string;
+  note: string | null;
+  createdAt: string;
+}
+
+interface OrderRequestRecord {
+  id: string;
+  type: "CANCELLATION" | "RETURN";
+  reason: string;
+  details: string | null;
+  status: string;
+  adminNotes: string | null;
+  createdAt: string;
 }
 
 interface Order {
@@ -35,12 +55,16 @@ interface Order {
   subtotal: number;
   discount: number;
   deliveryFee: number;
+  giftCardCode: string | null;
+  giftCardAmount: number;
   total: number;
   couponCode: string | null;
   trackingNumber: string | null;
   notes: string | null;
   createdAt: string;
   items: OrderItem[];
+  requests: OrderRequestRecord[];
+  statusEvents: OrderStatusEventRecord[];
 }
 
 const STATUS_STEPS = [
@@ -65,9 +89,14 @@ export default function OrderDetailPage({
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [requestType, setRequestType] = useState<"CANCELLATION" | "RETURN">("CANCELLATION");
+  const [requestReason, setRequestReason] = useState("");
+  const [requestDetails, setRequestDetails] = useState("");
+  const [requestError, setRequestError] = useState("");
+  const [requestSaving, setRequestSaving] = useState(false);
 
-  useEffect(() => {
-    fetch(`/api/account/orders/${orderNumber}`)
+  const loadOrder = useCallback(() => {
+    return fetch(`/api/account/orders/${encodeURIComponent(orderNumber)}`, { cache: "no-store" })
       .then((r) => {
         if (r.status === 401) { router.push("/auth/login"); return null; }
         if (r.status === 404) { setNotFound(true); return null; }
@@ -76,6 +105,27 @@ export default function OrderDetailPage({
       .then((d) => { if (d?.order) setOrder(d.order); })
       .finally(() => setLoading(false));
   }, [orderNumber, router]);
+
+  useEffect(() => { void loadOrder(); }, [loadOrder]);
+
+  async function submitRequest(event: React.FormEvent) {
+    event.preventDefault();
+    setRequestError("");
+    setRequestSaving(true);
+    const response = await fetch(`/api/account/orders/${encodeURIComponent(orderNumber)}/requests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: order?.status === "DELIVERED" ? "RETURN" : requestType, reason: requestReason, details: requestDetails }),
+    });
+    const payload = await response.json();
+    if (!response.ok) setRequestError(payload.error || "Unable to submit request.");
+    else {
+      setRequestReason("");
+      setRequestDetails("");
+      await loadOrder();
+    }
+    setRequestSaving(false);
+  }
 
   if (loading) {
     return (
@@ -105,6 +155,9 @@ export default function OrderDetailPage({
 
   const statusIdx = STATUS_ORDER[order.status] ?? 0;
   const isCancelled = order.status === "CANCELLED";
+  const canCancel = ["PENDING", "CONFIRMED", "PROCESSING"].includes(order.status);
+  const canReturn = order.status === "DELIVERED";
+  const hasPendingRequest = order.requests?.some((request) => request.status === "PENDING");
 
   return (
     <div className="container-store py-8 max-w-2xl">
@@ -253,6 +306,12 @@ export default function OrderDetailPage({
             <span className="text-gray-500">Delivery</span>
             <span>{order.deliveryFee === 0 ? "FREE" : formatPrice(order.deliveryFee)}</span>
           </div>
+          {order.giftCardAmount > 0 && (
+            <div className="flex justify-between text-green-600">
+              <span>Gift card{order.giftCardCode ? ` (${order.giftCardCode})` : ""}</span>
+              <span>-{formatPrice(order.giftCardAmount)}</span>
+            </div>
+          )}
           <div className="flex justify-between font-black border-t border-gray-100 pt-2">
             <span>Total</span>
             <span>{formatPrice(order.total)}</span>
@@ -283,7 +342,63 @@ export default function OrderDetailPage({
         </div>
       )}
 
-      <div className="flex gap-3">
+      {(order.statusEvents?.length ?? 0) > 0 && (
+        <div className="mb-6 border border-gray-200 bg-white p-4">
+          <p className="mb-3 text-xs font-bold uppercase tracking-widest">Order Timeline</p>
+          <ol className="space-y-3">
+            {order.statusEvents.map((event) => (
+              <li key={event.id} className="relative border-l-2 border-gray-200 pl-4 text-sm">
+                <span className="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-brand-gold" />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">{event.toStatus.replace(/_/g, " ")}</span>
+                  <time className="text-[11px] text-gray-400" dateTime={event.createdAt}>
+                    {new Date(event.createdAt).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" })}
+                  </time>
+                </div>
+                {event.paymentStatus && <p className="mt-0.5 text-xs text-gray-500">Payment: {event.paymentStatus}</p>}
+                {event.note && <p className="mt-1 text-xs text-gray-500">{event.note}</p>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {(order.requests?.length ?? 0) > 0 && (
+        <div className="mb-6 border border-gray-200 bg-white p-4">
+          <p className="mb-3 text-xs font-bold uppercase tracking-widest">Service Requests</p>
+          <div className="space-y-3">
+            {order.requests.map((request) => (
+              <div key={request.id} className="border-l-2 border-brand-gold pl-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold">{request.type === "RETURN" ? "Return" : "Cancellation"}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${request.status === "APPROVED" ? "bg-green-100 text-green-700" : request.status === "REJECTED" ? "bg-red-100 text-red-700" : "bg-yellow-100 text-yellow-700"}`}>{request.status}</span>
+                </div>
+                <p className="mt-1 text-gray-600">{request.reason}</p>
+                {request.adminNotes && <p className="mt-1 text-xs text-gray-500">Store response: {request.adminNotes}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(canCancel || canReturn) && !hasPendingRequest && (
+        <form onSubmit={submitRequest} className="mb-6 border border-gray-200 bg-gray-50 p-4">
+          <div className="mb-3 flex items-center gap-2"><RotateCcw size={15} /><p className="text-xs font-bold uppercase tracking-widest">Request help with this order</p></div>
+          {canCancel && canReturn ? (
+            <select value={requestType} onChange={(event) => setRequestType(event.target.value as "CANCELLATION" | "RETURN")} className="input-field mb-3 w-full text-sm">
+              <option value="CANCELLATION">Cancellation request</option><option value="RETURN">Return request</option>
+            </select>
+          ) : <p className="mb-3 text-sm font-semibold">{canReturn ? "Return request" : "Cancellation request"}</p>}
+          <input value={requestReason} onChange={(event) => setRequestReason(event.target.value)} required minLength={3} maxLength={200} placeholder="Reason" className="input-field mb-3 w-full text-sm" />
+          <textarea value={requestDetails} onChange={(event) => setRequestDetails(event.target.value)} maxLength={1500} rows={3} placeholder="Add item names, sizes or other useful details" className="input-field mb-3 w-full resize-y text-sm" />
+          {requestError && <p className="mb-3 text-xs text-red-600">{requestError}</p>}
+          <button type="submit" disabled={requestSaving} className="btn-primary px-5 py-2.5 text-xs disabled:opacity-60">{requestSaving ? "Submitting…" : "Submit Request"}</button>
+          <p className="mt-2 text-[11px] text-gray-400">Submitting a request does not approve it automatically. The store will review it.</p>
+        </form>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        <button type="button" onClick={() => window.print()} className="btn-outline flex items-center gap-2 px-4 py-2.5 text-sm"><Printer size={14} /> Print Receipt</button>
         <Link href="/account/orders" className="btn-outline text-sm px-6 py-2.5">
           All Orders
         </Link>

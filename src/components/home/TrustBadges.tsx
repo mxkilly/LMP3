@@ -2,41 +2,48 @@
 
 import { Truck, RotateCcw, Shield, Headphones } from "lucide-react";
 import { motion } from "motion/react";
-
-const BADGES = [
-  {
-    icon: Truck,
-    title: "Nation-wide Delivery",
-    desc: "All 16 regions covered. Fast & reliable.",
-  },
-  {
-    icon: RotateCcw,
-    title: "Easy Returns",
-    desc: "7-day hassle-free returns policy.",
-  },
-  {
-    icon: Shield,
-    title: "Flexible Payment",
-    desc: "Cash or MoMo when your order arrives.",
-  },
-  {
-    icon: Headphones,
-    title: "24/7 Support",
-    desc: "Chat us on WhatsApp anytime.",
-  },
-];
+import { usePublicSettings } from "@/hooks/usePublicSettings";
+import { normalizeWhatsAppNumber, settingNumber } from "@/lib/publicSettings";
 
 export default function TrustBadges() {
+  const settings = usePublicSettings();
+  const returnDays = settingNumber(settings.returns_window_days, 7, { min: 1, max: 90 });
+  const hasWhatsApp = Boolean(normalizeWhatsAppNumber(settings.contact_whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER));
+  const badges = [
+    {
+      icon: Truck,
+      title: "Delivery Options",
+      desc: settings.delivery_standard_estimate,
+    },
+    {
+      icon: RotateCcw,
+      title: "Traceable Returns",
+      desc: `Return requests can be submitted within ${returnDays} day${returnDays === 1 ? "" : "s"} of delivery.`,
+    },
+    {
+      icon: Shield,
+      title: "Pay on Delivery",
+      desc: settings.pay_on_delivery_instructions,
+    },
+    {
+      icon: Headphones,
+      title: "Order Support",
+      desc: hasWhatsApp
+        ? `WhatsApp support during ${settings.contact_hours}.`
+        : "Use the Contact page for current support options.",
+    },
+  ];
+
   return (
     <section className="bg-brand-cream border-y border-brand-gold/20 py-8">
       <div className="container-store grid grid-cols-2 gap-6 sm:grid-cols-4">
-        {BADGES.map(({ icon: Icon, title, desc }, i) => (
+        {badges.map(({ icon: Icon, title, desc }, index) => (
           <motion.div
             key={title}
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-20px" }}
-            transition={{ duration: 0.4, delay: i * 0.08 }}
+            transition={{ duration: 0.4, delay: index * 0.08 }}
             className="flex flex-col items-center text-center gap-2"
           >
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-gold/10">

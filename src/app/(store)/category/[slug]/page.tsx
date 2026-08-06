@@ -6,65 +6,72 @@ import Image from "next/image";
 import ProductGrid from "@/components/products/ProductGrid";
 import type { Product } from "@/types";
 
-const CATEGORY_META: Record<string, { title: string; description: string; heroImg?: string; heroColor?: string }> = {
+type CategoryMeta = {
+  title: string;
+  description: string;
+  heroImg?: string;
+  heroColor?: string;
+};
+
+const CATEGORY_META: Record<string, CategoryMeta> = {
   women: {
     title: "Women's Fashion",
     description: "Dresses, tops, jeans, sets & more",
-    heroImg: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/women.svg",
     heroColor: "#E91E8C",
   },
   men: {
     title: "Men's Fashion",
     description: "Shirts, trousers, streetwear & more",
-    heroImg: "https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/men.svg",
     heroColor: "#1C1917",
   },
   "curve-plus": {
     title: "Curve+ Fashion",
     description: "Inclusive styles for every body",
-    heroImg: "https://images.unsplash.com/photo-1574180566232-aaad1b5b8450?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/curve-plus.svg",
     heroColor: "#9333ea",
   },
   kids: {
     title: "Kids' Fashion",
     description: "Cute styles for boys, girls & babies",
-    heroImg: "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/kids.svg",
     heroColor: "#0ea5e9",
   },
   shoes: {
     title: "Shoes",
     description: "Heels, sneakers, sandals & more",
-    heroImg: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/shoes.svg",
     heroColor: "#D97706",
   },
   bags: {
     title: "Bags & Accessories",
     description: "Handbags, backpacks & more",
-    heroImg: "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/bags.svg",
     heroColor: "#C9A84C",
   },
   "ankara-inspired": {
     title: "Ankara-Inspired",
     description: "Beautiful African print designs",
-    heroImg: "https://images.unsplash.com/photo-1580974852861-c381510bc98a?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/ankara-inspired.svg",
     heroColor: "#B45309",
   },
   "kente-inspired": {
     title: "Kente-Inspired",
     description: "Celebrate Ghana's heritage",
-    heroImg: "https://images.unsplash.com/photo-1509631179647-0177331693ae?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/kente-inspired.svg",
     heroColor: "#047857",
   },
   sale: {
     title: "Sale",
     description: "Up to 70% off — while stocks last!",
-    heroImg: "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/sale.svg",
     heroColor: "#DC2626",
   },
   dresses: {
     title: "Dresses",
     description: "Midi, maxi, mini & party dresses",
-    heroImg: "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=1200&h=400&fit=crop&auto=format&q=80",
+    heroImg: "/categories/dresses.svg",
     heroColor: "#E91E8C",
   },
 };
@@ -77,30 +84,56 @@ function CategoryContent() {
   const [products, setProducts] = useState<Product[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [page, setPage] = useState(1);
+  const [failedHeroSlug, setFailedHeroSlug] = useState<string | null>(null);
 
   const sort = searchParams.get("sort") || "newest";
+  const heroImageFailed = failedHeroSlug === slug;
 
   useEffect(() => {
+    setPage(1);
+    setProducts([]);
+    setTotal(0);
+    setLoadError("");
+    setFailedHeroSlug(null);
+  }, [slug, sort]);
+
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
+    setLoadError("");
     const params = new URLSearchParams();
     params.set("category", slug);
     params.set("sort", sort);
     params.set("page", String(page));
     params.set("limit", "20");
 
-    fetch(`/api/products?${params}`)
-      .then((r) => r.json())
-      .then(({ products, total }) => {
-        setProducts((prev) =>
-          page === 1 ? products || [] : [...prev, ...(products || [])]
-        );
-        setTotal(total || 0);
+    fetch(`/api/products?${params}`, { signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Unable to load products");
+        return payload;
       })
-      .finally(() => setLoading(false));
+      .then(({ products: nextProducts, total: nextTotal }) => {
+        if (controller.signal.aborted) return;
+        setProducts((previous) =>
+          page === 1 ? nextProducts || [] : [...previous, ...(nextProducts || [])]
+        );
+        setTotal(nextTotal || 0);
+      })
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setLoadError(error instanceof Error ? error.message : "Unable to load products");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
   }, [slug, sort, page]);
 
-  const meta = CATEGORY_META[slug] || {
+  const meta: CategoryMeta = CATEGORY_META[slug] || {
     title: slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
     description: "Browse our collection",
   };
@@ -116,15 +149,22 @@ function CategoryContent() {
     <div>
       {/* Category hero */}
       {meta.heroImg ? (
-        <div className="relative h-44 sm:h-56 md:h-64 overflow-hidden">
-          <Image
-            src={meta.heroImg}
-            alt={meta.title}
-            fill
-            className="object-cover"
-            priority
-            sizes="100vw"
-          />
+        <div
+          className="relative h-44 sm:h-56 md:h-64 overflow-hidden"
+          style={{ backgroundColor: meta.heroColor ?? "#111" }}
+        >
+          {!heroImageFailed && (
+            <Image
+              src={meta.heroImg}
+              alt=""
+              aria-hidden="true"
+              fill
+              className="object-cover"
+              priority
+              sizes="100vw"
+              onError={() => setFailedHeroSlug(slug)}
+            />
+          )}
           <div
             className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-4"
             style={{ background: `linear-gradient(135deg, ${meta.heroColor ?? "#111"}cc 0%, rgba(0,0,0,0.5) 100%)` }}
@@ -162,9 +202,15 @@ function CategoryContent() {
         </select>
       </div>
 
+      {loadError && (
+        <div role="alert" className="mb-5 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {loadError}
+        </div>
+      )}
+
       <ProductGrid products={products} loading={loading} />
 
-      {!loading && products.length < total && (
+      {!loading && !loadError && products.length < total && (
         <div className="mt-10 text-center">
           <button
             onClick={() => setPage((p) => p + 1)}

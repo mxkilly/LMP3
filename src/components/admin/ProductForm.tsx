@@ -9,7 +9,7 @@ interface Category { id: string; name: string }
 
 interface VariantRow {
   id?: string;
-  size: string; color: string; colorHex: string; stock: number; sku: string;
+  size: string; color: string; colorHex: string; stock: number; sku: string; price: string;
 }
 
 interface ImageRow { url: string; alt: string }
@@ -21,7 +21,7 @@ interface ProductFormData {
   images: ImageRow[]; variants: VariantRow[];
 }
 
-const EMPTY_VARIANT: VariantRow = { size: "", color: "", colorHex: "", stock: 0, sku: "" };
+const EMPTY_VARIANT: VariantRow = { size: "", color: "", colorHex: "", stock: 0, sku: "", price: "" };
 const EMPTY_IMAGE: ImageRow = { url: "", alt: "" };
 const EMPTY_FORM: ProductFormData = {
   name: "", description: "", price: "", comparePrice: "",
@@ -343,9 +343,10 @@ export default function ProductForm({ productId }: { productId?: string }) {
             ? product.images.map((i: { url: string; alt?: string }) => ({ url: i.url, alt: i.alt ?? "" }))
             : [{ ...EMPTY_IMAGE }],
           variants: product.variants?.length
-            ? product.variants.map((v: { id: string; size?: string; color?: string; colorHex?: string; stock: number; sku?: string }) => ({
+            ? product.variants.map((v: { id: string; size?: string; color?: string; colorHex?: string; stock: number; sku?: string; price?: number | null }) => ({
                 id: v.id, size: v.size ?? "", color: v.color ?? "",
                 colorHex: v.colorHex ?? "", stock: v.stock ?? 0, sku: v.sku ?? "",
+                price: v.price == null ? "" : String(v.price),
               }))
             : [{ ...EMPTY_VARIANT }],
         });
@@ -390,14 +391,24 @@ export default function ProductForm({ productId }: { productId?: string }) {
       isNew: form.isNew, isFeatured: form.isFeatured,
       isTrending: form.isTrending, isActive: form.isActive,
       images: form.images.filter((i) => i.url.trim()),
-      variants: form.variants
-        .filter((v) => v.size || v.color || v.stock > 0)
-        .map((v) => ({
-          ...(v.id ? { id: v.id } : {}),
-          size: v.size || undefined, color: v.color || undefined,
-          colorHex: v.colorHex || undefined, stock: Number(v.stock),
-          sku: v.sku || undefined,
-        })),
+      variants: (() => {
+        const nonEmpty = form.variants.filter((variant) =>
+          Boolean(
+            variant.id || variant.size.trim() || variant.color.trim() ||
+            variant.sku.trim() || variant.price.trim() || variant.stock > 0
+          )
+        );
+        const rows = nonEmpty.length ? nonEmpty : [form.variants[0] ?? { ...EMPTY_VARIANT }];
+        return rows.map((variant) => ({
+          ...(variant.id ? { id: variant.id } : {}),
+          size: variant.size.trim() || undefined,
+          color: variant.color.trim() || undefined,
+          colorHex: variant.colorHex || undefined,
+          stock: Number(variant.stock),
+          sku: variant.sku.trim() || undefined,
+          price: variant.price.trim() ? Number(variant.price) : null,
+        }));
+      })(),
     };
 
     try {
@@ -451,13 +462,13 @@ export default function ProductForm({ productId }: { productId?: string }) {
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">Price (GH₵) *</label>
-            <input required type="number" min="0" step="0.01" className="input-field w-full"
+            <input required type="number" min="0.01" step="0.01" className="input-field w-full"
               value={form.price} onChange={(e) => setField("price", e.target.value)}
               placeholder="120.00" />
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">Compare Price (GH₵)</label>
-            <input type="number" min="0" step="0.01" className="input-field w-full"
+            <input type="number" min="0.01" step="0.01" className="input-field w-full"
               value={form.comparePrice} onChange={(e) => setField("comparePrice", e.target.value)}
               placeholder="150.00" />
           </div>
@@ -587,6 +598,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
                 <th className="text-left pb-2 pr-2 font-semibold">Color</th>
                 <th className="text-left pb-2 pr-2 font-semibold">Hex</th>
                 <th className="text-left pb-2 pr-2 font-semibold">Stock *</th>
+                <th className="text-left pb-2 pr-2 font-semibold">Variant price</th>
                 <th className="text-left pb-2 pr-2 font-semibold">SKU</th>
                 <th className="pb-2" />
               </tr>
@@ -615,6 +627,11 @@ export default function ProductForm({ productId }: { productId?: string }) {
                   <td className="pr-2 pb-2">
                     <input type="number" min="0" className="input-field w-20 text-sm"
                       value={v.stock} onChange={(e) => setVariant(i, "stock", parseInt(e.target.value) || 0)} />
+                  </td>
+                  <td className="pr-2 pb-2">
+                    <input type="number" min="0.01" step="0.01" className="input-field w-28 text-sm"
+                      value={v.price} onChange={(e) => setVariant(i, "price", e.target.value)}
+                      placeholder="Uses base" aria-label={`Variant ${i + 1} price`} />
                   </td>
                   <td className="pr-2 pb-2">
                     <input className="input-field w-32 text-sm font-mono" value={v.sku}

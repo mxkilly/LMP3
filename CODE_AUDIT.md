@@ -1,144 +1,104 @@
-# LAMPSI code and Vercel readiness audit
+# LAMPSI Production Hardening Audit
 
-Audit date: 2026-08-04
+Release date: 2026-08-05
 
-## Executive result
+## Status
 
-The uploaded archive was not safe to deploy unchanged.
+The release addresses the requested storefront, commerce, administration, integration, SEO, and self-service issues. It is designed for a controlled production update after a Neon recovery point is created and the documented checks are completed.
 
-Four deployment/security blockers were found in the supplied package:
+## Completed fixes
 
-1. Every nested ZIP entry used a Windows backslash as the path separator. Standard Linux ZIP extraction created flat files with names such as `src\app\layout.tsx` instead of directories. Vercel's Linux build environment could not reliably use that archive.
-2. The unauthenticated order endpoint returned the complete order record, including customer contact and delivery information, to anyone who knew an order number. The Paystack initialization endpoint also accepted an order number without proof that the caller owned that order.
-3. MTN MoMo, Telecel Cash, and AirtelTigo Money were advertised as instant checkout methods, but no route initialized or verified those payments. Those selections created unpaid orders and immediately showed a success screen.
-4. Transactional email templates interpolated customer-controlled text directly into HTML without escaping it.
+### Storefront and account UI
 
-This audited copy normalizes the archive paths and patches those blockers. It is suitable for a Vercel preview deployment after the required services and environment variables are configured. Do not enable live card payments until the stock-reservation issue described below is resolved and the full build is rerun in an environment that can reach the npm registry.
+- Replaced the broken clipped signup overlay with a responsive two-panel login/registration page.
+- Made `/auth/register` open the shared registration mode.
+- Replaced unreliable remote category hero backgrounds with committed local assets and a gradient fallback.
+- Prevented stale category requests from replacing results after category or sort changes.
 
-## Scope reviewed
+### Pricing and checkout
 
-- 278 project files
-- 167 TypeScript/TSX files
-- 65 API route handlers
-- 48 application pages
-- 23 Prisma models
-- PostgreSQL migration and generated production schema
-- Vercel, Next.js, ESLint, TypeScript, Prisma, environment, authentication, checkout, Paystack, email, upload, export, and public-data paths
+- Centralized delivery, discount, rounding, order-status, payment-status, and variant-normalization rules.
+- Uses the same free-standard-delivery threshold on cart, checkout preview, and server order creation.
+- The server remains authoritative for product price, variant price, stock, coupons, gift cards, delivery fees, and final total.
+- Checkout supports pay on delivery only in this release.
+- Gift cards can be validated and partially or fully redeemed, with an auditable transaction ledger.
+- Coupon usage limits use an atomic conditional claim inside the checkout transaction.
+- PostgreSQL money columns migrate from binary floating point to exact `DECIMAL(12,2)` storage; application calculations are rounded to two decimals at commerce boundaries.
 
-## Patches applied
+### Inventory and variants
 
-### Critical privacy and payment access
+- Order items retain the exact `variantId`.
+- Cancelling an eligible order atomically claims one-time stock restoration and restores each exact variant.
+- Gift-card credit used on a cancelled order is restored once.
+- Variant SKUs are globally unique when present.
+- Size/colour combinations are normalized and unique per product.
+- Variants with order history are archived instead of deleted.
+- Product forms and imports validate positive prices, non-negative stock, duplicate variants, and duplicate SKUs.
 
-- Added signed order access tokens in `src/lib/orderAccess.ts`.
-- Changed `GET /api/orders/[orderNumber]` so an order-number-only request returns status and tracking metadata, not customer PII, items, totals, or address information.
-- Full order details now require a valid signed access link or the authenticated owner account.
-- Paystack initialization now requires the signed order access token.
-- Checkout, success, Paystack callback, tracking links, and order-confirmation email now preserve the signed access token.
-- Order numbers now use cryptographically secure random bytes instead of `Math.random()`.
-- Direct mobile-money options that had no payment integration are hidden and rejected server-side.
-- Pay on delivery is the only enabled method by default; online card checkout remains behind `NEXT_PUBLIC_PAYSTACK_ENABLED=true`.
-- A failed Paystack initialization no longer falls through to a misleading order-success screen.
-- Checkout success wording now distinguishes paid, pay-on-delivery, and unverified-payment states.
+### Order administration and customer self-service
 
-### Account and cart integrity
+- Order and payment values are restricted to known states with allowed transition rules.
+- Administrators must provide a cancellation reason.
+- Status history is recorded.
+- Signed-in customers can submit eligible cancellation and return requests from Account → Orders.
+- Administrators can approve or reject requests and record completion of approved returns.
+- Customers can print an order receipt and view order history and status events.
+- Additional administrators can be created only by an authenticated administrator after first-time setup.
 
-- Authenticated checkout orders now save `userId`, allowing account order-detail pages to find the purchase.
-- Order snapshots now take size and color from the server-loaded variant rather than client-submitted labels.
-- Public product lookup by product ID now also requires `isActive: true`.
-- Product list pagination and price parameters are clamped and validated.
+### Contact, settings, legal, and support
 
-### Password reset and authentication
+- Removed hard-coded placeholder business contact details from customer-facing pages.
+- Contact, social, delivery, support, homepage, legal, branding, and policy fields are centralized in Admin Settings and exposed through a typed public-settings API.
+- WhatsApp support uses the database setting first and `NEXT_PUBLIC_WHATSAPP_NUMBER` only as a fallback.
+- Contact, Shipping, Returns, Privacy, and Terms pages render the configured business information.
+- Legal pages display a stable administrator-controlled review date and explicitly identify themselves as templates requiring qualified review.
 
-- Password-reset requests and submissions are rate-limited.
-- Reset tokens are stored as SHA-256 hashes rather than plaintext.
-- Production no longer logs usable password-reset URLs when Resend is missing.
-- `FROM_EMAIL` is passed in the documented full sender format instead of being wrapped twice.
-- Customer and catalog text is HTML-escaped before use in transactional emails.
-- Password and token lengths are bounded.
-- Administrator login password input is bounded.
+### Messaging and notifications
 
-### Export and platform hardening
+- WhatsApp marketing requires explicit consent, records consent and opt-out state, and supports approved-template campaigns through Meta's Cloud API.
+- Order WhatsApp updates require a separate checkout opt-in.
+- A public WhatsApp opt-out page is included.
+- Back-in-stock subscriptions require an exact variant, send only on a zero-to-positive stock transition, use an atomic delivery claim, and include a signed unsubscribe link.
+- Email HTML escapes customer-controlled values.
 
-- CSV exports neutralize spreadsheet formula prefixes in user-controlled cells.
-- Remote image optimization is restricted to HTTPS Vercel Blob hosts instead of every HTTP/HTTPS host.
-- Added HSTS to the global response headers.
-- Production environment validation rejects reused core secrets, malformed site origins, and warns when Blob, Upstash, Resend, or Paystack are missing.
-- Corrected the remove-background feature flag so the string `false` is not treated as enabled.
-- Repackaged the project with standards-compliant forward-slash ZIP paths.
+### Services, SEO, and security
 
-## Validation completed in this audit
+- `/admin/system` reports required and optional integration-variable presence without exposing values.
+- Environment validation rejects malformed core variables, partial integrations, reused secrets, and any attempt to enable the disabled payment flow.
+- Added dynamic `sitemap.ts`, `robots.ts`, product/category canonical metadata, structured product data, no-index metadata for private/transactional pages, and a Production canonical-host redirect from noncanonical `vercel.app` URLs.
+- Added security headers and tightened remote image hosts.
+- Public order details remain protected by signed access tokens or authenticated ownership.
+- Password-reset tokens are hashed and sensitive write routes are rate-limited.
 
-Passed:
+## Automated validation included
 
-- ZIP traversal/path-safety inspection
-- Standards-compliant normalized directory layout
-- `package.json` and lockfile root dependency consistency
-- Lockfile version 3 parsing
-- All 614 lockfile package URLs resolve to the public `registry.npmjs.org` host
-- JSON parsing for project JSON files
-- JavaScript syntax checks for deployment scripts
-- TypeScript/TSX syntax transpilation check across application sources
-- PostgreSQL production-schema generation
-- Prisma model/table and scalar-column comparison against the committed migration
-- Static import-to-dependency scan
-- Archive secret-pattern scan; no deployed credentials were found
+`npm run test:unit` currently covers:
 
-Not independently completed here:
+- free-delivery thresholds
+- discounts and monetary rounding
+- valid order/payment transitions
+- customer request eligibility
+- variant option-key normalization
+- Ghana WhatsApp normalization
+- exact-money/variant migration contracts
+- atomic coupon/gift-card claims
+- online payment route blocking
+- cancellation/restock contracts
+- stock-notification delivery claims
+- category request cancellation and local hero assets
+- settings/contact placeholder removal
+- signup layout regression
+- integration guardrails
+- bounded local rate-limit fallback
+- SEO route and canonical-host contracts
 
-- `npm ci`
-- ESLint
-- semantic TypeScript type checking
-- `next build`
-- `npm audit`
-- browser/runtime smoke tests
+These tests are deterministic rule and source-contract tests. Full browser, email-provider, WhatsApp-provider, Vercel Blob, Redis, and production-database behavior must still be verified after deployment.
 
-The review environment forces npm through an internal package mirror that returned a 404 for a public dependency tarball. The committed lockfile itself points to the public npm registry, so this is not evidence of a Vercel problem. Run the commands in the deployment guide on a normal network or let Vercel perform the clean install/build before promoting the deployment.
+## Known deliberate limitations
 
-## Remaining launch risks
-
-### 1. Card orders reserve stock before payment — high priority
-
-Checkout decrements variant stock as soon as an order is created. A card customer who abandons Paystack, loses connectivity, or encounters an initialization failure leaves inventory reduced indefinitely. `OrderItem` does not preserve `variantId`, which makes exact automated restocking difficult.
-
-Recommended redesign before enabling live card payments:
-
-- Add `variantId` to `OrderItem` and migrate the database.
-- Add reservation state and `reservedUntil` to orders or inventory reservations.
-- Reserve stock atomically for a short period.
-- Confirm the reservation when Paystack verifies payment.
-- Release expired, failed, or cancelled reservations with a scheduled job.
-
-Until then, keep `NEXT_PUBLIC_PAYSTACK_ENABLED=false` and use pay on delivery only. Direct mobile-money checkout is not implemented in this codebase and must not be advertised as an instant online payment method.
-
-### 2. Currency is stored as floating point — medium priority
-
-Prices, totals, discounts, coupons, and gift-card values use Prisma `Float`. For reliable commerce accounting, migrate to integer pesewas or PostgreSQL `Decimal` with explicit rounding rules.
-
-### 3. Coupon usage limit has a concurrency edge — medium priority
-
-The code reads `usedCount`, creates the order, then increments the coupon. Concurrent final uses can exceed `maxUses`. Replace the read/check/increment sequence with a conditional atomic update or a database constraint/locking strategy.
-
-### 4. Distributed rate limiting is optional — medium priority
-
-Without Upstash, the fallback is an in-memory map local to one Vercel function instance. Configure both Upstash variables before public launch. The fallback also has no explicit cleanup cap for large numbers of unique keys.
-
-### 5. Preview and production database isolation — medium priority
-
-The Vercel build command runs Prisma migrations. Never point Preview deployments at the production database. Use environment-scoped variables and preferably a separate Neon branch/database for Preview.
-
-### 6. External image URLs — operational note
-
-The patched image allowlist accepts local files and Vercel Blob hosts. Existing products or banners that reference other remote domains must be re-uploaded to Vercel Blob or deliberately added as exact HTTPS hosts in `next.config.ts`.
-
-## Deployment decision
-
-- Vercel framework compatibility: pass
-- Node runtime compatibility: pass
-- Project root/layout after repackaging: pass
-- PostgreSQL migration structure: pass by static comparison
-- Core secret handling: pass after patch
-- Public order privacy: pass after patch
-- Pay-on-delivery workflow: approved for preview and production smoke testing
-- Online card/inventory workflow: disabled by default and not approved without the reservation fix
-- Direct mobile-money workflow: not implemented; hidden and rejected in the audited copy
-- Final production build: requires clean npm install/build verification outside this restricted review environment
+- Online payment is blocked until expiring inventory reservations, payment expiry, and automatic release are implemented.
+- Public purchase of gift cards is not implemented.
+- Approved return completion does not automatically call a payment-refund API or restock selected returned line items.
+- The system does not receive inbound WhatsApp replies or delivery webhooks.
+- `/admin/system` verifies variables exist but cannot prove that external credentials, DNS, templates, or provider quotas are valid.
+- Legal text must be adapted and reviewed for the actual business.

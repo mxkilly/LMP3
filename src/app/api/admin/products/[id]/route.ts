@@ -1,59 +1,70 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
+import { normalizeVariantOptionKey, roundMoney } from "@/lib/commerceRules";
+import { sendVariantBackInStockNotifications } from "@/lib/stockNotifications";
 import { z } from "zod";
 
-async function requireAdmin() {
-  const ok = await getAdminSession();
-  return !!ok;
-}
-
-const patchSchema = z.object({
-  name:         z.string().min(2).max(255).optional(),
-  description:  z.string().max(5000).optional().nullable(),
-  price:        z.number().positive().optional(),
-  comparePrice: z.number().positive().optional().nullable(),
-  categoryId:   z.string().optional(),
-  isActive:     z.boolean().optional(),
-  isFeatured:   z.boolean().optional(),
-  isNew:        z.boolean().optional(),
-  isTrending:   z.boolean().optional(),
-  tags:         z.string().max(500).optional(),
-  fabric:       z.string().max(200).optional().nullable(),
-  careGuide:    z.string().max(500).optional().nullable(),
-  images: z
-    .array(z.object({ url: z.string().url().max(1000), alt: z.string().max(255).optional() }))
-    .max(10)
-    .optional(),
-  variants: z
-    .array(
-      z.object({
-        id:       z.string().optional(),
-        size:     z.string().max(20).optional().nullable(),
-        color:    z.string().max(50).optional().nullable(),
-        colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional().nullable(),
-        stock:    z.number().int().min(0).max(99999),
-        sku:      z.string().max(100).optional().nullable(),
-        price:    z.number().positive().optional().nullable(),
-      })
-    )
-    .optional(),
+const variantSchema = z.object({
+  id: z.string().cuid().optional(),
+  size: z.string().trim().max(40).optional().nullable(),
+  color: z.string().trim().max(80).optional().nullable(),
+  colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional().nullable(),
+  stock: z.number().int().min(0).max(999_999),
+  sku: z.string().trim().max(100).optional().nullable(),
+  price: z.number().positive().max(1_000_000).optional().nullable(),
 });
+
+const patchSchema = z
+  .object({
+    name: z.string().trim().min(2).max(255).optional(),
+    description: z.string().trim().max(5000).optional().nullable(),
+    price: z.number().positive().max(1_000_000).optional(),
+    comparePrice: z.number().positive().max(1_000_000).optional().nullable(),
+    categoryId: z.string().cuid().optional(),
+    isActive: z.boolean().optional(),
+    isFeatured: z.boolean().optional(),
+    isNew: z.boolean().optional(),
+    isTrending: z.boolean().optional(),
+    tags: z.string().max(500).optional(),
+    fabric: z.string().max(200).optional().nullable(),
+    careGuide: z.string().max(500).optional().nullable(),
+    images: z
+      .array(z.object({ url: z.string().url().max(1000), alt: z.string().max(255).optional() }))
+      .max(10)
+      .optional(),
+    variants: z.array(variantSchema).min(1).max(200).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.variants) return;
+    const optionKeys = new Set<string>();
+    const skus = new Set<string>();
+    data.variants.forEach((variant, index) => {
+      const optionKey = normalizeVariantOptionKey(variant.size, variant.color);
+      if (optionKeys.has(optionKey)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["variants", index], message: "Duplicate size and colour combination" });
+      }
+      optionKeys.add(optionKey);
+      const sku = variant.sku?.trim().toUpperCase();
+      if (sku && skus.has(sku)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["variants", index, "sku"], message: "Duplicate SKU in this product" });
+      }
+      if (sku) skus.add(sku);
+    });
+  });
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!(await getAdminSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   const product = await prisma.product.findUnique({
     where: { id },
     include: {
-      images:   { orderBy: { position: "asc" } },
-      variants: true,
+      images: { orderBy: { position: "asc" } },
+      variants: { where: { isActive: true }, orderBy: { createdAt: "asc" } },
       category: { select: { id: true, name: true } },
     },
   });
@@ -65,99 +76,112 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!(await getAdminSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const { id } = await params;
-    const body = await req.json();
-    const data = patchSchema.parse(body);
+    const data = patchSchema.parse(await req.json());
+    const existing = await prisma.product.findUnique({
+      where: { id },
+      include: { variants: true },
+    });
+    if (!existing) return NextResponse.json({ error: "Product not found" }, { status: 404 });
 
-    // Verify product exists before starting the transaction
-    const existing = await prisma.product.findUnique({ where: { id }, select: { id: true } });
-    if (!existing) {
-      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    if (data.variants) {
+      const existingIds = new Set(existing.variants.map((variant) => variant.id));
+      const foreignId = data.variants.find((variant) => variant.id && !existingIds.has(variant.id));
+      if (foreignId) return NextResponse.json({ error: "A submitted variant does not belong to this product." }, { status: 400 });
     }
 
-    // ── Atomic: scalar update + image replace + variant sync ──────────────────
+    const restockedIds: string[] = [];
     const updated = await prisma.$transaction(async (tx) => {
-      // Build scalar update payload
-      const updateData: Record<string, unknown> = {};
-
+      const scalarData: Record<string, unknown> = {};
       if (data.name !== undefined) {
-        updateData.name = data.name;
-        const newSlug = slugify(data.name);
-        const conflict = await tx.product.findFirst({
-          where: { slug: newSlug, NOT: { id } },
-          select: { id: true },
-        });
-        updateData.slug = conflict ? `${newSlug}-${Date.now()}` : newSlug;
+        scalarData.name = data.name;
+        const candidate = slugify(data.name);
+        const conflict = await tx.product.findFirst({ where: { slug: candidate, NOT: { id } }, select: { id: true } });
+        scalarData.slug = conflict ? `${candidate}-${Date.now()}` : candidate;
       }
-      if (data.description  !== undefined) updateData.description  = data.description;
-      if (data.price        !== undefined) updateData.price        = data.price;
-      if (data.comparePrice !== undefined) updateData.comparePrice = data.comparePrice;
-      if (data.categoryId   !== undefined) updateData.categoryId   = data.categoryId;
-      if (data.isActive     !== undefined) updateData.isActive     = data.isActive;
-      if (data.isFeatured   !== undefined) updateData.isFeatured   = data.isFeatured;
-      if (data.isNew        !== undefined) updateData.isNew        = data.isNew;
-      if (data.isTrending   !== undefined) updateData.isTrending   = data.isTrending;
-      if (data.tags         !== undefined) updateData.tags         = data.tags;
-      if (data.fabric       !== undefined) updateData.fabric       = data.fabric;
-      if (data.careGuide    !== undefined) updateData.careGuide    = data.careGuide;
+      if (data.description !== undefined) scalarData.description = data.description;
+      if (data.price !== undefined) scalarData.price = roundMoney(data.price);
+      if (data.comparePrice !== undefined) scalarData.comparePrice = data.comparePrice == null ? null : roundMoney(data.comparePrice);
+      if (data.categoryId !== undefined) scalarData.categoryId = data.categoryId;
+      if (data.isActive !== undefined) scalarData.isActive = data.isActive;
+      if (data.isFeatured !== undefined) scalarData.isFeatured = data.isFeatured;
+      if (data.isNew !== undefined) scalarData.isNew = data.isNew;
+      if (data.isTrending !== undefined) scalarData.isTrending = data.isTrending;
+      if (data.tags !== undefined) scalarData.tags = data.tags;
+      if (data.fabric !== undefined) scalarData.fabric = data.fabric;
+      if (data.careGuide !== undefined) scalarData.careGuide = data.careGuide;
+      if (Object.keys(scalarData).length) await tx.product.update({ where: { id }, data: scalarData });
 
-      if (Object.keys(updateData).length > 0) {
-        await tx.product.update({ where: { id }, data: updateData });
-      }
-
-      // Replace images if provided
       if (data.images !== undefined) {
         await tx.productImage.deleteMany({ where: { productId: id } });
-        if (data.images.length > 0) {
+        if (data.images.length) {
           await tx.productImage.createMany({
-            data: data.images.map((img, i) => ({
+            data: data.images.map((image, position) => ({
               productId: id,
-              url:       img.url,
-              alt:       img.alt ?? "",
-              position:  i,
+              url: image.url,
+              alt: image.alt ?? data.name ?? existing.name,
+              position,
             })),
           });
         }
       }
 
-      // Sync variants: delete removed, update existing, create new
       if (data.variants !== undefined) {
-        const incomingIds = data.variants.filter((v) => v.id).map((v) => v.id!);
-
-        await tx.productVariant.deleteMany({
-          where: { productId: id, id: { notIn: incomingIds } },
-        });
-
-        for (const v of data.variants) {
-          if (v.id) {
+        const incomingIds = new Set(data.variants.flatMap((variant) => (variant.id ? [variant.id] : [])));
+        for (const oldVariant of existing.variants) {
+          if (incomingIds.has(oldVariant.id)) continue;
+          const hasHistory = (await tx.orderItem.count({ where: { variantId: oldVariant.id } })) > 0;
+          if (hasHistory) {
             await tx.productVariant.update({
-              where: { id: v.id },
+              where: { id: oldVariant.id },
               data: {
-                size:     v.size,
-                color:    v.color,
-                colorHex: v.colorHex,
-                stock:    v.stock,
-                sku:      v.sku,
-                price:    v.price,
+                isActive: false,
+                stock: 0,
+                optionKey: `${oldVariant.optionKey}#archived-${oldVariant.id}`,
+                sku: null,
               },
             });
           } else {
-            await tx.productVariant.create({
+            await tx.productVariant.delete({ where: { id: oldVariant.id } });
+          }
+        }
+
+        for (const variant of data.variants) {
+          const optionKey = normalizeVariantOptionKey(variant.size, variant.color);
+          const sku = variant.sku?.trim().toUpperCase() || null;
+          if (variant.id) {
+            const previous = existing.variants.find((candidate) => candidate.id === variant.id)!;
+            await tx.productVariant.update({
+              where: { id: variant.id },
               data: {
-                productId: id,
-                size:      v.size,
-                color:     v.color,
-                colorHex:  v.colorHex,
-                stock:     v.stock,
-                sku:       v.sku,
-                price:     v.price,
+                size: variant.size || null,
+                color: variant.color || null,
+                colorHex: variant.colorHex || null,
+                optionKey,
+                isActive: true,
+                stock: variant.stock,
+                sku,
+                price: variant.price == null ? null : roundMoney(variant.price),
               },
             });
+            if (previous.stock === 0 && variant.stock > 0) restockedIds.push(variant.id);
+          } else {
+            const created = await tx.productVariant.create({
+              data: {
+                productId: id,
+                size: variant.size || null,
+                color: variant.color || null,
+                colorHex: variant.colorHex || null,
+                optionKey,
+                stock: variant.stock,
+                sku,
+                price: variant.price == null ? null : roundMoney(variant.price),
+              },
+            });
+            if (created.stock > 0) restockedIds.push(created.id);
           }
         }
       }
@@ -165,17 +189,26 @@ export async function PATCH(
       return tx.product.findUnique({
         where: { id },
         include: {
-          images:   { orderBy: { position: "asc" } },
-          variants: true,
+          images: { orderBy: { position: "asc" } },
+          variants: { where: { isActive: true }, orderBy: { createdAt: "asc" } },
           category: { select: { id: true, name: true } },
         },
       });
     });
 
+    if (restockedIds.length) {
+      after(async () => {
+        for (const variantId of restockedIds) await sendVariantBackInStockNotifications(variantId);
+      });
+    }
+
     return NextResponse.json({ product: updated });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.errors[0]?.message ?? "Invalid data" }, { status: 400 });
+    }
+    if ((error as { code?: string }).code === "P2002") {
+      return NextResponse.json({ error: "A SKU or size/colour combination already exists." }, { status: 409 });
     }
     console.error("[admin/products/PATCH]", error);
     return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
@@ -186,31 +219,23 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!(await getAdminSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const { id } = await params;
-
     const existing = await prisma.product.findUnique({ where: { id }, select: { id: true } });
-    if (!existing) {
-      return NextResponse.json({ error: "Product not found" }, { status: 404 });
-    }
+    if (!existing) return NextResponse.json({ error: "Product not found" }, { status: 404 });
 
-    // Soft-delete if the product has order history — preserves historical records
     const orderCount = await prisma.orderItem.count({ where: { productId: id } });
     if (orderCount > 0) {
       await prisma.product.update({ where: { id }, data: { isActive: false } });
       return NextResponse.json({ success: true, softDeleted: true });
     }
 
-    // Hard-delete: cascade removes images + variants; clean up wishlists first
     await prisma.$transaction([
       prisma.wishlist.deleteMany({ where: { productId: id } }),
       prisma.product.delete({ where: { id } }),
     ]);
-
     return NextResponse.json({ success: true, softDeleted: false });
   } catch (error) {
     console.error("[admin/products/DELETE]", error);

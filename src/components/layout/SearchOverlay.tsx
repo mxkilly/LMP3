@@ -142,7 +142,7 @@ export default function SearchOverlay({ open, onClose }: SearchOverlayProps) {
               type="text"
               value={query}
               onChange={handleQueryChange}
-              placeholder="Search LAMPSI…"
+              placeholder="Search products…"
               className="w-full bg-transparent text-white text-xl font-medium placeholder-white/25 outline-none"
               style={{ fontFamily: "var(--font-syne)" }}
             />
