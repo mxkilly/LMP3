@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, ChevronRight, Home } from "lucide-react";
 import MuiSkeleton from "@mui/material/Skeleton";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
+import CategoryCoverField from "@/components/admin/CategoryCoverField";
 import {
   Dialog,
   DialogContent,
@@ -20,19 +21,14 @@ interface AdminCategory {
   isActive: boolean;
   sortOrder: number;
   description?: string | null;
+  image?: string | null;
+  parentId: string | null;
   showOnHomepage: boolean;
   homepageOrder: number;
   homepageLabel?: string | null;
   homepageSubtitle?: string | null;
   _count: { products: number };
-  children: {
-    id: string;
-    name: string;
-    slug: string;
-    isActive: boolean;
-    sortOrder: number;
-    _count: { products: number };
-  }[];
+  children: AdminCategory[];
 }
 
 interface FormState {
@@ -40,6 +36,7 @@ interface FormState {
   description: string;
   sortOrder: string;
   parentId: string;
+  image: string;
   showOnHomepage: boolean;
   homepageOrder: string;
   homepageLabel: string;
@@ -47,7 +44,7 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
-  name: "", description: "", sortOrder: "0", parentId: "",
+  name: "", description: "", sortOrder: "0", parentId: "", image: "",
   showOnHomepage: false, homepageOrder: "99", homepageLabel: "", homepageSubtitle: "",
 };
 
@@ -85,7 +82,8 @@ export default function AdminCategoriesPage() {
       name: cat.name,
       description: cat.description ?? "",
       sortOrder: String(cat.sortOrder),
-      parentId: "",
+      parentId: cat.parentId ?? "",
+      image: cat.image ?? "",
       showOnHomepage: cat.showOnHomepage,
       homepageOrder: String(cat.homepageOrder),
       homepageLabel: cat.homepageLabel ?? "",
@@ -104,7 +102,8 @@ export default function AdminCategoriesPage() {
       name: form.name.trim(),
       description: form.description.trim() || undefined,
       sortOrder: parseInt(form.sortOrder, 10) || 0,
-      parentId: form.parentId || undefined,
+      parentId: form.parentId || null,
+      image: form.image.trim() || null,
       showOnHomepage: form.showOnHomepage,
       homepageOrder: parseInt(form.homepageOrder, 10) || 99,
       homepageLabel: form.homepageLabel.trim() || undefined,
@@ -154,14 +153,40 @@ export default function AdminCategoriesPage() {
 
     const res = await fetch(`/api/admin/categories?id=${cat.id}`, { method: "DELETE" });
     const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "Unable to delete category.");
+      return;
+    }
     if (data.deactivated) alert(`"${cat.name}" was deactivated because it has products.`);
     load();
   }
 
+  const categoryRows = (() => {
+    const rows: Array<{ category: AdminCategory; depth: number }> = [];
+    const visit = (nodes: AdminCategory[], depth: number) => {
+      for (const category of nodes) {
+        rows.push({ category, depth });
+        visit(category.children, depth + 1);
+      }
+    };
+    visit(categories, 0);
+    return rows;
+  })();
+
+  const unavailableParentIds = new Set<string>();
+  if (editTarget) {
+    const visit = (category: AdminCategory) => {
+      unavailableParentIds.add(category.id);
+      category.children.forEach(visit);
+    };
+    visit(editTarget);
+  }
+  const availableParentRows = categoryRows.filter(
+    ({ category }) => !unavailableParentIds.has(category.id),
+  );
+
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8">
+    <AdminShell>
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-2xl font-black">Categories</h1>
           <button
@@ -219,8 +244,13 @@ export default function AdminCategoriesPage() {
                 />
               </div>
 
-              {!editTarget && (
-                <div>
+              <CategoryCoverField
+                value={form.image}
+                categoryName={form.name}
+                onChange={(image) => setForm((current) => ({ ...current, image }))}
+              />
+
+              <div>
                   <label
                     className="block text-xs font-bold uppercase tracking-widest text-gray-500 mb-1"
                     htmlFor="cat-parent"
@@ -234,12 +264,11 @@ export default function AdminCategoriesPage() {
                     className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-brand-black"
                   >
                     <option value="">— None (top-level) —</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
+                    {availableParentRows.map(({ category, depth }) => (
+                      <option key={category.id} value={category.id}>{`${"— ".repeat(depth)}${category.name}`}</option>
                     ))}
                   </select>
                 </div>
-              )}
 
               <div>
                 <label
@@ -348,7 +377,7 @@ export default function AdminCategoriesPage() {
         </Dialog>
 
         {loading ? (
-          <div className="bg-white border border-gray-200 rounded-sm overflow-hidden">
+          <div className="overflow-x-auto bg-white border border-gray-200 rounded-sm">
             <div className="p-4 border-b">
               <MuiSkeleton variant="text" width={160} height={20} />
             </div>
@@ -385,11 +414,13 @@ export default function AdminCategoriesPage() {
                 </tr>
               </thead>
               <tbody>
-                {categories.map((cat) => (
-                  <Fragment key={cat.id}>
-                    <tr className="border-t border-gray-100 hover:bg-gray-50/50">
-                      <td className="px-5 py-3 font-semibold">
-                        {cat.name}
+                {categoryRows.map(({ category: cat, depth }) => (
+                    <tr key={cat.id} className={`border-t border-gray-100 hover:bg-gray-50/50 ${depth > 0 ? "bg-gray-50/30" : ""}`}>
+                      <td className={`px-5 py-3 ${depth === 0 ? "font-semibold" : "text-gray-600"}`}>
+                        <span className="inline-flex items-center gap-1" style={{ paddingLeft: `${depth}rem` }}>
+                          {depth > 0 && <ChevronRight size={12} className="text-gray-300" />}
+                          {cat.name}
+                        </span>
                         {cat.homepageLabel && (
                           <span className="ml-2 text-[10px] text-gray-400 font-normal">&quot;{cat.homepageLabel}&quot;</span>
                         )}
@@ -446,55 +477,11 @@ export default function AdminCategoriesPage() {
                         </div>
                       </td>
                     </tr>
-
-                    {cat.children.map((child) => (
-                      <tr key={child.id} className="border-t border-gray-100 bg-gray-50/30 hover:bg-gray-50">
-                        <td className="px-5 py-2.5 text-gray-600">
-                          <span className="inline-flex items-center gap-1 pl-4 text-xs">
-                            <ChevronRight size={12} className="text-gray-300" />
-                            {child.name}
-                          </span>
-                        </td>
-                        <td className="px-5 py-2.5 text-gray-400 font-mono text-xs">{child.slug}</td>
-                        <td className="px-5 py-2.5 text-center text-gray-500 text-xs">{child._count.products}</td>
-                        <td className="px-5 py-2.5 text-center text-gray-400 text-xs">{child.sortOrder}</td>
-                        <td className="px-5 py-2.5 text-center text-gray-300 text-xs">—</td>
-                        <td className="px-5 py-2.5 text-center">
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                            child.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
-                          }`}>
-                            {child.isActive ? "Active" : "Hidden"}
-                          </span>
-                        </td>
-                        <td className="px-5 py-2.5 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEdit(child as unknown as AdminCategory)}
-                              className="text-gray-400 hover:text-brand-black transition-colors cursor-pointer"
-                              aria-label={`Edit ${child.name}`}
-                            >
-                              <Pencil size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(child as unknown as AdminCategory)}
-                              className="text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
-                              aria-label={`Delete ${child.name}`}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }

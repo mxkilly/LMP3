@@ -3,6 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import {
   LayoutDashboard,
   Package,
@@ -24,6 +26,8 @@ import {
   Mail,
   UserPlus,
   ServerCog,
+  Menu,
+  X,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -48,59 +52,82 @@ const NAV_ITEMS = [
   { href: "/admin/system", icon: ServerCog, label: "System Status" },
 ];
 
-export default function AdminNav() {
-  const pathname = usePathname();
-  const router = useRouter();
-
-  async function handleLogout() {
-    await fetch("/api/admin/logout", { method: "POST" });
-    router.push("/admin/login");
-  }
-
+function NavigationPanel({ pathname, onNavigate, onLogout }: {
+  pathname: string;
+  onNavigate?: () => void;
+  onLogout: () => void;
+}) {
   return (
-    <aside className="w-56 bg-brand-black text-white flex flex-col min-h-screen flex-shrink-0">
-      <div className="px-6 py-5 border-b border-white/10">
+    <div className="flex min-h-full flex-col bg-brand-black text-white">
+      <div className="border-b border-white/10 px-6 py-5">
         <Image src="/brand/lampsi-logo.png" alt="LAMPSI" width={150} height={50} className="h-8 w-auto" priority />
-        <p className="text-xs text-gray-400 uppercase tracking-widest">
-          Admin
-        </p>
+        <p className="text-xs uppercase tracking-widest text-gray-400">Admin</p>
       </div>
-
-      <nav className="flex-1 py-4">
+      <nav className="flex-1 py-4" aria-label="Admin navigation">
         {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
           const active = pathname.startsWith(href);
           return (
             <Link
               key={href}
               href={href}
-              className={`flex items-center gap-3 px-6 py-3 text-sm transition-colors ${
-                active
-                  ? "bg-white/10 text-white font-semibold"
-                  : "text-gray-400 hover:text-white hover:bg-white/5"
-              }`}
+              onClick={onNavigate}
+              className={`flex items-center gap-3 px-6 py-3 text-sm transition-colors ${active ? "bg-white/10 font-semibold text-white" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}
             >
-              <Icon size={16} />
-              {label}
+              <Icon size={16} />{label}
             </Link>
           );
         })}
       </nav>
-
-      <div className="p-4 border-t border-white/10">
-        <button
-          onClick={handleLogout}
-          className="flex items-center gap-3 px-2 py-2 text-sm text-gray-400 hover:text-white transition-colors w-full"
-        >
-          <LogOut size={16} />
-          Sign Out
+      <div className="border-t border-white/10 p-4">
+        <button onClick={onLogout} className="flex w-full items-center gap-3 px-2 py-2 text-sm text-gray-400 transition-colors hover:text-white">
+          <LogOut size={16} />Sign Out
         </button>
-        <Link
-          href="/"
-          className="block mt-1 text-xs text-gray-500 hover:text-gray-300 px-2"
-        >
-          ← View Store
-        </Link>
+        <Link href="/" onClick={onNavigate} className="mt-1 block px-2 text-xs text-gray-500 hover:text-gray-300">← View Store</Link>
       </div>
-    </aside>
+    </div>
+  );
+}
+
+export default function AdminNav() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  async function handleLogout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    setMobileOpen(false);
+    router.push("/admin/login");
+  }
+
+  return (
+    <>
+      <aside className="sticky top-0 hidden h-screen w-56 flex-shrink-0 lg:block">
+        <NavigationPanel pathname={pathname} onLogout={handleLogout} />
+      </aside>
+
+      <header className="admin-mobile-header fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-brand-black px-4 text-white lg:hidden">
+        <div className="flex items-center gap-3">
+          <Image src="/brand/lampsi-logo.png" alt="LAMPSI" width={130} height={44} className="h-7 w-auto" priority />
+          <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Admin</span>
+        </div>
+        <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+          <Dialog.Trigger asChild>
+            <button type="button" className="p-2 text-white hover:text-brand-pink" aria-label="Open admin navigation" aria-expanded={mobileOpen}>
+              <Menu size={24} />
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70 data-[state=open]:animate-in data-[state=closed]:animate-out" />
+            <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[88vw] overflow-y-auto bg-brand-black shadow-xl focus:outline-none data-[state=open]:animate-slide-in">
+              <Dialog.Title className="sr-only">Admin navigation</Dialog.Title>
+              <Dialog.Close asChild>
+                <button type="button" className="absolute right-3 top-3 z-10 p-2 text-gray-300 hover:text-white" aria-label="Close admin navigation"><X size={20} /></button>
+              </Dialog.Close>
+              <NavigationPanel pathname={pathname} onNavigate={() => setMobileOpen(false)} onLogout={handleLogout} />
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </header>
+    </>
   );
 }

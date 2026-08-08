@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { normalizeVariantOptionKey, roundMoney } from "@/lib/commerceRules";
 import { slugify } from "@/lib/utils";
 import { sendVariantBackInStockNotifications } from "@/lib/stockNotifications";
+import { MAX_PRODUCT_IMAGES } from "@/lib/productImages";
 
 function parseCsvLine(line: string): string[] {
   const fields: string[] = [];
@@ -86,7 +87,11 @@ export async function POST(req: NextRequest) {
       const skus = incomingVariants.map((variant) => variant.sku).filter(Boolean) as string[];
       if (new Set(skus).size !== skus.length) throw new Error("duplicate SKUs in variants");
 
-      const images = [col(row, "image_1") || col(row, "image"), col(row, "image_2"), col(row, "image_3")].filter(Boolean);
+      const images = Array.from({ length: MAX_PRODUCT_IMAGES }, (_, imageIndex) =>
+        imageIndex === 0
+          ? col(row, "image_1") || col(row, "image")
+          : col(row, `image_${imageIndex + 1}`),
+      ).filter(Boolean);
       const existingId = col(row, "id");
       const existing = existingId ? await prisma.product.findUnique({ where: { id: existingId }, include: { variants: true } }) : null;
       const baseSlug = slugify(col(row, "slug") || name) || `product-${Date.now()}`;

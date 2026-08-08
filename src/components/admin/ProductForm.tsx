@@ -4,8 +4,21 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Plus, Trash2, X, Upload, Wand2, Loader2, Link2, GripVertical } from "lucide-react";
+import {
+  MAX_IMAGE_SIZE_BYTES,
+  MAX_IMAGE_SIZE_LABEL,
+  MAX_PRODUCT_IMAGES,
+} from "@/lib/productImages";
 
-interface Category { id: string; name: string }
+interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  parentId: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  children: Category[];
+}
 
 interface VariantRow {
   id?: string;
@@ -51,6 +64,10 @@ function ImageRowEditor({
   const [urlMode, setUrlMode] = useState(img.url.length > 0 && !img.url.startsWith("/uploads/"));
 
   async function handleFileUpload(file: File) {
+    if (file.size === 0 || file.size > MAX_IMAGE_SIZE_BYTES) {
+      alert(`Image must be between 1 byte and ${MAX_IMAGE_SIZE_LABEL}.`);
+      return;
+    }
     setUploading(true);
     try {
       const form = new FormData();
@@ -261,7 +278,7 @@ function BulkDropZone({ onFiles }: { onFiles: (files: File[]) => void }) {
       <p className="text-sm text-gray-500 text-center">
         <span className="font-semibold text-brand-black">Click to upload</span> or drag &amp; drop images here
       </p>
-      <p className="text-xs text-gray-400">JPG, PNG, WebP, GIF — up to 8 MB each · Multiple files OK</p>
+      <p className="text-xs text-gray-400">JPG, PNG, WebP, GIF, AVIF — up to {MAX_IMAGE_SIZE_LABEL} each · Multiple files OK</p>
     </div>
   );
 }
@@ -281,9 +298,26 @@ export default function ProductForm({ productId }: { productId?: string }) {
   const [bulkUploading, setBulkUploading] = useState(false);
 
   async function handleBulkFiles(files: File[]) {
+    const existingCount = form.images.filter((image) => image.url.trim()).length;
+    const available = Math.max(0, MAX_PRODUCT_IMAGES - existingCount);
+    if (available === 0) {
+      setError(`A product can have at most ${MAX_PRODUCT_IMAGES} images.`);
+      return;
+    }
+    const withinCapacity = files.slice(0, available);
+    const accepted = withinCapacity.filter((file) => file.size > 0 && file.size <= MAX_IMAGE_SIZE_BYTES);
+    const rejectedForCapacity = files.length - withinCapacity.length;
+    const rejectedForSize = withinCapacity.length - accepted.length;
+    if (rejectedForCapacity || rejectedForSize) {
+      setError([
+        rejectedForCapacity ? `${rejectedForCapacity} image${rejectedForCapacity === 1 ? "" : "s"} exceeded the ${MAX_PRODUCT_IMAGES}-image limit.` : "",
+        rejectedForSize ? `${rejectedForSize} image${rejectedForSize === 1 ? "" : "s"} exceeded ${MAX_IMAGE_SIZE_LABEL} or was empty.` : "",
+      ].filter(Boolean).join(" "));
+    }
+    if (!accepted.length) return;
     setBulkUploading(true);
     const uploaded: ImageRow[] = [];
-    for (const file of files) {
+    for (const file of accepted) {
       try {
         const fd = new FormData();
         fd.append("file", file);
@@ -319,6 +353,20 @@ export default function ProductForm({ productId }: { productId?: string }) {
       .then((r) => r.json())
       .then((d) => setCategories(d.categories || d || []));
   }, []);
+
+  const categoryOptions = (() => {
+    const options: Array<{ id: string; label: string }> = [];
+    const visit = (nodes: Category[], depth: number) => {
+      for (const category of nodes) {
+        options.push({ id: category.id, label: `${"— ".repeat(depth)}${category.name}` });
+        visit(category.children ?? [], depth + 1);
+      }
+    };
+    visit(categories, 0);
+    return options;
+  })();
+
+  const imageCount = form.images.filter((image) => image.url.trim()).length;
 
   useEffect(() => {
     if (!productId) return;
@@ -377,6 +425,10 @@ export default function ProductForm({ productId }: { productId?: string }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (imageCount > MAX_PRODUCT_IMAGES) {
+      setError(`A product can have at most ${MAX_PRODUCT_IMAGES} images.`);
+      return;
+    }
     setSaving(true);
 
     const payload = {
@@ -477,7 +529,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
             <select required className="input-field w-full" value={form.categoryId}
               onChange={(e) => setField("categoryId", e.target.value)}>
               <option value="">— Select category —</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
             </select>
           </div>
           <div className="sm:col-span-2">
@@ -528,7 +580,12 @@ export default function ProductForm({ productId }: { productId?: string }) {
           <h2 className="text-xs font-bold uppercase tracking-widest text-gray-500">
             Product Images
           </h2>
-          <p className="text-xs text-gray-400">First image = primary · Drag rows to reorder</p>
+          <div className="text-right">
+            <p className={`text-xs font-semibold ${imageCount > MAX_PRODUCT_IMAGES ? "text-red-600" : "text-gray-500"}`} aria-live="polite">
+              {imageCount} / {MAX_PRODUCT_IMAGES}
+            </p>
+            <p className="text-xs text-gray-400">First image = primary · Drag rows to reorder</p>
+          </div>
         </div>
 
         {process.env.NEXT_PUBLIC_REMOVE_BG_ENABLED !== "true" && (
@@ -579,8 +636,13 @@ export default function ProductForm({ productId }: { productId?: string }) {
         )}
 
         <button type="button"
-          onClick={() => setForm((f) => ({ ...f, images: [...f.images, { ...EMPTY_IMAGE }] }))}
-          className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-brand-black transition-colors cursor-pointer mt-1">
+          onClick={() => setForm((f) =>
+            imageCount >= MAX_PRODUCT_IMAGES || f.images.some((image) => !image.url.trim())
+              ? f
+              : { ...f, images: [...f.images, { ...EMPTY_IMAGE }] }
+          )}
+          disabled={imageCount >= MAX_PRODUCT_IMAGES || form.images.some((image) => !image.url.trim())}
+          className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-brand-black transition-colors cursor-pointer mt-1 disabled:cursor-not-allowed disabled:opacity-40">
           <Plus size={14} /> Add image by URL instead
         </button>
       </section>
