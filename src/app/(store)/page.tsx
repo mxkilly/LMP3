@@ -8,6 +8,7 @@ import Newsletter from "@/components/home/Newsletter";
 import PromoBanner from "@/components/home/PromoBanner";
 import InstagramFeed from "@/components/home/InstagramFeed";
 import { getPublicSettings } from "@/lib/siteSettings.server";
+import { getHomepageCategories } from "@/lib/categoryData";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();
@@ -88,13 +89,16 @@ async function getHomeProducts() {
 }
 
 export default async function HomePage() {
-  const { newIn, trending, deals, featured } = await getHomeProducts();
+  const [{ newIn, trending, deals, featured }, categories] = await Promise.all([
+    getHomeProducts(),
+    getHomepageCategories(),
+  ]);
 
   return (
     <>
       <HeroBanner />
       <TrustBadges />
-      <CategoryGrid />
+      <CategoryGrid categories={categories} />
 
       <ProductRow
         title="New In"

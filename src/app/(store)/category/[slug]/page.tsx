@@ -13,6 +13,13 @@ type CategoryMeta = {
   heroColor?: string;
 };
 
+type ResolvedCategory = {
+  name: string;
+  slug: string;
+  description?: string | null;
+  image?: string | null;
+};
+
 const CATEGORY_META: Record<string, CategoryMeta> = {
   women: {
     title: "Women's Fashion",
@@ -87,8 +94,10 @@ function CategoryContent() {
   const [loadError, setLoadError] = useState("");
   const [page, setPage] = useState(1);
   const [failedHeroSlug, setFailedHeroSlug] = useState<string | null>(null);
+  const [resolvedCategory, setResolvedCategory] = useState<ResolvedCategory | null>(null);
 
   const sort = searchParams.get("sort") || "newest";
+  const subcategory = searchParams.get("sub") || "";
   const heroImageFailed = failedHeroSlug === slug;
 
   useEffect(() => {
@@ -97,7 +106,8 @@ function CategoryContent() {
     setTotal(0);
     setLoadError("");
     setFailedHeroSlug(null);
-  }, [slug, sort]);
+    setResolvedCategory(null);
+  }, [slug, subcategory, sort]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -108,6 +118,7 @@ function CategoryContent() {
     params.set("sort", sort);
     params.set("page", String(page));
     params.set("limit", "20");
+    if (subcategory) params.set("sub", subcategory);
 
     fetch(`/api/products?${params}`, { signal: controller.signal })
       .then(async (response) => {
@@ -115,12 +126,13 @@ function CategoryContent() {
         if (!response.ok) throw new Error(payload.error || "Unable to load products");
         return payload;
       })
-      .then(({ products: nextProducts, total: nextTotal }) => {
+      .then(({ products: nextProducts, total: nextTotal, category }) => {
         if (controller.signal.aborted) return;
         setProducts((previous) =>
           page === 1 ? nextProducts || [] : [...previous, ...(nextProducts || [])]
         );
         setTotal(nextTotal || 0);
+        if (page === 1) setResolvedCategory(category?.selected ?? null);
       })
       .catch((error) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -131,12 +143,18 @@ function CategoryContent() {
       });
 
     return () => controller.abort();
-  }, [slug, sort, page]);
+  }, [slug, subcategory, sort, page]);
 
-  const meta: CategoryMeta = CATEGORY_META[slug] || {
+  const fallbackMeta: CategoryMeta = CATEGORY_META[slug] || {
     title: slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
     description: "Browse our collection",
   };
+  const meta: CategoryMeta = resolvedCategory ? {
+    title: resolvedCategory.name,
+    description: resolvedCategory.description || fallbackMeta.description,
+    heroImg: resolvedCategory.image || fallbackMeta.heroImg,
+    heroColor: fallbackMeta.heroColor,
+  } : fallbackMeta;
 
   function updateSort(value: string) {
     const params = new URLSearchParams(searchParams.toString());

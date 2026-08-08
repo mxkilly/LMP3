@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import MuiSkeleton from "@mui/material/Skeleton";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { formatPrice } from "@/lib/utils";
 
 interface Stats {
@@ -118,9 +118,7 @@ export default function AdminDashboard() {
     : [];
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
+    <AdminShell>
         <h1 className="text-2xl font-black mb-8">Dashboard</h1>
 
         {loading ? (
@@ -287,7 +285,6 @@ export default function AdminDashboard() {
             </div>
           </>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }

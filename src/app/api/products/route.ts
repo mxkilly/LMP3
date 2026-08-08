@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { resolveActiveCategoryScope } from "@/lib/categoryData";
 
 export async function GET(req: NextRequest) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req: NextRequest) {
     }
 
     const category = searchParams.get("category");
+    const subcategory = searchParams.get("sub");
     const sort = searchParams.get("sort") || "newest";
     const search = searchParams.get("search");
     const parsedMinPrice = Number.parseFloat(searchParams.get("minPrice") || "0");
@@ -46,8 +48,13 @@ export async function GET(req: NextRequest) {
       price: { gte: minPrice, lte: maxPrice },
     };
 
+    let resolvedCategory: Awaited<ReturnType<typeof resolveActiveCategoryScope>> = null;
     if (category && category !== "sale") {
-      where.category = { slug: category };
+      resolvedCategory = await resolveActiveCategoryScope(category, subcategory);
+      if (!resolvedCategory) {
+        return NextResponse.json({ products: [], total: 0, page, limit, category: null });
+      }
+      where.categoryId = { in: resolvedCategory.categoryIds };
     }
     if (search) {
       where.OR = [
@@ -88,7 +95,16 @@ export async function GET(req: NextRequest) {
       prisma.product.count({ where }),
     ]);
 
-    return NextResponse.json({ products, total, page, limit });
+    return NextResponse.json({
+      products,
+      total,
+      page,
+      limit,
+      category: resolvedCategory ? {
+        requested: resolvedCategory.requested,
+        selected: resolvedCategory.selected,
+      } : null,
+    });
   } catch (error) {
     console.error(error);
     return NextResponse.json(

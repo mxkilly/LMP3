@@ -4,6 +4,7 @@ import { getAdminSession } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { normalizeVariantOptionKey, roundMoney } from "@/lib/commerceRules";
 import { sendVariantBackInStockNotifications } from "@/lib/stockNotifications";
+import { productImagesSchema } from "@/lib/productImages";
 import { z } from "zod";
 
 const variantSchema = z.object({
@@ -30,10 +31,7 @@ const patchSchema = z
     tags: z.string().max(500).optional(),
     fabric: z.string().max(200).optional().nullable(),
     careGuide: z.string().max(500).optional().nullable(),
-    images: z
-      .array(z.object({ url: z.string().url().max(1000), alt: z.string().max(255).optional() }))
-      .max(10)
-      .optional(),
+    images: productImagesSchema.optional(),
     variants: z.array(variantSchema).min(1).max(200).optional(),
   })
   .superRefine((data, ctx) => {

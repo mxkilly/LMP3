@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Upload, Check, Loader2, ExternalLink, AlertTriangle } from "lucide-react";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 
 // ─── OG Image uploader — saves immediately, independent of main form ──────────
 function OgImageSection() {
@@ -313,19 +313,14 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen">
-        <AdminNav />
-        <main className="flex-1 p-8">
+      <AdminShell>
           <div className="text-gray-400 text-sm">Loading settings...</div>
-        </main>
-      </div>
+      </AdminShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
+    <AdminShell>
         <div className="max-w-2xl">
           <h1 className="text-2xl font-black mb-1">Site Settings</h1>
           <p className="text-gray-500 text-sm mb-6">
@@ -756,7 +751,6 @@ export default function SettingsPage() {
             </div>
           </form>
         </div>
-      </main>
-    </div>
+    </AdminShell>
   );
 }

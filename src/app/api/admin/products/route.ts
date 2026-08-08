@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { normalizeVariantOptionKey, roundMoney } from "@/lib/commerceRules";
+import { productImagesSchema } from "@/lib/productImages";
 import { z } from "zod";
 
 const variantSchema = z.object({
@@ -21,10 +22,7 @@ const productSchema = z
     price: z.number().positive().max(1_000_000),
     comparePrice: z.number().positive().max(1_000_000).optional().nullable(),
     categoryId: z.string().cuid(),
-    images: z
-      .array(z.object({ url: z.string().url().max(1000), alt: z.string().max(255).optional() }))
-      .max(10)
-      .optional(),
+    images: productImagesSchema.optional(),
     variants: z.array(variantSchema).min(1, "At least one product variant is required").max(200),
     isFeatured: z.boolean().optional(),
     isNew: z.boolean().optional(),

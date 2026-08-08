@@ -1,6 +1,6 @@
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { AdminPageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 
 export default function AdminLoading() {
-  return <div className="flex min-h-screen"><AdminNav /><AdminPageLoadingSkeleton /></div>;
+  return <AdminShell><AdminPageLoadingSkeleton /></AdminShell>;
 }

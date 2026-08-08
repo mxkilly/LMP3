@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
-import { slugify } from "@/lib/utils";
+import { buildCategoryTree, categorySlugify, nextAvailableCategorySlug, wouldCreateCategoryCycle } from "@/lib/categoryTree";
 import { z } from "zod";
 
 async function requireAdmin() {
@@ -13,9 +13,9 @@ async function requireAdmin() {
 const categorySchema = z.object({
   name: z.string().min(1).max(80),
   description: z.string().optional(),
-  parentId: z.string().nullable().optional(),
+  parentId: z.string().cuid().nullable().optional(),
   sortOrder: z.number().int().min(0).optional(),
-  image: z.string().optional(),
+  image: z.string().url().max(1000).nullable().optional(),
   showOnHomepage: z.boolean().optional(),
   homepageOrder: z.number().int().min(0).optional(),
   homepageLabel: z.string().optional(),
@@ -29,17 +29,10 @@ export async function GET() {
 
   const categories = await prisma.category.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: {
-      _count: { select: { products: true } },
-      children: {
-        orderBy: { sortOrder: "asc" },
-        include: { _count: { select: { products: true } } },
-      },
-    },
-    where: { parentId: null },
+    include: { _count: { select: { products: true } } },
   });
 
-  return NextResponse.json({ categories });
+  return NextResponse.json({ categories: buildCategoryTree(categories) });
 }
 
 export async function POST(req: NextRequest) {
@@ -54,12 +47,16 @@ export async function POST(req: NextRequest) {
   }
 
   const { name, description, parentId, sortOrder, image, showOnHomepage, homepageOrder, homepageLabel, homepageSubtitle } = parsed.data;
-  const slug = slugify(name);
-
-  const exists = await prisma.category.findUnique({ where: { slug } });
-  if (exists) {
-    return NextResponse.json({ error: "A category with this name already exists" }, { status: 409 });
+  const existingCategories = await prisma.category.findMany({
+    select: { id: true, name: true, slug: true, parentId: true, isActive: true, sortOrder: true },
+  });
+  const normalizedName = categorySlugify(name);
+  if (existingCategories.some((category) => category.parentId === (parentId ?? null) && categorySlugify(category.name) === normalizedName)) {
+    return NextResponse.json({ error: "A category with this name already exists under the selected parent." }, { status: 409 });
   }
+  const parent = parentId ? existingCategories.find((category) => category.id === parentId) : null;
+  if (parentId && !parent) return NextResponse.json({ error: "Parent category not found." }, { status: 400 });
+  const slug = nextAvailableCategorySlug(name, parent?.slug ?? null, existingCategories.map((category) => category.slug));
 
   const category = await prisma.category.create({
     data: {
@@ -103,10 +100,27 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const data: Record<string, unknown> = { ...parsed.data };
-  if (parsed.data.name) {
-    data.slug = slugify(parsed.data.name);
+  const existingCategories = await prisma.category.findMany({
+    select: { id: true, name: true, slug: true, parentId: true, isActive: true, sortOrder: true },
+  });
+  const current = existingCategories.find((category) => category.id === id);
+  if (!current) return NextResponse.json({ error: "Category not found." }, { status: 404 });
+
+  const parentId = parsed.data.parentId === undefined ? current.parentId : parsed.data.parentId;
+  if (parentId && !existingCategories.some((category) => category.id === parentId)) {
+    return NextResponse.json({ error: "Parent category not found." }, { status: 400 });
   }
+  if (wouldCreateCategoryCycle(existingCategories, id, parentId)) {
+    return NextResponse.json({ error: "A category cannot be its own parent or a child of one of its descendants." }, { status: 400 });
+  }
+  const name = parsed.data.name ?? current.name;
+  const normalizedName = categorySlugify(name);
+  if (existingCategories.some((category) => category.id !== id && category.parentId === parentId && categorySlugify(category.name) === normalizedName)) {
+    return NextResponse.json({ error: "A category with this name already exists under the selected parent." }, { status: 409 });
+  }
+
+  // Preserve established canonical URLs when a category is edited or moved.
+  const data: Record<string, unknown> = { ...parsed.data, parentId };
 
   const category = await prisma.category.update({
     where: { id },
@@ -130,11 +144,15 @@ export async function DELETE(req: NextRequest) {
 
   const cat = await prisma.category.findUnique({
     where: { id },
-    include: { _count: { select: { products: true } } },
+    include: { _count: { select: { products: true } }, children: { select: { id: true } } },
   });
 
   if (!cat) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  if (cat.children.length > 0) {
+    return NextResponse.json({ error: "Move or delete this category's children before deleting it." }, { status: 409 });
   }
 
   if (cat._count.products > 0) {

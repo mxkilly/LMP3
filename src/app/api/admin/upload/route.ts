@@ -1,8 +1,8 @@
 import { put } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
+import { MAX_IMAGE_SIZE_BYTES, MAX_IMAGE_SIZE_LABEL } from "@/lib/productImages";
 
-const MAX_SIZE = 4 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 
 export async function POST(req: NextRequest) {
@@ -18,8 +18,8 @@ export async function POST(req: NextRequest) {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
-  if (file.size === 0 || file.size > MAX_SIZE) {
-    return NextResponse.json({ error: "Image must be between 1 byte and 4 MB." }, { status: 413 });
+  if (file.size === 0 || file.size > MAX_IMAGE_SIZE_BYTES) {
+    return NextResponse.json({ error: `Image must be between 1 byte and ${MAX_IMAGE_SIZE_LABEL}.` }, { status: 413 });
   }
   if (!ALLOWED_TYPES.has(file.type)) {
     return NextResponse.json({ error: "Only JPG, PNG, WebP, GIF, and AVIF images are supported." }, { status: 415 });

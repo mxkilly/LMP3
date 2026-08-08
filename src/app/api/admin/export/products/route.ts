@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { MAX_PRODUCT_IMAGES } from "@/lib/productImages";
 
 function escapeCsv(value: unknown): string {
   const raw = String(value ?? "");
@@ -20,16 +21,16 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     include: {
       category: { select: { name: true, slug: true } },
-      images: { orderBy: { position: "asc" }, take: 3 },
+      images: { orderBy: { position: "asc" }, take: MAX_PRODUCT_IMAGES },
       variants: true,
     },
   });
 
   const headers = [
-    "ID", "Name", "Slug", "Category", "Price", "Compare Price",
+    "ID", "Name", "Slug", "Category", "Category Slug", "Price", "Compare Price",
     "Active", "Featured", "New", "Trending",
     "Tags", "Fabric", "Care Guide", "Description",
-    "Image 1", "Image 2", "Image 3",
+    ...Array.from({ length: MAX_PRODUCT_IMAGES }, (_, index) => `Image ${index + 1}`),
     "Variants (size:color:stock:sku)",
   ];
 
@@ -38,6 +39,7 @@ export async function GET() {
     p.name,
     p.slug,
     p.category.name,
+    p.category.slug,
     p.price.toFixed(2),
     p.comparePrice?.toFixed(2) ?? "",
     p.isActive ? "true" : "false",
@@ -48,9 +50,7 @@ export async function GET() {
     p.fabric ?? "",
     p.careGuide ?? "",
     p.description ?? "",
-    p.images[0]?.url ?? "",
-    p.images[1]?.url ?? "",
-    p.images[2]?.url ?? "",
+    ...Array.from({ length: MAX_PRODUCT_IMAGES }, (_, index) => p.images[index]?.url ?? ""),
     p.variants
       .map((v) => `${v.size ?? ""}:${v.color ?? ""}:${v.stock}:${v.sku ?? ""}`)
       .join("|"),

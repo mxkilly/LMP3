@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, Loader2, ShieldAlert } from "lucide-react";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 
 type Service = {
   id: string;
@@ -31,9 +31,7 @@ export default function SystemStatusPage() {
   }, []);
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 overflow-auto bg-gray-50 p-5 sm:p-8">
+    <AdminShell className="bg-gray-50">
         <div className="mx-auto max-w-4xl">
           <h1 className="text-2xl font-black">System Status</h1>
           <p className="mt-1 text-sm text-gray-500">
@@ -79,7 +77,6 @@ export default function SystemStatusPage() {
             Add or change variables in Vercel under <strong>Project → Settings → Environment Variables</strong>, then redeploy. Store contact details, social links, policies and delivery fees under <strong>Admin → Settings</strong>; those database-backed values update without a code change.
           </div>
         </div>
-      </main>
-    </div>
+    </AdminShell>
   );
 }

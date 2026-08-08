@@ -26,6 +26,16 @@
   }
 }
 
+@media (max-width: 1023px) {
+  .admin-mobile-header ~ main {
+    min-width: 0;
+    width: 100%;
+    padding-top: 5rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
 @layer components {
   .container-store {
     @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;

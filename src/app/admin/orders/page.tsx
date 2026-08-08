@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { formatPrice } from "@/lib/utils";
 import { canTransitionOrder, canTransitionPayment, type OrderStatus, type PaymentStatus } from "@/lib/commerceRules";
 import { Download, ChevronDown, ChevronUp, Truck, StickyNote, AlertCircle, RotateCcw } from "lucide-react";
@@ -93,9 +93,7 @@ export default function AdminOrdersPage() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 overflow-auto p-4 sm:p-8">
+    <AdminShell>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-black">Orders ({total})</h1>
           <div className="flex items-center gap-3">
@@ -150,7 +148,6 @@ export default function AdminOrdersPage() {
           </div>
         )}
         {total > 20 && <div className="mt-4 flex flex-wrap gap-2">{Array.from({ length: Math.ceil(total / 20) }).map((_, index) => <button key={index} type="button" onClick={() => setPage(index + 1)} className={`border px-3 py-1.5 text-sm ${page === index + 1 ? "border-brand-black bg-brand-black text-white" : "border-gray-300"}`}>{index + 1}</button>)}</div>}
-      </main>
-    </div>
+    </AdminShell>
   );
 }
