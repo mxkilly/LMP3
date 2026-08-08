@@ -105,14 +105,10 @@ export default function AdminNav() {
         <NavigationPanel pathname={pathname} onLogout={handleLogout} />
       </aside>
 
-      <header className="admin-mobile-header fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-brand-black px-4 text-white lg:hidden">
-        <div className="flex items-center gap-3">
-          <Image src="/brand/lampsi-logo.png" alt="LAMPSI" width={130} height={44} className="h-7 w-auto" priority />
-          <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Admin</span>
-        </div>
+      <header className="admin-mobile-header fixed inset-x-0 top-0 z-40 flex h-16 items-center gap-2 border-b border-white/10 bg-brand-black px-3 text-white lg:hidden">
         <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
           <Dialog.Trigger asChild>
-            <button type="button" className="p-2 text-white hover:text-brand-pink" aria-label="Open admin navigation" aria-expanded={mobileOpen}>
+            <button type="button" className="-ml-1 inline-flex h-11 w-11 flex-shrink-0 items-center justify-center text-white hover:text-brand-pink" aria-label="Open admin navigation" aria-expanded={mobileOpen}>
               <Menu size={24} />
             </button>
           </Dialog.Trigger>
@@ -127,6 +123,10 @@ export default function AdminNav() {
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
+        <div className="flex min-w-0 items-center gap-3">
+          <Image src="/brand/lampsi-logo.png" alt="LAMPSI" width={130} height={44} className="h-7 w-auto" priority />
+          <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Admin</span>
+        </div>
       </header>
     </>
   );

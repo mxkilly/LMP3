@@ -9,24 +9,9 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import SearchOverlay from "@/components/layout/SearchOverlay";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
+import type { StorefrontNavigationItem } from "@/lib/storefrontNavigation";
 
-interface NavigationCategory {
-  id: string;
-  name: string;
-  slug: string;
-  children: NavigationCategory[];
-}
-
-function subcategoryHref(parent: NavigationCategory, child: NavigationCategory) {
-  const subcategory = child.name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-  return `/category/${parent.slug}?sub=${encodeURIComponent(subcategory)}`;
-}
-
-export default function Header({ categories }: { categories: NavigationCategory[] }) {
+export default function Header({ categories }: { categories: StorefrontNavigationItem[] }) {
   const [mobileOpen, setMobileOpen]   = useState(false);
   const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
   const [scrolled, setScrolled]       = useState(false);
@@ -36,10 +21,6 @@ export default function Header({ categories }: { categories: NavigationCategory[
   const headerRef = useRef<HTMLElement>(null);
   const settings = usePublicSettings();
   const logo = settings.logo_dark_url || settings.logo_url || "/brand/lampsi-logo.png";
-  const saleCategory = categories.find((category) => category.slug === "sale");
-  const navCategories = saleCategory
-    ? categories
-    : [...categories, { id: "special-sale", name: "Sale", slug: "sale", children: [] }];
 
   // Float effect: glass + gold underline when scrolled, always visible
   useEffect(() => {
@@ -93,10 +74,10 @@ export default function Header({ categories }: { categories: NavigationCategory[
 
           {/* Desktop nav */}
           <nav className="hidden lg:flex items-center gap-0">
-            {navCategories.map((cat) => (
+            {categories.map((cat) => (
               <div key={cat.id} className="relative group">
                 <Link
-                  href={`/category/${cat.slug}`}
+                  href={cat.href}
                   className={`flex items-center gap-0.5 px-3 py-5 text-[11px] font-bold uppercase tracking-[0.12em] transition-colors ${
                     cat.slug === "sale" ? "text-brand-pink hover:text-white" : "text-white/80 hover:text-white"
                   }`}
@@ -107,7 +88,7 @@ export default function Header({ categories }: { categories: NavigationCategory[
                 {cat.children.length > 0 && (
                   <div className="nav-dropdown absolute top-full left-0 bg-brand-black border-t-2 border-brand-pink/60 min-w-[190px] py-2 z-50 shadow-[0_8px_32px_rgba(0,0,0,0.7)]">
                     <Link
-                      href={`/category/${cat.slug}`}
+                      href={cat.href}
                       className="block border-b border-white/10 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-white/6"
                     >
                       Shop All {cat.name}
@@ -115,7 +96,7 @@ export default function Header({ categories }: { categories: NavigationCategory[
                     {cat.children.map((child) => (
                       <Link
                         key={child.id}
-                        href={subcategoryHref(cat, child)}
+                        href={child.href}
                         className="block px-5 py-2.5 text-[11px] font-medium text-white/60 hover:text-white hover:bg-white/6 hover:pl-7 transition-[color,background-color,padding] duration-150 uppercase tracking-wide"
                       >
                         {child.name}
@@ -184,7 +165,7 @@ export default function Header({ categories }: { categories: NavigationCategory[
               </Dialog.Close>
             </div>
             <nav className="p-4">
-              {navCategories.map((cat) => cat.children.length > 0 ? (
+              {categories.map((cat) => cat.children.length > 0 ? (
                 <div key={cat.id} className="border-b border-white/10">
                   <button
                     type="button"
@@ -198,11 +179,11 @@ export default function Header({ categories }: { categories: NavigationCategory[
                   </button>
                   {expandedCategoryId === cat.id && (
                     <div id={`mobile-category-${cat.id}`} className="pb-3 pl-3">
-                      <Link href={`/category/${cat.slug}`} onClick={closeMobileMenu} className="block py-2 text-xs font-bold uppercase tracking-wide text-white">
+                      <Link href={cat.href} onClick={closeMobileMenu} className="block py-2 text-xs font-bold uppercase tracking-wide text-white">
                         Shop All {cat.name}
                       </Link>
                       {cat.children.map((child) => (
-                        <Link key={child.id} href={subcategoryHref(cat, child)} onClick={closeMobileMenu} className="block py-2 text-sm text-white/60 hover:text-white">
+                        <Link key={child.id} href={child.href} onClick={closeMobileMenu} className="block py-2 text-sm text-white/60 hover:text-white">
                           {child.name}
                         </Link>
                       ))}
@@ -212,7 +193,7 @@ export default function Header({ categories }: { categories: NavigationCategory[
               ) : (
                 <Link
                   key={cat.id}
-                  href={`/category/${cat.slug}`}
+                  href={cat.href}
                   onClick={closeMobileMenu}
                   className={`block border-b border-white/10 py-3.5 text-sm font-bold uppercase tracking-[0.12em] transition-colors ${
                     cat.slug === "sale" ? "text-brand-pink" : "text-white/80 hover:text-white"

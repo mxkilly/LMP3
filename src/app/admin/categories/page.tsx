@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2, ChevronRight, Home } from "lucide-react";
+import Image from "next/image";
+import { Plus, Pencil, Trash2, ChevronRight, Home, ImageIcon, RefreshCw } from "lucide-react";
 import MuiSkeleton from "@mui/material/Skeleton";
 import AdminShell from "@/components/admin/AdminShell";
 import CategoryCoverField from "@/components/admin/CategoryCoverField";
@@ -56,6 +57,9 @@ export default function AdminCategoriesPage() {
   const [editTarget, setEditTarget] = useState<AdminCategory | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const repairInFlight = useRef(false);
+  const [repairingNavigation, setRepairingNavigation] = useState(false);
+  const [repairMessage, setRepairMessage] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -161,15 +165,38 @@ export default function AdminCategoriesPage() {
     load();
   }
 
+  async function repairStorefrontNavigation() {
+    if (repairInFlight.current) return;
+    repairInFlight.current = true;
+    setRepairingNavigation(true);
+    setRepairMessage("");
+    try {
+      const response = await fetch("/api/admin/categories/storefront-navigation", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to repair storefront navigation categories.");
+      setRepairMessage(
+        data.created.length > 0
+          ? `Created ${data.created.length} missing navigation categor${data.created.length === 1 ? "y" : "ies"}. Existing categories and products were preserved.`
+          : "Store navigation categories are already complete. No changes were needed.",
+      );
+      await load();
+    } catch (caught) {
+      setRepairMessage(caught instanceof Error ? caught.message : "Unable to repair storefront navigation categories.");
+    } finally {
+      repairInFlight.current = false;
+      setRepairingNavigation(false);
+    }
+  }
+
   const categoryRows = (() => {
-    const rows: Array<{ category: AdminCategory; depth: number }> = [];
-    const visit = (nodes: AdminCategory[], depth: number) => {
+    const rows: Array<{ category: AdminCategory; depth: number; parentName: string | null }> = [];
+    const visit = (nodes: AdminCategory[], depth: number, parentName: string | null) => {
       for (const category of nodes) {
-        rows.push({ category, depth });
-        visit(category.children, depth + 1);
+        rows.push({ category, depth, parentName });
+        visit(category.children, depth + 1, category.name);
       }
     };
-    visit(categories, 0);
+    visit(categories, 0, null);
     return rows;
   })();
 
@@ -187,16 +214,30 @@ export default function AdminCategoriesPage() {
 
   return (
     <AdminShell>
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-black">Categories</h1>
-          <button
-            type="button"
-            onClick={openAdd}
-            className="flex items-center gap-2 bg-brand-black text-white text-sm font-bold px-4 py-2 hover:bg-gray-800 transition-colors cursor-pointer"
-          >
-            <Plus size={15} />
-            Add Category
-          </button>
+        <div className="mb-6 space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h1 className="text-2xl font-black">Categories</h1>
+            <div className="grid w-full gap-2 sm:flex sm:w-auto">
+              <button
+                type="button"
+                onClick={repairStorefrontNavigation}
+                disabled={repairingNavigation}
+                className="inline-flex min-h-11 items-center justify-center gap-2 border border-brand-black px-3 py-2 text-center text-xs font-bold leading-tight text-brand-black transition-colors hover:bg-gray-100 disabled:cursor-wait disabled:opacity-60 sm:max-w-64"
+              >
+                <RefreshCw size={15} className={repairingNavigation ? "animate-spin" : ""} />
+                {repairingNavigation ? "Repairing navigation…" : "Create/Repair Store Navigation Categories"}
+              </button>
+              <button
+                type="button"
+                onClick={openAdd}
+                className="inline-flex min-h-11 items-center justify-center gap-2 bg-brand-black px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-gray-800"
+              >
+                <Plus size={15} />
+                Add Category
+              </button>
+            </div>
+          </div>
+          {repairMessage && <p role="status" className="border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">{repairMessage}</p>}
         </div>
 
         {/* Radix Dialog */}
@@ -400,7 +441,65 @@ export default function AdminCategoriesPage() {
             </button>
           </div>
         ) : (
-          <div className="bg-white border border-gray-200 rounded-sm overflow-hidden">
+          <>
+          <div className="space-y-3 md:hidden" aria-label="Category management cards">
+            {categoryRows.map(({ category: cat, depth, parentName }) => (
+              <article key={cat.id} className="border border-gray-200 bg-white p-4">
+                <div className="flex items-start gap-3">
+                  <div className="relative flex h-16 w-14 flex-shrink-0 items-center justify-center overflow-hidden border border-gray-200 bg-gray-50">
+                    {cat.image ? (
+                      <Image src={cat.image} alt="" fill sizes="56px" className="object-cover" unoptimized />
+                    ) : (
+                      <ImageIcon size={18} className="text-gray-300" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start gap-2">
+                      {depth > 0 && <ChevronRight size={14} className="mt-1 flex-shrink-0 text-gray-300" aria-hidden="true" />}
+                      <div className="min-w-0">
+                        <h2 className="break-words text-sm font-bold text-gray-900">{cat.name}</h2>
+                        <p className="break-all font-mono text-xs text-gray-500">{cat.slug}</p>
+                      </div>
+                    </div>
+                    <p className="mt-1 text-xs text-gray-500">Cover: {cat.image ? "Uploaded" : "Not set"}</p>
+                  </div>
+                </div>
+
+                <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-y border-gray-100 py-3 text-xs">
+                  <div><dt className="text-gray-400">Parent</dt><dd className="mt-0.5 font-semibold text-gray-700">{parentName ?? "Top-level"}</dd></div>
+                  <div><dt className="text-gray-400">Products</dt><dd className="mt-0.5 font-semibold text-gray-700">{cat._count.products}</dd></div>
+                  <div>
+                    <dt className="text-gray-400">Status</dt>
+                    <dd className="mt-1">
+                      <button type="button" onClick={() => toggleActive(cat)} className={`min-h-8 px-2 text-xs font-bold ${cat.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"}`}>
+                        {cat.isActive ? "Active" : "Hidden"}
+                      </button>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-gray-400">Homepage</dt>
+                    <dd className="mt-1">
+                      <button type="button" onClick={() => toggleHomepage(cat)} className={`inline-flex min-h-8 items-center gap-1 px-2 text-xs font-bold ${cat.showOnHomepage ? "bg-brand-pink/10 text-brand-pink" : "bg-gray-100 text-gray-600"}`}>
+                        <Home size={11} aria-hidden="true" />
+                        {cat.showOnHomepage ? `On · #${cat.homepageOrder}` : "Off"}
+                      </button>
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => openEdit(cat)} className="inline-flex min-h-11 items-center justify-center gap-2 border border-gray-300 px-3 text-sm font-semibold text-gray-700">
+                    <Pencil size={14} aria-hidden="true" /> Edit
+                  </button>
+                  <button type="button" onClick={() => handleDelete(cat)} className="inline-flex min-h-11 items-center justify-center gap-2 border border-red-200 px-3 text-sm font-semibold text-red-700">
+                    <Trash2 size={14} aria-hidden="true" /> Delete / Manage
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <div className="hidden overflow-hidden border border-gray-200 bg-white md:block">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-widest">
                 <tr>
@@ -481,6 +580,7 @@ export default function AdminCategoriesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
     </AdminShell>
   );

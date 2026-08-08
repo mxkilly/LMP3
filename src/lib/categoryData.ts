@@ -10,6 +10,7 @@ import {
   MAX_HOMEPAGE_CATEGORY_IMAGES,
   mergeHomepageCategoryImages,
 } from "@/lib/productImages";
+import { buildStorefrontNavigation } from "@/lib/storefrontNavigation";
 
 export interface CategoryRecord extends CategoryTreeRecord {
   description: string | null;
@@ -50,6 +51,10 @@ function pruneInactive<T extends CategoryTreeRecord>(nodes: CategoryTreeNode<T>[
 
 export async function getActiveCategoryTree(): Promise<CategoryTreeNode<CategoryRecord>[]> {
   return pruneInactive(buildCategoryTree(await getCategoryRecords()));
+}
+
+export async function getStorefrontNavigation() {
+  return buildStorefrontNavigation(await getCategoryRecords());
 }
 
 export async function resolveActiveCategoryScope(requestedSlug: string, subcategorySlug?: string | null) {

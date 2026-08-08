@@ -7,19 +7,20 @@ import SupportWidget from "@/components/layout/SupportWidget";
 import AdSection from "@/components/home/AdSection";
 import CartNotificationGlobal from "@/components/ui/CartNotificationGlobal";
 import { prisma } from "@/lib/prisma";
-import { getActiveCategoryTree } from "@/lib/categoryData";
+import { getStorefrontNavigation } from "@/lib/categoryData";
+import { buildStorefrontNavigation } from "@/lib/storefrontNavigation";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   let maintenanceMode = false;
-  let categories: Awaited<ReturnType<typeof getActiveCategoryTree>> = [];
+  let navigation = buildStorefrontNavigation([]);
 
   try {
-    const [row, categoryTree] = await Promise.all([
+    const [row, storefrontNavigation] = await Promise.all([
       prisma.siteSetting.findUnique({ where: { key: "maintenance_mode" } }),
-      getActiveCategoryTree(),
+      getStorefrontNavigation(),
     ]);
     maintenanceMode = row?.value === "true";
-    categories = categoryTree;
+    navigation = storefrontNavigation;
   } catch {
     // DB unavailable — allow through
   }
@@ -28,7 +29,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header categories={categories} />
+      <Header categories={navigation} />
       <main className="flex-1 pt-16 pb-16 lg:pb-0">
         <AnnouncementBar />
         {children}
