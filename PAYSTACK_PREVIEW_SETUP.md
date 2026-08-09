@@ -27,13 +27,13 @@ DATABASE_URL=postgresql://<isolated-preview-database>
 5. Apply the local additive migration to the isolated Preview database only after reviewing the generated SQL.
 6. Invoke `/api/internal/payments/maintenance` manually as described below. Vercel Cron Jobs run only on Production deployments; they do not run on Preview deployments.
 
-## Cron behavior and hosting-plan requirements
+## Maintenance scheduling and hosting-plan requirements
 
-The checked-in `vercel.json` schedule is `*/5 * * * *`: once every five minutes (12 times per hour, 288 times per day). On a Production deployment, Vercel invokes the maintenance endpoint with `Authorization: Bearer <CRON_SECRET>`, which is the authentication format the endpoint accepts.
+The project currently uses Vercel Hobby, so `vercel.json` intentionally does not register a Vercel Cron Job. Hobby permits cron only once per day, which is not adequate for 15-minute payment reservations. Do not add a once-daily fallback or change `PAYSTACK_RESERVATION_TTL_MINUTES=15`.
 
-This schedule requires Vercel Pro or Enterprise. Vercel Hobby supports cron only once per day, so the checked-in five-minute schedule is not Hobby-compatible and can cause deployment validation to fail. Do not change the payment reservation lifetime or replace this schedule with a daily job: daily maintenance would not provide timely release of short-lived inventory, coupon, and gift-card claims.
+Before enabling Paystack in Production on Hobby, configure a trusted external scheduler to send an HTTPS `GET` request every five minutes to `https://<production-host>/api/internal/payments/maintenance`. Store the production `CRON_SECRET` in the scheduler's encrypted secret configuration and supply it only as `Authorization: Bearer <secret>`, never in the URL, repository, or logs. The endpoint remains deployed and retains the same bearer authentication and idempotent maintenance behavior.
 
-For a Production deployment on Hobby, configure a trusted external scheduler to send an HTTPS `GET` request every five minutes to `https://<production-host>/api/internal/payments/maintenance`, with the production `CRON_SECRET` supplied only in the `Authorization: Bearer <secret>` header. Store the secret in the scheduler's encrypted secret configuration, never in the URL or repository. After the external schedule is configured and verified, omit the Vercel `crons` declaration from the Hobby deployment configuration; keep the endpoint authentication and reservation lifetime unchanged.
+If the project upgrades to Vercel Pro or Enterprise, the native Vercel Cron may be restored in `vercel.json` with path `/api/internal/payments/maintenance` and schedule `*/5 * * * *`. Vercel will then send the same `Authorization: Bearer <CRON_SECRET>` header expected by the endpoint.
 
 ## Manual Preview maintenance
 
@@ -70,4 +70,4 @@ Use only the Preview secret with the Preview URL. For expiry testing, create the
 
 ## Production guard
 
-Production must retain `NEXT_PUBLIC_PAYSTACK_ENABLED=false`. The production environment validator rejects an enabled Production deployment. Webhook, expiry and refund handlers should remain deployed during a rollback so already-created attempts can settle safely.
+Production must retain `NEXT_PUBLIC_PAYSTACK_ENABLED=false`. The production environment validator rejects an enabled Production deployment. Before a future Production enablement on Hobby, the external five-minute maintenance schedule must be configured and verified. Webhook, expiry and refund handlers should remain deployed during a rollback so already-created attempts can settle safely.

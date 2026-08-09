@@ -187,6 +187,7 @@ Do not interrupt the deployment while the database migration is running. If migr
 ## 8. Deliberate limitations
 
 - Paystack remains disabled in Production until the Preview Test Mode plan, concurrency tests, webhook delivery, expiry worker and refund workflow are signed off.
+- The current Vercel Hobby deployment intentionally has no native payment-maintenance cron. Before enabling Paystack in Production, configure a trusted external scheduler to call `/api/internal/payments/maintenance` every five minutes with the bearer `CRON_SECRET`; once-daily scheduling is inadequate for 15-minute reservations. A future Vercel Pro or Enterprise upgrade can restore the native `*/5 * * * *` cron. See `PAYSTACK_PREVIEW_SETUP.md`.
 - Gift cards are issued by an administrator and redeemable at checkout; a public gift-card purchase flow is not included.
 - Return completion records the administrator's resolution. Automatic payment refunds and item-level return restocking are not included.
 - WhatsApp campaigns use approved templates in batches of up to 50; this is not a full campaign analytics or inbound-message system.
