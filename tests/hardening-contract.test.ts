@@ -6,7 +6,7 @@ async function source(path: string): Promise<string> {
   return readFile(new URL(`../${path}`, import.meta.url), "utf8");
 }
 
-test("checkout exposes only pay on delivery and records optional WhatsApp consent", async () => {
+test("checkout preserves pay on delivery and gates hosted Paystack checkout", async () => {
   const [page, route, schema, migration] = await Promise.all([
     source("src/app/(store)/checkout/page.tsx"),
     source("src/app/api/checkout/route.ts"),
@@ -14,11 +14,12 @@ test("checkout exposes only pay on delivery and records optional WhatsApp consen
     source("prisma/migrations/20260805000000_commerce_hardening/migration.sql"),
   ]);
   assert.match(page, /id: "cash", label: "Pay on Delivery"/);
-  assert.doesNotMatch(page, /Card payments are processed by Paystack/);
+  assert.match(page, /NEXT_PUBLIC_PAYSTACK_ENABLED/);
+  assert.match(page, /Card or Mobile Money/);
   assert.match(page, /whatsappUpdatesOptIn/);
-  assert.match(route, /paymentMethod: z\.literal\("cash"\)/);
+  assert.match(route, /paymentMethod: z\.enum\(\["cash", "paystack"\]\)/);
   assert.match(route, /whatsappUpdatesOptIn: data\.whatsappUpdatesOptIn/);
-  assert.match(schema, /whatsappUpdatesOptIn Boolean @default\(false\)/);
+  assert.match(schema, /whatsappUpdatesOptIn\s+Boolean\s+@default\(false\)/);
   assert.match(migration, /ADD COLUMN "whatsappUpdatesOptIn" BOOLEAN NOT NULL DEFAULT false/);
 });
 

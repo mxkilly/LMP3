@@ -26,6 +26,9 @@ const AddressAutocomplete = dynamic(
 
 const PAYMENT_METHODS = [
   { id: "cash", label: "Pay on Delivery", dot: "#15803D", dotText: "#fff", abbr: "₵", desc: "Pay when your order arrives" },
+  ...(process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true"
+    ? [{ id: "paystack", label: "Card or Mobile Money", dot: "#0BA4DB", dotText: "#fff", abbr: "PS", desc: "Pay securely on Paystack" }]
+    : []),
 ];
 
 interface DeliveryFees {
@@ -111,6 +114,7 @@ export default function CheckoutPage() {
 
   const couponDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const giftCardDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const checkoutIdempotencyKeyRef = useRef<string | null>(null);
 
   // Fetch products, delivery fees, and user saved addresses on mount
   useEffect(() => {
@@ -284,10 +288,9 @@ export default function CheckoutPage() {
     { id: "express", label: "Express Delivery", desc: deliveryCopy.delivery_express_estimate },
     { id: "pickup", label: "Pickup Point", desc: deliveryCopy.pickup_instructions },
   ];
-  const paymentMethods = PAYMENT_METHODS.map((method) => ({
-    ...method,
-    desc: deliveryCopy.pay_on_delivery_instructions,
-  }));
+  const paymentMethods = PAYMENT_METHODS.map((method) => method.id === "cash"
+    ? { ...method, desc: deliveryCopy.pay_on_delivery_instructions }
+    : method);
   const couponDiscount = couponStatus.valid ? roundMoney(couponStatus.discount) : 0;
   const amountBeforeGiftCard = roundMoney(Math.max(0, subtotal - couponDiscount + deliveryFee));
   const giftCardApplied = giftCardStatus.valid
@@ -301,10 +304,16 @@ export default function CheckoutPage() {
     setError("");
 
     try {
+      if (form.paymentMethod === "paystack" && !checkoutIdempotencyKeyRef.current) {
+        checkoutIdempotencyKeyRef.current = crypto.randomUUID();
+      }
       const payload = {
         ...form,
         // Send undefined instead of empty string so server treats email as absent
         email: form.email.trim() || undefined,
+        checkoutIdempotencyKey: form.paymentMethod === "paystack"
+          ? checkoutIdempotencyKeyRef.current
+          : undefined,
         items: items.map((i) => ({
           productId: i.productId,
           variantId: i.variantId,
@@ -323,6 +332,26 @@ export default function CheckoutPage() {
 
       if (!res.ok) {
         setError(data.error || "Checkout failed");
+        return;
+      }
+
+      if (data.payment?.required) {
+        const initializeResponse = await fetch("/api/checkout/paystack/initialize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderNumber: data.order.orderNumber,
+            attemptId: data.payment.attemptId,
+            accessToken: data.accessToken,
+          }),
+        });
+        const initialized = await initializeResponse.json();
+        if (!initializeResponse.ok || typeof initialized.authorizationUrl !== "string") {
+          setError(initialized.error || "Unable to open Paystack checkout. Your reservation is safe; retry shortly.");
+          return;
+        }
+        clearCart();
+        window.location.assign(initialized.authorizationUrl);
         return;
       }
 
@@ -428,11 +457,11 @@ export default function CheckoutPage() {
               </label>
               <div className="sm:col-span-2">
                 <label htmlFor="checkout-email" className="block text-xs font-semibold mb-1">
-                  Email <span className="text-gray-400 font-normal">(optional)</span>
+                  Email <span className="text-gray-400 font-normal">{form.paymentMethod === "paystack" ? "(required for online payment)" : "(optional)"}</span>
                 </label>
                 <input
                   id="checkout-email"
-                  required={false}
+                  required={form.paymentMethod === "paystack"}
                   type="email"
                   className="input-field"
                   value={form.email}
@@ -622,8 +651,12 @@ export default function CheckoutPage() {
               })}
             </div>
 
-            <div className="mt-3 border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800">
-              <strong>Pay on delivery</strong> — {deliveryCopy.pay_on_delivery_instructions} No card details are collected at checkout.
+            <div className={`mt-3 border px-3 py-2 text-xs ${form.paymentMethod === "paystack" ? "border-sky-200 bg-sky-50 text-sky-900" : "border-green-200 bg-green-50 text-green-800"}`}>
+              {form.paymentMethod === "paystack" ? (
+                <><strong>Secure Paystack checkout</strong> — choose Card or Ghana Mobile Money on Paystack. LAMPSI never receives your card details.</>
+              ) : (
+                <><strong>Pay on delivery</strong> — {deliveryCopy.pay_on_delivery_instructions} No card details are collected at checkout.</>
+              )}
             </div>
           </section>
 
@@ -789,7 +822,9 @@ export default function CheckoutPage() {
               disabled={submitting}
               className="btn-primary w-full mt-5 py-4 text-base"
             >
-              {submitting ? "Placing Order..." : `Place Order · ${formatPrice(total)}`}
+              {submitting
+                ? form.paymentMethod === "paystack" ? "Opening Secure Payment..." : "Placing Order..."
+                : `${form.paymentMethod === "paystack" ? "Continue to Paystack" : "Place Order"} · ${formatPrice(total)}`}
             </button>
 
             <p className="text-xs text-gray-400 text-center mt-2">

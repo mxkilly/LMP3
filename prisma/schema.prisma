@@ -79,20 +79,21 @@ model ProductImage {
 }
 
 model ProductVariant {
-  id        String      @id @default(cuid())
-  productId String
-  product   Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
-  size      String?
-  color     String?
-  colorHex  String?
-  optionKey String      @default("default")
-  isActive  Boolean     @default(true)
-  stock     Int         @default(0)
-  sku       String?     @unique
-  price     Float?
-  orderItems OrderItem[]
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id               String                     @id @default(cuid())
+  productId        String
+  product          Product                    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  size             String?
+  color            String?
+  colorHex         String?
+  optionKey        String                     @default("default")
+  isActive         Boolean                    @default(true)
+  stock            Int                        @default(0)
+  sku              String?                    @unique
+  price            Float?
+  orderItems       OrderItem[]
+  reservationItems InventoryReservationItem[]
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
 
   @@unique([productId, optionKey])
   @@index([productId, isActive])
@@ -110,41 +111,50 @@ model Wishlist {
 }
 
 model Order {
-  id             String      @id @default(cuid())
-  orderNumber    String      @unique
-  userId         String?
-  user           User?       @relation(fields: [userId], references: [id])
-  name           String
-  email          String
-  phone          String
-  whatsappUpdatesOptIn Boolean @default(false)
-  address        String
-  city           String
-  region         String
-  items          OrderItem[]
-  subtotal       Float
-  discount       Float       @default(0)
-  deliveryFee    Float       @default(0)
-  total          Float
-  paymentMethod  String
-  paymentStatus  String      @default("PENDING")
-  paystackRef    String?
-  deliveryMethod String
-  status         String      @default("PENDING")
-  trackingNumber String?
-  couponCode      String?
-  giftCardCode    String?
-  giftCardAmount  Float       @default(0)
-  notes           String?
-  adminNotes      String?
-  cancelledAt     DateTime?
-  cancelReason    String?
-  stockRestoredAt DateTime?
-  requests        OrderRequest[]
-  statusEvents    OrderStatusEvent[]
-  giftCardTransactions GiftCardTransaction[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  id                     String                 @id @default(cuid())
+  orderNumber            String                 @unique
+  userId                 String?
+  user                   User?                  @relation(fields: [userId], references: [id])
+  name                   String
+  email                  String
+  phone                  String
+  whatsappUpdatesOptIn   Boolean                @default(false)
+  address                String
+  city                   String
+  region                 String
+  items                  OrderItem[]
+  subtotal               Float
+  discount               Float                  @default(0)
+  deliveryFee            Float                  @default(0)
+  total                  Float
+  paymentMethod          String
+  paymentStatus          String                 @default("PENDING")
+  paystackRef            String?
+  checkoutIdempotencyKey String?                @unique
+  checkoutFingerprint    String?
+  paymentConfirmedAt     DateTime?
+  deliveryMethod         String
+  status                 String                 @default("PENDING")
+  trackingNumber         String?
+  couponCode             String?
+  giftCardCode           String?
+  giftCardAmount         Float                  @default(0)
+  notes                  String?
+  adminNotes             String?
+  cancelledAt            DateTime?
+  cancelReason           String?
+  stockRestoredAt        DateTime?
+  requests               OrderRequest[]
+  statusEvents           OrderStatusEvent[]
+  giftCardTransactions   GiftCardTransaction[]
+  inventoryReservations  InventoryReservation[]
+  paymentAttempts        PaymentAttempt[]
+  couponClaims           CouponClaim[]
+  giftCardClaims         GiftCardClaim[]
+  paymentRefunds         PaymentRefund[]
+  outboxEvents           OutboxEvent[]
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
 }
 
 model OrderItem {
@@ -179,17 +189,18 @@ model Address {
 }
 
 model Coupon {
-  id          String    @id @default(cuid())
-  code        String    @unique
+  id          String        @id @default(cuid())
+  code        String        @unique
   description String?
   type        String
   value       Float
   minOrder    Float?
   maxUses     Int?
-  usedCount   Int       @default(0)
-  isActive    Boolean   @default(true)
+  usedCount   Int           @default(0)
+  isActive    Boolean       @default(true)
   expiresAt   DateTime?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime      @default(now())
+  claims      CouponClaim[]
 }
 
 model Banner {
@@ -242,15 +253,15 @@ model SiteSetting {
 }
 
 model PhoneSignup {
-  id             String    @id @default(cuid())
-  phone          String
-  normalizedPhone String   @unique
-  source         String    @default("newsletter")
-  whatsappOptIn  Boolean   @default(false)
-  consentAt      DateTime?
-  unsubscribedAt DateTime?
-  lastSentAt     DateTime?
-  createdAt      DateTime  @default(now())
+  id              String    @id @default(cuid())
+  phone           String
+  normalizedPhone String    @unique
+  source          String    @default("newsletter")
+  whatsappOptIn   Boolean   @default(false)
+  consentAt       DateTime?
+  unsubscribedAt  DateTime?
+  lastSentAt      DateTime?
+  createdAt       DateTime  @default(now())
 }
 
 model FooterLink {
@@ -314,24 +325,187 @@ model GiftCard {
   expiresAt    DateTime?
   isActive     Boolean               @default(true)
   transactions GiftCardTransaction[]
+  claims       GiftCardClaim[]
   createdAt    DateTime              @default(now())
   updatedAt    DateTime              @updatedAt
 }
 
 model GiftCardTransaction {
-  id         String   @id @default(cuid())
-  giftCardId String
-  giftCard   GiftCard @relation(fields: [giftCardId], references: [id], onDelete: Cascade)
-  orderId    String?
-  order      Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  type       String
-  amount     Float
+  id           String   @id @default(cuid())
+  giftCardId   String
+  giftCard     GiftCard @relation(fields: [giftCardId], references: [id], onDelete: Cascade)
+  orderId      String?
+  order        Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  type         String
+  amount       Float
   balanceAfter Float
-  note       String?
-  createdAt  DateTime @default(now())
+  note         String?
+  createdAt    DateTime @default(now())
 
   @@index([giftCardId, createdAt])
   @@index([orderId])
+}
+
+model InventoryReservation {
+  id              String                     @id @default(cuid())
+  orderId         String
+  order           Order                      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status          String                     @default("ACTIVE")
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  releasedAt      DateTime?
+  releaseReason   String?
+  items           InventoryReservationItem[]
+  paymentAttempts PaymentAttempt[]
+  couponClaims    CouponClaim[]
+  giftCardClaims  GiftCardClaim[]
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  @@index([status, expiresAt])
+  @@index([orderId, status])
+}
+
+model InventoryReservationItem {
+  id            String               @id @default(cuid())
+  reservationId String
+  reservation   InventoryReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  variantId     String
+  variant       ProductVariant       @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  quantity      Int
+
+  @@unique([reservationId, variantId])
+  @@index([variantId])
+}
+
+model PaymentAttempt {
+  id                       String                @id @default(cuid())
+  orderId                  String
+  order                    Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reservationId            String?
+  reservation              InventoryReservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  provider                 String                @default("PAYSTACK")
+  reference                String                @unique
+  idempotencyKey           String
+  status                   String                @default("CREATED")
+  expectedAmountMinor      Int
+  currency                 String                @default("GHS")
+  providerTransactionId    String?               @unique
+  channel                  String?
+  authorizationUrl         String?
+  accessCode               String?
+  gatewayMessage           String?
+  initializedAt            DateTime?
+  initializationStartedAt  DateTime?
+  initializationLeaseUntil DateTime?
+  verifiedAt               DateTime?
+  paidAt                   DateTime?
+  failedAt                 DateTime?
+  expiresAt                DateTime
+  webhookEvents            PaymentWebhookEvent[]
+  refunds                  PaymentRefund[]
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+
+  @@unique([orderId, idempotencyKey])
+  @@index([orderId, status])
+  @@index([status, expiresAt])
+}
+
+model PaymentWebhookEvent {
+  id               String          @id @default(cuid())
+  provider         String          @default("PAYSTACK")
+  eventType        String
+  eventKey         String
+  reference        String?
+  paymentAttemptId String?
+  paymentAttempt   PaymentAttempt? @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
+  receivedAt       DateTime        @default(now())
+  processingAt     DateTime?
+  processedAt      DateTime?
+  processingResult String?
+  error            String?
+
+  @@unique([provider, eventKey])
+  @@index([reference])
+  @@index([paymentAttemptId])
+}
+
+model CouponClaim {
+  id             String               @id @default(cuid())
+  couponId       String
+  coupon         Coupon               @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  orderId        String
+  order          Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reservationId  String
+  reservation    InventoryReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  status         String               @default("RESERVED")
+  discountAmount Decimal
+  reservedAt     DateTime             @default(now())
+  consumedAt     DateTime?
+  releasedAt     DateTime?
+
+  @@unique([reservationId, couponId])
+  @@index([orderId, status])
+  @@index([couponId, status])
+}
+
+model GiftCardClaim {
+  id            String               @id @default(cuid())
+  giftCardId    String
+  giftCard      GiftCard             @relation(fields: [giftCardId], references: [id], onDelete: Restrict)
+  orderId       String
+  order         Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reservationId String
+  reservation   InventoryReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  status        String               @default("RESERVED")
+  amount        Decimal
+  reservedAt    DateTime             @default(now())
+  consumedAt    DateTime?
+  releasedAt    DateTime?
+
+  @@unique([reservationId, giftCardId])
+  @@index([orderId, status])
+  @@index([giftCardId, status])
+}
+
+model PaymentRefund {
+  id               String         @id @default(cuid())
+  orderId          String
+  order            Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  paymentAttemptId String
+  paymentAttempt   PaymentAttempt @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
+  idempotencyKey   String         @unique
+  providerRefundId String?        @unique
+  amountMinor      Int
+  currency         String         @default("GHS")
+  status           String         @default("REQUESTED")
+  reason           String?
+  processedAt      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([orderId, status])
+  @@index([paymentAttemptId, status])
+}
+
+model OutboxEvent {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type          String
+  dedupeKey     String    @unique
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime?
+  processingAt  DateTime?
+  sentAt        DateTime?
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([orderId, type])
 }
 
 model OrderRequest {

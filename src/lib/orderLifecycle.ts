@@ -1,11 +1,15 @@
 import type { Prisma } from "@prisma/client";
 import { roundMoney } from "@/lib/commerceRules";
+import { releasePaymentReservation } from "@/lib/paymentLifecycle";
 
 type OrderForCancellation = {
   id: string;
   orderNumber: string;
   giftCardCode: string | null;
   giftCardAmount: number;
+  paymentMethod: string;
+  paymentStatus: string;
+  total: number;
   stockRestoredAt: Date | null;
   items: Array<{ variantId: string | null; quantity: number }>;
 };
@@ -13,6 +17,7 @@ type OrderForCancellation = {
 export type InventoryRestorationResult = {
   restoredAt: Date;
   restockedVariantIds: string[];
+  refundRequired: boolean;
 };
 
 export async function restoreOrderInventoryAndGiftCard(
@@ -20,10 +25,7 @@ export async function restoreOrderInventoryAndGiftCard(
   order: OrderForCancellation
 ): Promise<InventoryRestorationResult> {
   if (order.stockRestoredAt) {
-    return { restoredAt: order.stockRestoredAt, restockedVariantIds: [] };
-  }
-  if (order.items.some((item) => !item.variantId)) {
-    throw new Error("RESTOCK_VARIANT_MISSING");
+    return { restoredAt: order.stockRestoredAt, restockedVariantIds: [], refundRequired: false };
   }
 
   // Claim the restoration atomically. Concurrent cancellation requests then
@@ -39,9 +41,44 @@ export async function restoreOrderInventoryAndGiftCard(
       select: { stockRestoredAt: true },
     });
     if (current?.stockRestoredAt) {
-      return { restoredAt: current.stockRestoredAt, restockedVariantIds: [] };
+      return { restoredAt: current.stockRestoredAt, restockedVariantIds: [], refundRequired: false };
     }
     throw new Error("RESTOCK_ALREADY_IN_PROGRESS");
+  }
+
+  const reservation = await tx.inventoryReservation.findFirst({
+    where: { orderId: order.id },
+    orderBy: { createdAt: "desc" },
+  });
+  if (reservation) {
+    const released = await releasePaymentReservation(tx, reservation.id, "CANCELLED");
+    let refundRequired = false;
+    if (order.paymentMethod === "paystack" && order.paymentStatus === "PAID" && Number(order.total) > 0) {
+      const paidAttempt = await tx.paymentAttempt.findFirst({
+        where: { orderId: order.id, status: "SUCCESS" },
+        orderBy: { paidAt: "desc" },
+      });
+      if (!paidAttempt) throw new Error("PAYMENT_ATTEMPT_NOT_FOUND");
+      await tx.paymentRefund.upsert({
+        where: { idempotencyKey: `order-cancellation:${order.id}` },
+        create: {
+          orderId: order.id,
+          paymentAttemptId: paidAttempt.id,
+          idempotencyKey: `order-cancellation:${order.id}`,
+          amountMinor: paidAttempt.expectedAmountMinor,
+          currency: "GHS",
+          status: "REQUESTED",
+          reason: "Paid order cancelled before fulfillment",
+        },
+        update: {},
+      });
+      refundRequired = true;
+    }
+    return { restoredAt, restockedVariantIds: released.restockedVariantIds, refundRequired };
+  }
+
+  if (order.items.some((item) => !item.variantId)) {
+    throw new Error("RESTOCK_VARIANT_MISSING");
   }
 
   const restockedVariantIds = new Set<string>();
@@ -84,5 +121,5 @@ export async function restoreOrderInventoryAndGiftCard(
     }
   }
 
-  return { restoredAt, restockedVariantIds: [...restockedVariantIds] };
+  return { restoredAt, restockedVariantIds: [...restockedVariantIds], refundRequired: false };
 }

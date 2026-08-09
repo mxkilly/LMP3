@@ -44,12 +44,30 @@ if (!siteUrl) {
 
 const paystackFlag = process.env.NEXT_PUBLIC_PAYSTACK_ENABLED?.trim();
 if (!paystackFlag) {
-  errors.push("NEXT_PUBLIC_PAYSTACK_ENABLED is missing; set it to false for this release.");
-} else if (paystackFlag !== "false") {
-  errors.push("NEXT_PUBLIC_PAYSTACK_ENABLED must remain false until expiring inventory reservations are implemented.");
+  errors.push("NEXT_PUBLIC_PAYSTACK_ENABLED is missing; set it explicitly to false or true.");
+} else if (!["true", "false"].includes(paystackFlag)) {
+  errors.push("NEXT_PUBLIC_PAYSTACK_ENABLED must be true or false.");
+}
+const vercelEnvironment = process.env.VERCEL_ENV?.trim();
+const paystackEnvironment = process.env.PAYSTACK_ENVIRONMENT?.trim();
+const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+if (vercelEnvironment === "production" && paystackFlag !== "false") {
+  errors.push("NEXT_PUBLIC_PAYSTACK_ENABLED must remain false in Production until the live rollout is explicitly approved.");
+}
+if (paystackFlag === "true") {
+  if (paystackEnvironment !== "test") errors.push("Enabled Preview Paystack checkout must use PAYSTACK_ENVIRONMENT=test.");
+  if (!paystackSecret?.startsWith("sk_test_")) errors.push("Enabled Preview Paystack checkout requires a server-only sk_test_ PAYSTACK_SECRET_KEY.");
+  if (!present("CRON_SECRET")) errors.push("CRON_SECRET is required when Paystack checkout is enabled.");
+}
+if (paystackSecret || paystackEnvironment) {
+  if (!paystackSecret || !paystackEnvironment) errors.push("PAYSTACK_SECRET_KEY and PAYSTACK_ENVIRONMENT must be configured together.");
+  if (paystackEnvironment && !["test", "live"].includes(paystackEnvironment)) errors.push("PAYSTACK_ENVIRONMENT must be test or live.");
+  if (paystackEnvironment === "test" && paystackSecret && !paystackSecret.startsWith("sk_test_")) errors.push("PAYSTACK_ENVIRONMENT=test requires an sk_test_ secret key.");
+  if (paystackEnvironment === "live" && paystackSecret && !paystackSecret.startsWith("sk_live_")) errors.push("PAYSTACK_ENVIRONMENT=live requires an sk_live_ secret key.");
+  if (vercelEnvironment !== "production" && paystackEnvironment === "live") errors.push("Live Paystack credentials are not allowed outside the Production environment.");
 }
 if (present("ENABLE_UNSAFE_ONLINE_PAYMENTS")) {
-  errors.push("Remove ENABLE_UNSAFE_ONLINE_PAYMENTS. Online payment endpoints are intentionally blocked in this release.");
+  errors.push("Remove ENABLE_UNSAFE_ONLINE_PAYMENTS; it is not a supported payment control.");
 }
 
 requirePair("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "distributed rate limiting");

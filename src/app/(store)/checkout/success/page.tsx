@@ -3,7 +3,7 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle, Package, MessageCircle } from "lucide-react";
+import { CheckCircle, Clock3, Package, MessageCircle } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import type { Order } from "@/types";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
@@ -15,35 +15,90 @@ function OrderSuccessContent() {
   const searchParams = useSearchParams();
   const orderNumber = searchParams.get("order");
   const accessToken = searchParams.get("access");
+  const paymentReference = searchParams.get("payment_reference") ?? searchParams.get("reference") ?? searchParams.get("trxref");
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [verificationMessage, setVerificationMessage] = useState("");
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     if (!orderNumber) {
       setLoading(false);
       return;
     }
+    const verifiedOrderNumber = orderNumber;
+    let cancelled = false;
 
-    fetch(
-      `/api/orders/${encodeURIComponent(orderNumber)}${accessToken ? `?access=${encodeURIComponent(accessToken)}` : ""}`
-    )
-      .then(async (response) => {
+    async function loadVerifiedOrder() {
+      try {
+        if (paymentReference && accessToken) {
+          const verification = await fetch("/api/checkout/paystack/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderNumber: verifiedOrderNumber, reference: paymentReference, accessToken }),
+          });
+          const result = await verification.json();
+          if (!cancelled) {
+            if (!verification.ok) setVerificationMessage(result.error || "Payment confirmation is still pending.");
+            else if (!result.verified) setVerificationMessage("Paystack is still processing this payment. We will confirm it automatically.");
+            else if (result.state === "REFUND_REQUIRED") setVerificationMessage("Payment was received after the reservation ended. A refund is being arranged; the order will not be fulfilled.");
+          }
+        }
+        const response = await fetch(
+          `/api/orders/${encodeURIComponent(verifiedOrderNumber)}${accessToken ? `?access=${encodeURIComponent(accessToken)}` : ""}`
+        );
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Order details are unavailable");
-        setOrder(payload.order ?? null);
-      })
-      .catch(() => setOrder(null))
-      .finally(() => setLoading(false));
-  }, [orderNumber, accessToken]);
+        if (!cancelled) setOrder(payload.order ?? null);
+      } catch {
+        if (!cancelled) setOrder(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadVerifiedOrder();
+    return () => { cancelled = true; };
+  }, [orderNumber, accessToken, paymentReference]);
 
   const isPaid = order?.paymentStatus === "PAID";
   const isPayOnDelivery = order?.paymentMethod === "cash";
-  const heading = isPaid ? "Payment Confirmed" : "Order Received";
+  const isOnlinePending = order?.paymentMethod === "paystack" && !isPaid;
+  const heading = isPaid ? "Payment Confirmed" : isOnlinePending ? "Payment Pending" : "Order Received";
   const headingMessage = isPaid
     ? "Thank you for shopping with us. Your payment and order are confirmed."
     : isPayOnDelivery
       ? "Your order has been received. Payment is due when your order arrives."
-      : "Your order has been received.";
+      : isOnlinePending
+        ? "Your order is reserved while Paystack confirmation is pending. Do not place a duplicate order."
+        : "Your order has been received.";
+
+  async function retryPayment() {
+    if (!orderNumber || !accessToken) return;
+    setRetrying(true);
+    setVerificationMessage("");
+    try {
+      const retryResponse = await fetch("/api/checkout/paystack/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber, accessToken, idempotencyKey: crypto.randomUUID() }),
+      });
+      const retry = await retryResponse.json();
+      if (!retryResponse.ok) throw new Error(retry.error || "Payment retry is unavailable.");
+      const initializeResponse = await fetch("/api/checkout/paystack/initialize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber, attemptId: retry.attemptId, accessToken }),
+      });
+      const initialized = await initializeResponse.json();
+      if (!initializeResponse.ok || typeof initialized.authorizationUrl !== "string") {
+        throw new Error(initialized.error || "Unable to open Paystack checkout.");
+      }
+      window.location.assign(initialized.authorizationUrl);
+    } catch (error) {
+      setVerificationMessage(error instanceof Error ? error.message : "Payment retry is unavailable.");
+      setRetrying(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -62,10 +117,13 @@ function OrderSuccessContent() {
       {/* Order/payment header */}
       <div className="text-center mb-10">
         <div className="flex justify-center mb-4">
-          <CheckCircle size={64} className="text-green-500" />
+          {isOnlinePending
+            ? <Clock3 size={64} className="text-amber-500" aria-hidden="true" />
+            : <CheckCircle size={64} className="text-green-500" aria-hidden="true" />}
         </div>
         <h1 className="text-3xl font-black mb-2">{heading}</h1>
         <p className="text-gray-500">{headingMessage}</p>
+        {verificationMessage && <p role="status" className="mt-3 text-sm text-amber-700">{verificationMessage}</p>}
       </div>
 
       {order ? (
@@ -168,6 +226,11 @@ function OrderSuccessContent() {
 
       {/* Actions */}
       <div className="flex flex-col sm:flex-row gap-3">
+        {order?.paymentMethod === "paystack" && order.paymentStatus === "FAILED" && (
+          <button type="button" disabled={retrying} onClick={() => void retryPayment()} className="btn-primary flex-1 py-4 disabled:opacity-60">
+            {retrying ? "Opening Paystack..." : "Retry Payment"}
+          </button>
+        )}
         <Link href="/shop" className="btn-primary flex-1 text-center py-4">
           Continue Shopping
         </Link>

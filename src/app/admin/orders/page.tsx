@@ -8,7 +8,7 @@ import { canTransitionOrder, canTransitionPayment, type OrderStatus, type Paymen
 import { Download, ChevronDown, ChevronUp, Truck, StickyNote, AlertCircle, RotateCcw } from "lucide-react";
 
 const STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
-const PAYMENT_STATUSES = ["PENDING", "PAID", "FAILED", "REFUNDED"];
+const PAYMENT_STATUSES = ["PENDING", "PAID", "FAILED", "REFUND_PENDING", "REFUNDED", "REVERSED"];
 const STATUS_STYLES: Record<string, string> = {
   PENDING: "text-yellow-700 bg-yellow-100", CONFIRMED: "text-blue-700 bg-blue-100",
   PROCESSING: "text-indigo-700 bg-indigo-100", SHIPPED: "text-purple-700 bg-purple-100",
@@ -118,7 +118,7 @@ export default function AdminOrdersPage() {
                       <td className="px-4 py-3"><button type="button" onClick={() => toggleExpand(order)} className="text-gray-400 hover:text-brand-black">{expandedId === order.id ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</button></td>
                       <td className="px-4 py-3 font-mono text-xs text-gray-600">{order.orderNumber}{order.requests?.some((entry) => entry.status === "PENDING") && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-700">REQUEST</span>}</td>
                       <td className="px-4 py-3"><div className="font-medium">{order.name}</div><div className="text-xs text-gray-400">{order.phone}</div></td>
-                      <td className="px-4 py-3"><div className="text-xs capitalize">{order.paymentMethod?.replace(/-/g, " ")}</div><select value={order.paymentStatus} disabled={savingId === order.id} onChange={(event) => void patchOrder(order.id, { paymentStatus: event.target.value })} className="mt-1 rounded border border-gray-200 bg-white px-1 py-0.5 text-[10px] font-bold">{PAYMENT_STATUSES.filter((status) => canTransitionPayment(order.paymentStatus as PaymentStatus, status as PaymentStatus)).map((status) => <option key={status}>{status}</option>)}</select></td>
+                      <td className="px-4 py-3"><div className="text-xs capitalize">{order.paymentMethod?.replace(/-/g, " ")}</div><select value={order.paymentStatus} disabled={savingId === order.id || order.paymentMethod === "paystack"} aria-label={`Payment status for ${order.orderNumber}`} title={order.paymentMethod === "paystack" ? "Managed by verified Paystack events" : undefined} onChange={(event) => void patchOrder(order.id, { paymentStatus: event.target.value })} className="mt-1 rounded border border-gray-200 bg-white px-1 py-0.5 text-[10px] font-bold disabled:cursor-not-allowed disabled:bg-gray-100">{PAYMENT_STATUSES.filter((status) => canTransitionPayment(order.paymentStatus as PaymentStatus, status as PaymentStatus)).map((status) => <option key={status}>{status}</option>)}</select></td>
                       <td className="px-4 py-3 font-semibold">{formatPrice(order.total)}</td>
                       <td className="px-4 py-3"><select value={order.status} disabled={savingId === order.id} onChange={(event) => void updateStatus(order, event.target.value)} className={`cursor-pointer rounded-full border-0 px-2 py-1 text-xs font-bold ${STATUS_STYLES[order.status] || "bg-gray-100 text-gray-600"}`}>{STATUSES.filter((status) => canTransitionOrder(order.status as OrderStatus, status as OrderStatus)).map((status) => <option key={status}>{status}</option>)}</select></td>
                       <td className="px-4 py-3 text-xs text-gray-400">{new Date(order.createdAt).toLocaleDateString("en-GH")}</td>

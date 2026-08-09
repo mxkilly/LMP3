@@ -64,6 +64,9 @@ export async function PATCH(req: NextRequest) {
 
   const existing = await prisma.order.findUnique({ where: { id: data.id }, include: { items: true } });
   if (!existing) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  if (data.paymentStatus !== undefined && existing.paymentMethod === "paystack") {
+    return NextResponse.json({ error: "Paystack payment status is managed by verified provider events and refunds." }, { status: 409 });
+  }
 
   const currentStatus = existing.status as OrderStatus;
   const nextStatus = (data.status ?? existing.status) as OrderStatus;
@@ -85,17 +88,21 @@ export async function PATCH(req: NextRequest) {
     const result = await prisma.$transaction(async (tx) => {
       let stockRestoredAt = existing.stockRestoredAt;
       let restockedVariantIds: string[] = [];
+      let refundRequired = false;
       if (nextStatus === "CANCELLED" && currentStatus !== "CANCELLED") {
         const restoration = await restoreOrderInventoryAndGiftCard(tx, existing);
         stockRestoredAt = restoration.restoredAt;
         restockedVariantIds = restoration.restockedVariantIds;
+        refundRequired = restoration.refundRequired;
       }
+
+      const effectivePaymentStatus = refundRequired ? "REFUND_PENDING" : nextPayment;
 
       const updated = await tx.order.update({
         where: { id: data.id },
         data: {
           ...(data.status !== undefined && { status: nextStatus }),
-          ...((data.paymentStatus !== undefined || giftCardOnlyRefund) && { paymentStatus: nextPayment }),
+          ...((data.paymentStatus !== undefined || giftCardOnlyRefund || refundRequired) && { paymentStatus: effectivePaymentStatus }),
           ...(data.trackingNumber !== undefined && { trackingNumber: data.trackingNumber || null }),
           ...(data.adminNotes !== undefined && { adminNotes: data.adminNotes || null }),
           ...(nextStatus === "CANCELLED" && {
@@ -113,7 +120,7 @@ export async function PATCH(req: NextRequest) {
             orderId: existing.id,
             fromStatus: data.status !== undefined ? currentStatus : null,
             toStatus: nextStatus,
-            paymentStatus: data.paymentStatus !== undefined || giftCardOnlyRefund ? nextPayment : null,
+            paymentStatus: data.paymentStatus !== undefined || giftCardOnlyRefund || refundRequired ? effectivePaymentStatus : null,
             actor: `ADMIN:${admin}`,
             note: data.cancelReason || data.adminNotes || null,
           },

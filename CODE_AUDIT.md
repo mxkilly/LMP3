@@ -96,7 +96,7 @@ These tests are deterministic rule and source-contract tests. Full browser, emai
 
 ## Known deliberate limitations
 
-- Online payment is blocked until expiring inventory reservations, payment expiry, and automatic release are implemented.
+- Online payment remains disabled in Production. The `feature/paystack-payments` implementation adds expiring exact-variant reservations, payment attempts and automatic release for isolated Preview Test Mode validation.
 - Public purchase of gift cards is not implemented.
 - Approved return completion does not automatically call a payment-refund API or restock selected returned line items.
 - The system does not receive inbound WhatsApp replies or delivery webhooks.

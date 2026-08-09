@@ -40,6 +40,9 @@ test("only valid order and payment transitions are accepted", () => {
   assert.equal(canTransitionOrder("PENDING", "PROCESSING"), true);
   assert.equal(canTransitionOrder("DELIVERED", "CANCELLED"), false);
   assert.equal(canTransitionPayment("PENDING", "PAID"), true);
+  assert.equal(canTransitionPayment("PAID", "REFUND_PENDING"), true);
+  assert.equal(canTransitionPayment("REFUND_PENDING", "REFUNDED"), true);
+  assert.equal(canTransitionPayment("PAID", "REFUNDED"), false);
   assert.equal(canTransitionPayment("REFUNDED", "PAID"), false);
 });
 

@@ -5,10 +5,6 @@ function all(...names: string[]): boolean {
   return names.every((name) => Boolean(process.env[name]?.trim()));
 }
 
-function one(...names: string[]): boolean {
-  return names.some((name) => Boolean(process.env[name]?.trim()));
-}
-
 export async function GET() {
   const auth = await requireAdmin();
   if (!auth.ok) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -89,11 +85,11 @@ export async function GET() {
     {
       id: "paystack",
       name: "Paystack",
-      configured: process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true" && one("PAYSTACK_SECRET_KEY"),
+      configured: process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true" && all("PAYSTACK_SECRET_KEY", "PAYSTACK_ENVIRONMENT", "CRON_SECRET"),
       required: false,
-      intentionallyDisabled: true,
-      variables: ["NEXT_PUBLIC_PAYSTACK_ENABLED", "PAYSTACK_SECRET_KEY"],
-      purpose: "Online card payment (intentionally disabled in this release)",
+      intentionallyDisabled: process.env.NEXT_PUBLIC_PAYSTACK_ENABLED !== "true",
+      variables: ["NEXT_PUBLIC_PAYSTACK_ENABLED", "PAYSTACK_SECRET_KEY", "PAYSTACK_ENVIRONMENT", "PAYSTACK_RESERVATION_TTL_MINUTES", "CRON_SECRET"],
+      purpose: "Hosted online Card and Ghana Mobile Money payments",
     },
   ];
 

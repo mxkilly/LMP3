@@ -7,7 +7,7 @@ Release: 2026-08-05 production hardening
 This release contains a PostgreSQL migration that converts money columns to exact `DECIMAL(12,2)`, adds exact variant references to order items, adds cancellation/restock tracking, customer service requests, WhatsApp consent fields, gift-card transactions, and database constraints.
 
 1. Create a Neon snapshot or another tested recovery point for the production branch.
-2. Keep `NEXT_PUBLIC_PAYSTACK_ENABLED=false`. Online payment routes deliberately return HTTP 410 until expiring inventory reservations are implemented.
+2. Keep `NEXT_PUBLIC_PAYSTACK_ENABLED=false` in Production. The reservation/payment lifecycle is available for isolated Preview Test Mode validation; see `PAYSTACK_PREVIEW_SETUP.md`.
 3. Do not point a Vercel Preview deployment at the production database. The Vercel build runs `prisma migrate deploy`.
 4. Commit the full migration directory with the source update.
 
@@ -186,7 +186,7 @@ Do not interrupt the deployment while the database migration is running. If migr
 
 ## 8. Deliberate limitations
 
-- Paystack and other online payment routes are disabled until an expiring inventory-reservation design is implemented.
+- Paystack remains disabled in Production until the Preview Test Mode plan, concurrency tests, webhook delivery, expiry worker and refund workflow are signed off.
 - Gift cards are issued by an administrator and redeemable at checkout; a public gift-card purchase flow is not included.
 - Return completion records the administrator's resolution. Automatic payment refunds and item-level return restocking are not included.
 - WhatsApp campaigns use approved templates in batches of up to 50; this is not a full campaign analytics or inbound-message system.

@@ -20,6 +20,7 @@
     "prisma:seed": "node prisma/seed.js",
     "db:setup": "prisma db push && node prisma/seed.js",
     "test:unit": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:payments:postgres": "npm run prisma:generate:postgres && node --experimental-strip-types --test tests/payments-postgres.integration.test.ts",
     "test:smoke": "node scripts/smoke-production.mjs",
     "test": "npm run test:unit"
   },

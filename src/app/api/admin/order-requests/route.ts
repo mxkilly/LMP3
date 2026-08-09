@@ -51,9 +51,11 @@ export async function PATCH(request: NextRequest) {
           where: { id: entry.order.id },
           data: {
             status: "CANCELLED",
-            ...(entry.order.paymentStatus === "PAID" && Number(entry.order.total) === 0 && Number(entry.order.giftCardAmount) > 0
-              ? { paymentStatus: "REFUNDED" }
-              : {}),
+            ...(restoration.refundRequired
+              ? { paymentStatus: "REFUND_PENDING" }
+              : entry.order.paymentStatus === "PAID" && Number(entry.order.total) === 0 && Number(entry.order.giftCardAmount) > 0
+                ? { paymentStatus: "REFUNDED" }
+                : {}),
             cancelledAt: entry.order.cancelledAt ?? new Date(),
             cancelReason: entry.reason,
             stockRestoredAt: restoration.restoredAt,

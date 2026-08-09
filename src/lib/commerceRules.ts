@@ -11,7 +11,9 @@ export const PAYMENT_STATUSES = [
   "PENDING",
   "PAID",
   "FAILED",
+  "REFUND_PENDING",
   "REFUNDED",
+  "REVERSED",
 ] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -28,9 +30,11 @@ const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
 
 const PAYMENT_TRANSITIONS: Record<PaymentStatus, readonly PaymentStatus[]> = {
   PENDING: ["PAID", "FAILED"],
-  PAID: ["REFUNDED"],
+  PAID: ["REFUND_PENDING", "REVERSED"],
   FAILED: ["PENDING", "PAID"],
+  REFUND_PENDING: ["PAID", "REFUNDED"],
   REFUNDED: [],
+  REVERSED: ["REFUNDED"],
 };
 
 export function isOrderStatus(value: unknown): value is OrderStatus {

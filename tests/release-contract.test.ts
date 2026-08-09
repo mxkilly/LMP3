@@ -22,12 +22,17 @@ test("checkout uses atomic coupon and gift-card claims", async () => {
   assert.match(checkout, /variantId:\s*variant\.id/);
 });
 
-test("online payment routes remain blocked until reservations exist", async () => {
-  const validator = await source("scripts/validate-production-env.mjs");
-  const initialize = await source("src/app/api/checkout/paystack/initialize/route.ts");
-  assert.match(validator, /NEXT_PUBLIC_PAYSTACK_ENABLED must remain false/);
-  assert.match(initialize, /status: 410/);
-  assert.doesNotMatch(initialize, /api\.paystack\.co/);
+test("production online payments stay disabled while Preview uses hosted Paystack", async () => {
+  const [validator, initialize, client] = await Promise.all([
+    source("scripts/validate-production-env.mjs"),
+    source("src/app/api/checkout/paystack/initialize/route.ts"),
+    source("src/lib/paystack.ts"),
+  ]);
+  assert.match(validator, /must remain false in Production/);
+  assert.match(validator, /PAYSTACK_ENVIRONMENT=test/);
+  assert.match(initialize, /initializePaystackTransaction/);
+  assert.match(client, /channels: \[\.\.\.PAYSTACK_ALLOWED_CHANNELS\]/);
+  assert.doesNotMatch(initialize, /status: 410/);
 });
 
 test("SEO routes and canonical-host proxy are present", async () => {
