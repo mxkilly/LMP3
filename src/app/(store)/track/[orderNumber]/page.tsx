@@ -4,8 +4,10 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Package, Truck, CheckCircle2, Clock, XCircle, Search, LockKeyhole } from "lucide-react";
+import { Package, Truck, Search, LockKeyhole } from "lucide-react";
 import { customerPaymentMethodLabel } from "@/lib/paymentDisplay";
+import { customerPaymentStatusLabel } from "@/lib/orderDisplay";
+import { OrderProgressTracker, PaymentStatusBadge } from "@/components/orders/OrderStatusDisplay";
 import { formatPrice } from "@/lib/utils";
 
 interface OrderItem {
@@ -14,6 +16,7 @@ interface OrderItem {
   price: number;
   quantity: number;
   size: string | null;
+  color: string | null;
   imageUrl: string | null;
 }
 
@@ -21,6 +24,8 @@ interface Order {
   orderNumber: string;
   status: string;
   trackingNumber: string | null;
+  cancelReason?: string | null;
+  notes?: string | null;
   createdAt: string;
   updatedAt: string;
   limited: boolean;
@@ -40,17 +45,6 @@ interface Order {
   paymentStatus?: string;
   deliveryMethod?: string;
 }
-
-const STATUS_STEPS = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"];
-
-const STATUS_INFO: Record<string, { label: string; icon: React.ElementType; color: string }> = {
-  PENDING:    { label: "Order Placed",    icon: Clock,         color: "text-yellow-600" },
-  CONFIRMED:  { label: "Confirmed",       icon: CheckCircle2,  color: "text-blue-600"   },
-  PROCESSING: { label: "Processing",      icon: Package,       color: "text-indigo-600" },
-  SHIPPED:    { label: "Shipped",         icon: Truck,         color: "text-purple-600" },
-  DELIVERED:  { label: "Delivered",       icon: CheckCircle2,  color: "text-green-600"  },
-  CANCELLED:  { label: "Cancelled",       icon: XCircle,       color: "text-red-500"    },
-};
 
 type TrackPageProps = {
   params: Promise<{ orderNumber: string }>;
@@ -110,17 +104,17 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
             event.preventDefault();
             if (searchInput.trim()) router.push(`/track/${encodeURIComponent(searchInput.trim())}`);
           }}
-          className="flex gap-2"
+          className="flex flex-col gap-2 sm:flex-row"
         >
           <input
             type="text"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             placeholder="e.g. LMP-ABC123-001122AABBCC"
-            className="input-field flex-1"
+            className="input-field min-w-0 flex-1"
             maxLength={80}
           />
-          <button type="submit" className="btn-primary px-5 flex items-center gap-2">
+          <button type="submit" className="btn-primary flex items-center justify-center gap-2 px-5 py-3 sm:flex-shrink-0">
             <Search size={16} />
             Track
           </button>
@@ -129,11 +123,6 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
       </div>
     );
   }
-
-  const currentStepIndex = STATUS_STEPS.indexOf(order.status);
-  const isCancelled = order.status === "CANCELLED";
-  const statusInfo = STATUS_INFO[order.status] || STATUS_INFO.PENDING;
-  const StatusIcon = statusInfo.icon;
 
   return (
     <div className="container-store py-8 max-w-2xl">
@@ -145,44 +134,16 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
         </p>
       </div>
 
-      <div className={`flex items-center gap-3 p-4 mb-6 border ${isCancelled ? "border-red-200 bg-red-50" : "border-gray-200 bg-gray-50"}`}>
-        <StatusIcon size={22} className={statusInfo.color} />
-        <div>
-          <p className="font-bold text-sm">{statusInfo.label}</p>
-          {order.trackingNumber && (
-            <p className="text-xs text-gray-500 mt-0.5">Tracking: <span className="font-mono font-bold">{order.trackingNumber}</span></p>
-          )}
-        </div>
+      <div className="mb-6">
+        <OrderProgressTracker status={order.status} cancelReason={order.limited ? null : order.cancelReason} />
       </div>
 
-      {!isCancelled && (
-        <div className="mb-8">
-          <div className="flex items-center justify-between relative">
-            <div className="absolute top-4 left-0 right-0 h-0.5 bg-gray-200 z-0">
-              <div
-                className="h-full bg-brand-black transition-all duration-500"
-                style={{ width: currentStepIndex >= 0 ? `${(currentStepIndex / (STATUS_STEPS.length - 1)) * 100}%` : "0%" }}
-              />
-            </div>
-
-            {STATUS_STEPS.map((step, index) => {
-              const done = index < currentStepIndex;
-              const active = index === currentStepIndex;
-              return (
-                <div key={step} className="relative z-10 flex flex-col items-center gap-1">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors ${
-                    done ? "bg-brand-black border-brand-black text-white"
-                      : active ? "bg-white border-brand-black text-brand-black"
-                      : "bg-white border-gray-300 text-gray-300"
-                  }`}>
-                    {done ? <CheckCircle2 size={14} /> : <span className="text-xs font-bold">{index + 1}</span>}
-                  </div>
-                  <span className={`text-xs hidden sm:block ${active ? "font-bold text-brand-black" : done ? "text-gray-600" : "text-gray-400"}`}>
-                    {STATUS_INFO[step]?.label}
-                  </span>
-                </div>
-              );
-            })}
+      {order.trackingNumber && ["SHIPPED", "DELIVERED"].includes(order.status) && (
+        <div className="mb-6 flex items-start gap-3 border border-blue-200 bg-blue-50 p-4 text-blue-900">
+          <Truck size={18} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase tracking-widest">Shipment tracking</p>
+            <p className="mt-1 break-all font-mono text-sm font-bold">{order.trackingNumber}</p>
           </div>
         </div>
       )}
@@ -213,7 +174,7 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm truncate">{item.name}</p>
-                    {item.size && <p className="text-xs text-gray-400">Size: {item.size}</p>}
+                    {(item.size || item.color) && <p className="text-xs text-gray-400">{[item.size, item.color].filter(Boolean).join(" · ")}</p>}
                     <p className="text-xs text-gray-500 mt-0.5">Qty: {item.quantity}</p>
                   </div>
                   <p className="font-semibold text-sm">{formatPrice(item.price * item.quantity)}</p>
@@ -249,17 +210,28 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
             </div>
           </div>
 
-          <div className="border border-gray-200 p-4 text-sm space-y-1 text-gray-600">
-            <p className="font-bold text-brand-black text-xs uppercase tracking-widest mb-2">Delivery Details</p>
-            <p>{order.name}</p>
-            <p>{order.phone}</p>
-            <p>{order.address}</p>
-            <p>{order.city}, {order.region}</p>
-            <p className="text-gray-400 text-xs mt-2">
-              {order.deliveryMethod} &mdash; Payment: {customerPaymentMethodLabel(order.paymentMethod)}
-              {order.paymentStatus === "PAID" && " ✓"}
-            </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1 border border-gray-200 p-4 text-sm text-gray-600">
+              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-brand-black">Delivery Details</p>
+              <p>{order.name}</p>
+              <p>{order.phone}</p>
+              <p className="break-words">{order.address}</p>
+              <p>{order.city}, {order.region}</p>
+              <p className="mt-2 text-xs capitalize text-gray-400">{order.deliveryMethod} delivery</p>
+            </div>
+            <div className="space-y-2 border border-gray-200 p-4 text-sm text-gray-600">
+              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-brand-black">Payment</p>
+              <p className="font-semibold text-brand-black">{customerPaymentMethodLabel(order.paymentMethod)}</p>
+              <PaymentStatusBadge status={order.paymentStatus ?? "PENDING"} />
+              <p className="text-xs text-gray-400">{customerPaymentStatusLabel(order.paymentStatus)}</p>
+            </div>
           </div>
+
+          {order.notes && (
+            <div className="mt-4 border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
+              <span className="font-semibold text-brand-black">Order note: </span>{order.notes}
+            </div>
+          )}
         </>
       )}
 

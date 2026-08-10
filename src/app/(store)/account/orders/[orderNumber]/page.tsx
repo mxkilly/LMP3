@@ -5,10 +5,17 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowLeft, Package, Truck, CheckCircle, Clock, XCircle, Printer, RotateCcw,
+  ArrowLeft, Package, Truck, Printer, RotateCcw,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { customerOrderEventNote, customerPaymentMethodLabel } from "@/lib/paymentDisplay";
+import { customerOrderStatus, customerPaymentStatusLabel } from "@/lib/orderDisplay";
+import { canCustomerRequestCancellation, canCustomerRequestReturn } from "@/lib/commerceRules";
+import {
+  OrderProgressTracker,
+  OrderStatusBadge,
+  PaymentStatusBadge,
+} from "@/components/orders/OrderStatusDisplay";
 
 interface OrderItem {
   id: string;
@@ -25,7 +32,6 @@ interface OrderStatusEventRecord {
   fromStatus: string | null;
   toStatus: string;
   paymentStatus: string | null;
-  actor: string;
   note: string | null;
   createdAt: string;
 }
@@ -61,24 +67,13 @@ interface Order {
   total: number;
   couponCode: string | null;
   trackingNumber: string | null;
+  cancelReason: string | null;
   notes: string | null;
   createdAt: string;
   items: OrderItem[];
   requests: OrderRequestRecord[];
   statusEvents: OrderStatusEventRecord[];
 }
-
-const STATUS_STEPS = [
-  { key: "PENDING",    label: "Ordered",    icon: Clock },
-  { key: "CONFIRMED",  label: "Confirmed",  icon: CheckCircle },
-  { key: "PROCESSING", label: "Processing", icon: Package },
-  { key: "SHIPPED",    label: "Shipped",    icon: Truck },
-  { key: "DELIVERED",  label: "Delivered",  icon: CheckCircle },
-];
-
-const STATUS_ORDER: Record<string, number> = {
-  PENDING: 0, CONFIRMED: 1, PROCESSING: 2, SHIPPED: 3, DELIVERED: 4, CANCELLED: -1,
-};
 
 export default function OrderDetailPage({
   params,
@@ -154,10 +149,8 @@ export default function OrderDetailPage({
     );
   }
 
-  const statusIdx = STATUS_ORDER[order.status] ?? 0;
-  const isCancelled = order.status === "CANCELLED";
-  const canCancel = ["PENDING", "CONFIRMED", "PROCESSING"].includes(order.status);
-  const canReturn = order.status === "DELIVERED";
+  const canCancel = canCustomerRequestCancellation(order.status);
+  const canReturn = canCustomerRequestReturn(order.status);
   const hasPendingRequest = order.requests?.some((request) => request.status === "PENDING");
 
   return (
@@ -181,67 +174,18 @@ export default function OrderDetailPage({
             })}
           </p>
         </div>
-        <div className="flex gap-2">
-          <span
-            className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full ${
-              order.status === "DELIVERED"  ? "bg-green-100 text-green-700" :
-              order.status === "CANCELLED"  ? "bg-red-100 text-red-600"    :
-              order.status === "SHIPPED"    ? "bg-blue-100 text-blue-700"  :
-                                              "bg-yellow-100 text-yellow-700"
-            }`}
-          >
-            {order.status}
-          </span>
-          <span
-            className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full ${
-              order.paymentStatus === "PAID" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
-            }`}
-          >
-            {order.paymentStatus}
-          </span>
+        <div className="flex flex-wrap gap-2">
+          <OrderStatusBadge status={order.status} />
+          <PaymentStatusBadge status={order.paymentStatus} />
         </div>
       </div>
 
       {/* Progress */}
-      {!isCancelled && (
-        <div className="bg-gray-50 border border-gray-200 p-5 mb-6">
-          <div className="flex items-center">
-            {STATUS_STEPS.map((step, i) => {
-              const active   = i <= statusIdx;
-              const current  = i === statusIdx;
-              const Icon     = step.icon;
-              return (
-                <div key={step.key} className="flex items-center flex-1 last:flex-none">
-                  <div className="flex flex-col items-center gap-1">
-                    <div
-                      className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors ${
-                        active ? "bg-brand-black text-white" : "bg-gray-200 text-gray-400"
-                      } ${current ? "ring-2 ring-brand-black ring-offset-2" : ""}`}
-                    >
-                      <Icon size={14} />
-                    </div>
-                    <span className={`text-[9px] font-bold uppercase tracking-wider ${active ? "text-brand-black" : "text-gray-400"}`}>
-                      {step.label}
-                    </span>
-                  </div>
-                  {i < STATUS_STEPS.length - 1 && (
-                    <div className={`flex-1 h-0.5 mx-1 mb-4 ${i < statusIdx ? "bg-brand-black" : "bg-gray-200"}`} />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      <div className="mb-6">
+        <OrderProgressTracker status={order.status} cancelReason={order.cancelReason} />
+      </div>
 
-      {isCancelled && (
-        <div className="flex items-center gap-2 bg-red-50 border border-red-200 px-4 py-3 mb-6 text-sm text-red-700">
-          <XCircle size={16} />
-          This order was cancelled.
-        </div>
-      )}
-
-      {order.trackingNumber && (
+      {order.trackingNumber && ["SHIPPED", "DELIVERED"].includes(order.status) && (
         <div className="bg-blue-50 border border-blue-200 px-4 py-3 mb-6 text-sm text-blue-800 flex items-center gap-2">
           <Truck size={15} />
           <span>Tracking: <strong>{order.trackingNumber}</strong></span>
@@ -320,6 +264,9 @@ export default function OrderDetailPage({
           <p className="text-xs text-gray-400 pt-1">
             Via {customerPaymentMethodLabel(order.paymentMethod)}
           </p>
+          <p className="text-xs font-semibold text-gray-600">
+            {customerPaymentStatusLabel(order.paymentStatus)}
+          </p>
         </div>
 
         {/* Delivery info */}
@@ -351,12 +298,12 @@ export default function OrderDetailPage({
               <li key={event.id} className="relative border-l-2 border-gray-200 pl-4 text-sm">
                 <span className="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-brand-gold" />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold">{event.toStatus.replace(/_/g, " ")}</span>
+                  <span className="font-bold">{customerOrderStatus(event.toStatus).stageLabel}</span>
                   <time className="text-[11px] text-gray-400" dateTime={event.createdAt}>
                     {new Date(event.createdAt).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" })}
                   </time>
                 </div>
-                {event.paymentStatus && <p className="mt-0.5 text-xs text-gray-500">Payment: {event.paymentStatus}</p>}
+                {event.paymentStatus && <p className="mt-0.5 text-xs text-gray-500">Payment: {customerPaymentStatusLabel(event.paymentStatus)}</p>}
                 {event.note && <p className="mt-1 text-xs text-gray-500">{customerOrderEventNote(event.note)}</p>}
               </li>
             ))}
@@ -403,11 +350,9 @@ export default function OrderDetailPage({
         <Link href="/account/orders" className="btn-outline text-sm px-6 py-2.5">
           All Orders
         </Link>
-        {order.trackingNumber && (
-          <Link href={`/track/${order.orderNumber}`} className="btn-primary text-sm px-6 py-2.5">
-            Track Order
-          </Link>
-        )}
+        <Link href={`/track/${order.orderNumber}`} className="btn-primary text-sm px-6 py-2.5">
+          Track Order
+        </Link>
         <Link href="/shop" className="btn-primary text-sm px-6 py-2.5 ml-auto">
           Shop Again
         </Link>

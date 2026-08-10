@@ -4,11 +4,18 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import { formatPrice } from "@/lib/utils";
-import { canTransitionOrder, canTransitionPayment, type OrderStatus, type PaymentStatus } from "@/lib/commerceRules";
+import {
+  ORDER_STATUSES,
+  PAYMENT_STATUSES as COMMERCE_PAYMENT_STATUSES,
+  canTransitionOrder,
+  canTransitionPayment,
+  type OrderStatus,
+  type PaymentStatus,
+} from "@/lib/commerceRules";
 import { Download, ChevronDown, ChevronUp, Truck, StickyNote, AlertCircle, RotateCcw } from "lucide-react";
 
-const STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
-const PAYMENT_STATUSES = ["PENDING", "PAID", "FAILED", "REFUND_PENDING", "REFUNDED", "REVERSED"];
+const STATUSES = [...ORDER_STATUSES];
+const PAYMENT_STATUSES = [...COMMERCE_PAYMENT_STATUSES];
 const STATUS_STYLES: Record<string, string> = {
   PENDING: "text-yellow-700 bg-yellow-100", CONFIRMED: "text-blue-700 bg-blue-100",
   PROCESSING: "text-indigo-700 bg-indigo-100", SHIPPED: "text-purple-700 bg-purple-100",

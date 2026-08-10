@@ -31,6 +31,8 @@ export async function GET(
         deliveryMethod: true,
         status: true,
         trackingNumber: true,
+        notes: true,
+        cancelReason: true,
         createdAt: true,
         updatedAt: true,
         items: {
