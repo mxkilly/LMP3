@@ -294,8 +294,8 @@ export default function ProductForm({ productId }: { productId?: string }) {
         <h2 className="text-xs font-bold uppercase tracking-widest text-gray-500 border-b pb-2">
           Variants — Sizes / Colors / Stock
         </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="max-w-full overflow-x-auto overscroll-x-contain">
+          <table className="w-full min-w-[48rem] text-sm">
             <thead className="text-xs text-gray-500 uppercase">
               <tr>
                 <th className="text-left pb-2 pr-2 font-semibold">Size</th>
@@ -345,7 +345,8 @@ export default function ProductForm({ productId }: { productId?: string }) {
                     {form.variants.length > 1 && (
                       <button type="button"
                         onClick={() => setForm((f) => ({ ...f, variants: f.variants.filter((_, idx) => idx !== i) }))}
-                        className="text-gray-300 hover:text-red-500 cursor-pointer transition-colors">
+                        className="inline-flex h-10 w-10 items-center justify-center text-gray-400 transition-colors hover:text-red-500"
+                        aria-label={`Remove variant ${i + 1}`}>
                         <Trash2 size={14} />
                       </button>
                     )}
@@ -366,13 +367,13 @@ export default function ProductForm({ productId }: { productId?: string }) {
       {error && (
         <p className="text-red-600 text-sm bg-red-50 border border-red-200 px-4 py-2.5">{error}</p>
       )}
-      <div className="flex gap-3 pb-8">
+      <div className="grid gap-3 pb-8 sm:flex">
         <button type="submit" disabled={saving}
-          className="btn-primary px-8 py-3 text-sm disabled:opacity-60">
+          className="btn-primary min-h-11 px-8 py-3 text-sm disabled:opacity-60">
           {saving ? "Saving…" : isEdit ? "Save Changes" : "Create Product"}
         </button>
         <button type="button" onClick={() => router.back()}
-          className="btn-outline px-6 py-3 text-sm">
+          className="btn-outline min-h-11 px-6 py-3 text-sm">
           Cancel
         </button>
       </div>

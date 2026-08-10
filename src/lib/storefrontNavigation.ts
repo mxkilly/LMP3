@@ -93,6 +93,7 @@ export interface StorefrontCategoryRecord {
   name: string;
   slug: string;
   parentId: string | null;
+  isActive?: boolean;
 }
 
 export interface StorefrontNavigationPlanNode {
@@ -111,7 +112,288 @@ export interface StorefrontNavigationItem {
   slug: string;
   href: string;
   special?: "sale";
+  highlighted: boolean;
   children: StorefrontNavigationItem[];
+}
+
+export const STOREFRONT_NAVIGATION_SETTING_KEY = "storefront_navigation_v1";
+export const MAX_STOREFRONT_NAVIGATION_ITEMS = 24;
+export const MAX_STOREFRONT_NAVIGATION_CHILDREN = 40;
+
+export type StorefrontInternalDestination = "shop" | "new-in" | "sale";
+
+export type StorefrontNavigationDestination =
+  | { type: "category"; categoryId: string }
+  | { type: "internal"; key: StorefrontInternalDestination };
+
+export interface StorefrontNavigationConfigItem {
+  id: string;
+  label: string;
+  destination: StorefrontNavigationDestination;
+  visible: boolean;
+  highlighted: boolean;
+  dropdownEnabled: boolean;
+  childCategoryIds: string[];
+}
+
+export interface StorefrontNavigationConfig {
+  version: 1;
+  items: StorefrontNavigationConfigItem[];
+}
+
+export interface StorefrontNavigationIssue {
+  code:
+    | "duplicate-item-id"
+    | "duplicate-child"
+    | "missing-category"
+    | "inactive-category"
+    | "invalid-child"
+    | "internal-dropdown";
+  itemId: string;
+  categoryId?: string;
+  message: string;
+}
+
+const INTERNAL_DESTINATIONS: Record<StorefrontInternalDestination, { name: string; slug: string; href: string }> = {
+  shop: { name: "Shop", slug: "shop", href: "/shop" },
+  "new-in": { name: "New In", slug: "new-in", href: "/shop?sort=newest" },
+  sale: { name: "Sale", slug: "sale", href: "/category/sale" },
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseNavigationDestination(value: unknown): StorefrontNavigationDestination | null {
+  if (!isRecord(value)) return null;
+  if (value.type === "category" && typeof value.categoryId === "string" && value.categoryId.length <= 100) {
+    return { type: "category", categoryId: value.categoryId };
+  }
+  if (
+    value.type === "internal" &&
+    typeof value.key === "string" &&
+    Object.prototype.hasOwnProperty.call(INTERNAL_DESTINATIONS, value.key)
+  ) {
+    return { type: "internal", key: value.key as StorefrontInternalDestination };
+  }
+  return null;
+}
+
+export function parseStorefrontNavigationConfig(value: unknown): StorefrontNavigationConfig | null {
+  let candidate = value;
+  if (typeof value === "string") {
+    try {
+      candidate = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!isRecord(candidate) || candidate.version !== 1 || !Array.isArray(candidate.items)) return null;
+  if (candidate.items.length > MAX_STOREFRONT_NAVIGATION_ITEMS) return null;
+
+  const items: StorefrontNavigationConfigItem[] = [];
+  for (const rawItem of candidate.items) {
+    if (!isRecord(rawItem)) return null;
+    const destination = parseNavigationDestination(rawItem.destination);
+    const id = typeof rawItem.id === "string" ? rawItem.id.trim() : "";
+    const label = typeof rawItem.label === "string" ? rawItem.label.trim() : "";
+    if (!id || id.length > 100 || !label || label.length > 40 || !destination) return null;
+    if (
+      typeof rawItem.visible !== "boolean" ||
+      typeof rawItem.highlighted !== "boolean" ||
+      typeof rawItem.dropdownEnabled !== "boolean" ||
+      !Array.isArray(rawItem.childCategoryIds) ||
+      rawItem.childCategoryIds.length > MAX_STOREFRONT_NAVIGATION_CHILDREN ||
+      rawItem.childCategoryIds.some((idValue) => typeof idValue !== "string" || !idValue || idValue.length > 100)
+    ) {
+      return null;
+    }
+    items.push({
+      id,
+      label,
+      destination,
+      visible: rawItem.visible,
+      highlighted: rawItem.highlighted,
+      dropdownEnabled: rawItem.dropdownEnabled,
+      childCategoryIds: [...rawItem.childCategoryIds] as string[],
+    });
+  }
+  return { version: 1, items };
+}
+
+export function storefrontNavigationIssues(
+  config: StorefrontNavigationConfig,
+  records: StorefrontCategoryRecord[],
+): StorefrontNavigationIssue[] {
+  const issues: StorefrontNavigationIssue[] = [];
+  const categoriesById = new Map(records.map((category) => [category.id, category]));
+  const seenItemIds = new Set<string>();
+
+  for (const item of config.items) {
+    if (seenItemIds.has(item.id)) {
+      issues.push({ code: "duplicate-item-id", itemId: item.id, message: "Menu item IDs must be unique." });
+    }
+    seenItemIds.add(item.id);
+
+    const seenChildren = new Set<string>();
+    for (const childId of item.childCategoryIds) {
+      if (seenChildren.has(childId)) {
+        issues.push({
+          code: "duplicate-child",
+          itemId: item.id,
+          categoryId: childId,
+          message: "A dropdown category can appear only once in a menu item.",
+        });
+      }
+      seenChildren.add(childId);
+    }
+
+    if (item.destination.type === "internal") {
+      if (item.dropdownEnabled || item.childCategoryIds.length > 0) {
+        issues.push({
+          code: "internal-dropdown",
+          itemId: item.id,
+          message: "Built-in shop destinations cannot contain category dropdown items.",
+        });
+      }
+      continue;
+    }
+
+    const parent = categoriesById.get(item.destination.categoryId);
+    if (!parent) {
+      issues.push({
+        code: "missing-category",
+        itemId: item.id,
+        categoryId: item.destination.categoryId,
+        message: "The linked category no longer exists. Choose another destination or hide this item.",
+      });
+      continue;
+    }
+    if (parent.isActive === false) {
+      issues.push({
+        code: "inactive-category",
+        itemId: item.id,
+        categoryId: parent.id,
+        message: `The linked category “${parent.name}” is inactive and will not appear in the storefront menu.`,
+      });
+    }
+
+    for (const childId of seenChildren) {
+      const child = categoriesById.get(childId);
+      if (!child || child.parentId !== parent.id) {
+        issues.push({
+          code: "invalid-child",
+          itemId: item.id,
+          categoryId: childId,
+          message: child
+            ? `“${child.name}” is no longer a direct child of “${parent.name}”.`
+            : "A selected dropdown category no longer exists.",
+        });
+      } else if (child.isActive === false) {
+        issues.push({
+          code: "inactive-category",
+          itemId: item.id,
+          categoryId: child.id,
+          message: `The dropdown category “${child.name}” is inactive and will be omitted.`,
+        });
+      }
+    }
+  }
+
+  return issues;
+}
+
+export function resolveConfiguredStorefrontNavigation(
+  config: StorefrontNavigationConfig,
+  records: StorefrontCategoryRecord[],
+): { navigation: StorefrontNavigationItem[]; issues: StorefrontNavigationIssue[] } {
+  const categoriesById = new Map(records.map((category) => [category.id, category]));
+  const issues = storefrontNavigationIssues(config, records);
+  const navigation: StorefrontNavigationItem[] = [];
+
+  for (const item of config.items) {
+    if (!item.visible) continue;
+
+    if (item.destination.type === "internal") {
+      const target = INTERNAL_DESTINATIONS[item.destination.key];
+      navigation.push({
+        id: item.id,
+        key: item.id,
+        name: item.label,
+        slug: target.slug,
+        href: target.href,
+        ...(item.destination.key === "sale" ? { special: "sale" as const } : {}),
+        highlighted: item.highlighted,
+        children: [],
+      });
+      continue;
+    }
+
+    const category = categoriesById.get(item.destination.categoryId);
+    if (!category || category.isActive === false) continue;
+    const children: StorefrontNavigationItem[] = [];
+    if (item.dropdownEnabled) {
+      const seenChildIds = new Set<string>();
+      for (const childId of item.childCategoryIds) {
+        if (seenChildIds.has(childId)) continue;
+        seenChildIds.add(childId);
+        const child = categoriesById.get(childId);
+        if (!child || child.isActive === false || child.parentId !== category.id) continue;
+        children.push({
+          id: `${item.id}:${child.id}`,
+          key: `${item.id}:${child.id}`,
+          name: child.name,
+          slug: child.slug,
+          href: `/category/${child.slug}`,
+          highlighted: false,
+          children: [],
+        });
+      }
+    }
+    navigation.push({
+      id: item.id,
+      key: item.id,
+      name: item.label,
+      slug: category.slug,
+      href: `/category/${category.slug}`,
+      highlighted: item.highlighted,
+      children,
+    });
+  }
+
+  return { navigation, issues };
+}
+
+export function buildDefaultStorefrontNavigationConfig(
+  records: StorefrontCategoryRecord[],
+): StorefrontNavigationConfig {
+  const plannedByKey = new Map(
+    planStorefrontNavigationCategories(records).map((node) => [node.key, node]),
+  );
+  const saleCategory = records.find((record) => record.slug === "sale");
+
+  return {
+    version: 1,
+    items: STOREFRONT_NAVIGATION.map((definition) => {
+      const parent = plannedByKey.get(definition.key);
+      const destination: StorefrontNavigationDestination = definition.special === "sale" && !saleCategory
+        ? { type: "internal", key: "sale" }
+        : { type: "category", categoryId: definition.special === "sale" ? (saleCategory?.id ?? "") : (parent?.existingId ?? "") };
+      const childCategoryIds = (definition.children ?? []).flatMap((child) => {
+        const id = plannedByKey.get(child.key)?.existingId;
+        return id ? [id] : [];
+      });
+      return {
+        id: `navigation-${definition.key}`,
+        label: definition.name,
+        destination,
+        visible: true,
+        highlighted: definition.special === "sale",
+        dropdownEnabled: childCategoryIds.length > 0,
+        childCategoryIds,
+      };
+    }),
+  };
 }
 
 function findMatchingCategory(
@@ -206,6 +488,7 @@ export function buildStorefrontNavigation(
         slug: definition.slug,
         href: "/category/sale",
         special: "sale" as const,
+        highlighted: true,
         children: [],
       };
     }
@@ -217,6 +500,7 @@ export function buildStorefrontNavigation(
       name: definition.name,
       slug: parent.slug,
       href: `/category/${parent.slug}`,
+      highlighted: false,
       children: (definition.children ?? []).map((childDefinition) => {
         const child = plannedByKey.get(childDefinition.key)!;
         return {
@@ -225,6 +509,7 @@ export function buildStorefrontNavigation(
           name: childDefinition.name,
           slug: child.slug,
           href: `/category/${parent.slug}?sub=${encodeURIComponent(childDefinition.slug)}`,
+          highlighted: false,
           children: [],
         };
       }),

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { Globe2, MapPin, MousePointerClick, TrendingUp, ShoppingBag, DollarSign, RefreshCw } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatPrice } from "@/lib/utils";
@@ -63,10 +63,8 @@ export default function AnalyticsPage() {
     : 0;
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
-        <div className="flex items-center justify-between mb-6">
+    <AdminShell>
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-2xl font-black">Analytics</h1>
           <div className="flex items-center gap-3">
             <select
@@ -86,13 +84,13 @@ export default function AnalyticsPage() {
         </div>
 
         {loading && !data ? (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+          <div className="grid gap-4 min-[390px]:grid-cols-2 lg:grid-cols-3 mb-8">
             {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
           </div>
         ) : data ? (
           <>
             {/* KPI cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+            <div className="grid gap-4 min-[390px]:grid-cols-2 lg:grid-cols-3 mb-8">
               <div className="border border-gray-200 p-5">
                 <div className="flex items-center gap-2 text-gray-500 text-xs uppercase tracking-widest mb-2">
                   <DollarSign size={14} />
@@ -248,8 +246,7 @@ export default function AnalyticsPage() {
             </div>
           </>
         ) : null}
-      </main>
-    </div>
+    </AdminShell>
   );
 }
 

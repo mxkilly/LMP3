@@ -15,17 +15,26 @@ export function Skeleton({ className }: SkeletonProps) {
 
 export function ProductCardSkeleton() {
   return (
-    <div className="flex flex-col gap-3">
-      <Skeleton className="aspect-[3/4] w-full" />
-      <Skeleton className="h-3 w-3/4" />
-      <Skeleton className="h-3 w-1/2" />
+    <div className="flex min-w-0 flex-col gap-3" data-testid="product-card-skeleton">
+      <div className="shimmer relative aspect-[3/4] w-full overflow-hidden rounded-sm bg-neutral-100">
+        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black uppercase tracking-[0.32em] text-neutral-400/60">
+          LAMPSI
+        </span>
+      </div>
+      <Skeleton className="h-3 w-4/5" />
+      <Skeleton className="h-3 w-2/5" />
+      <div className="flex gap-1.5">
+        <Skeleton className="h-3 w-3 rounded-full" />
+        <Skeleton className="h-3 w-3 rounded-full" />
+        <Skeleton className="h-3 w-3 rounded-full" />
+      </div>
     </div>
   );
 }
 
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4" aria-busy="true" aria-label="Loading products">
       {Array.from({ length: count }).map((_, i) => (
         <ProductCardSkeleton key={i} />
       ))}

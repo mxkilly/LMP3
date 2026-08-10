@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface ScrollRevealProps {
   children: React.ReactNode;
   className?: string;
   delay?: number;
-  from?: "bottom" | "left" | "right" | "fade";
+  from?: "bottom" | "fade";
+  stagger?: boolean;
 }
 
 export default function ScrollReveal({
@@ -18,6 +15,7 @@ export default function ScrollReveal({
   className,
   delay = 0,
   from = "bottom",
+  stagger = false,
 }: ScrollRevealProps) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -25,34 +23,32 @@ export default function ScrollReveal({
     const el = ref.current;
     if (!el) return;
 
-    const fromVars: gsap.TweenVars =
-      from === "bottom"
-        ? { y: 40, opacity: 0 }
-        : from === "left"
-        ? { x: -40, opacity: 0 }
-        : from === "right"
-        ? { x: 40, opacity: 0 }
-        : { opacity: 0 };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.dataset.revealReady = "true";
+      el.dataset.revealVisible = "true";
+      return;
+    }
 
-    const ctx = gsap.context(() => {
-      gsap.from(el, {
-        ...fromVars,
-        duration: 0.7,
-        delay,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: el,
-          start: "top 88%",
-          toggleActions: "play none none none",
-        },
-      });
-    });
-
-    return () => ctx.revert();
-  }, [delay, from]);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        el.dataset.revealVisible = entry.isIntersecting ? "true" : "false";
+      },
+      { rootMargin: "-6% 0px -8%", threshold: 0.08 }
+    );
+    el.dataset.revealReady = "true";
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div ref={ref} className={className}>
+    <div
+      ref={ref}
+      className={`scroll-reveal ${stagger ? "scroll-reveal-stagger" : ""} ${className ?? ""}`}
+      data-reveal-from={from}
+      data-reveal-ready="false"
+      data-reveal-visible="true"
+      style={{ "--reveal-delay": `${delay}s` } as React.CSSProperties}
+    >
       {children}
     </div>
   );

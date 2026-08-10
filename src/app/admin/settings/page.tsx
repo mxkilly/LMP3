@@ -570,14 +570,14 @@ export default function SettingsPage() {
               <p className="text-xs text-gray-400 mb-4">
                 Prices displayed to customers and charged at checkout (GH₵).
               </p>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {([
                   { key: "delivery_standard",       label: "Standard Delivery (GH₵)", hint: "2-5 business days" },
                   { key: "delivery_express",         label: "Express Delivery (GH₵)",  hint: "Same/next day — Accra only" },
                   { key: "delivery_pickup",          label: "Pickup (GH₵)",            hint: "Customer collects from office" },
                   { key: "free_delivery_threshold",  label: "Free Delivery Threshold (GH₵)", hint: "Cart value above which standard delivery is free" },
                 ] as const).map(({ key, label, hint }) => (
-                  <div key={key} className={key === "free_delivery_threshold" ? "col-span-2" : ""}>
+                  <div key={key} className={key === "free_delivery_threshold" ? "sm:col-span-2" : ""}>
                     <label className="block text-xs font-semibold mb-1">{label}</label>
                     <input
                       type="number"
@@ -620,7 +620,7 @@ export default function SettingsPage() {
               <p className="text-xs text-gray-400 mb-4">
                 Number of products shown in each section (1–20). Changes take effect immediately.
               </p>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {([
                   { key: "homepage_new_in_limit",       label: "New In" },
                   { key: "homepage_trending_limit",     label: "Trending Now" },

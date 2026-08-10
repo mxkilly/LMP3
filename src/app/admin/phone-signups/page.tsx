@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download, Send } from "lucide-react";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 
 interface Signup {
   id: string;
@@ -92,11 +92,9 @@ export default function PhoneSignupsPage() {
   const activeCount = signups.filter((signup) => signup.whatsappOptIn && !signup.unsubscribedAt).length;
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 overflow-auto p-8">
+    <AdminShell>
         <div className="max-w-4xl">
-          <div className="mb-1 flex items-center justify-between">
+          <div className="mb-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h1 className="text-2xl font-black">WhatsApp Subscribers</h1>
             {signups.length > 0 && (
               <button type="button" onClick={handleDownload} className="btn-outline flex items-center gap-2 text-sm">
@@ -145,7 +143,6 @@ export default function PhoneSignupsPage() {
             </div>
           )}
         </div>
-      </main>
-    </div>
+    </AdminShell>
   );
 }

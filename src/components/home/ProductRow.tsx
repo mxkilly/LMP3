@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ProductCard from "@/components/products/ProductCard";
 import type { Product } from "@/types";
+import ScrollReveal from "@/components/ui/ScrollReveal";
 
 interface ProductRowProps {
   title: string;
@@ -22,7 +23,7 @@ export default function ProductRow({
   return (
     <section className="py-10">
       <div className="container-store">
-        <div className="flex items-end justify-between mb-6">
+        <ScrollReveal className="mb-6 flex items-end justify-between gap-4">
           <div>
             {subtitle && (
               <p
@@ -42,13 +43,13 @@ export default function ProductRow({
               View All →
             </Link>
           )}
-        </div>
+        </ScrollReveal>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+        <ScrollReveal stagger className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {products.slice(0, 5).map((product, i) => (
             <ProductCard key={product.id} product={product} priority={i < 2} />
           ))}
-        </div>
+        </ScrollReveal>
       </div>
     </section>
   );

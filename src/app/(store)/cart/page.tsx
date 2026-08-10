@@ -7,8 +7,9 @@ import { Trash2, Plus, Minus, ShoppingBag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/utils";
 import { calculateDeliveryFee, roundMoney } from "@/lib/commerceRules";
-import { settingNumber } from "@/lib/publicSettings";
+import { PUBLIC_SETTING_DEFAULTS, settingNumber } from "@/lib/publicSettings";
 import type { Product } from "@/types";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 interface CartProductMap {
   [productId: string]: Product;
@@ -20,14 +21,16 @@ interface PublicSettings {
 }
 
 const SETTINGS_DEFAULTS: PublicSettings = {
-  delivery_standard: 25,
-  free_delivery_threshold: 300,
+  delivery_standard: settingNumber(PUBLIC_SETTING_DEFAULTS.delivery_standard, 0, { min: 0 }),
+  free_delivery_threshold: settingNumber(PUBLIC_SETTING_DEFAULTS.free_delivery_threshold, 0, { min: 0 }),
 };
 
 export default function CartPage() {
   const { items, removeItem, updateQty, clearCart } = useCart();
   const [products, setProducts]   = useState<CartProductMap>({});
   const [loading, setLoading]     = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [siteSettings, setSiteSettings] = useState<PublicSettings>(SETTINGS_DEFAULTS);
 
   useEffect(() => {
@@ -46,20 +49,38 @@ export default function CartPage() {
 
   useEffect(() => {
     if (items.length === 0) {
+      if (Object.keys(products).length > 0) setProducts({});
+      setLoadError("");
       setLoading(false);
       return;
     }
+    const controller = new AbortController();
     const ids = [...new Set(items.map((i) => i.productId))];
-    Promise.all(
-      ids.map((id) => fetch(`/api/products/${id}`).then((r) => r.json()))
-    ).then((results) => {
-      const map: CartProductMap = {};
-      results.forEach(({ product }: { product?: Product }) => {
-        if (product) map[product.id] = product;
+    const missingIds = ids.filter((id) => !products[id]);
+    if (missingIds.length === 0) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setLoadError("");
+    fetch(`/api/products?ids=${encodeURIComponent(missingIds.join(","))}&limit=${missingIds.length}`, { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unable to load bag items.")))
+      .then(({ products: results = [] }: { products?: Product[] }) => {
+        const map: CartProductMap = {};
+        results.forEach((product) => {
+          map[product.id] = product;
+        });
+        setProducts((current) => ({ ...current, ...map }));
+      })
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === "AbortError") return;
+        setLoadError("Your bag items could not be refreshed.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
       });
-      setProducts(map);
-    }).finally(() => setLoading(false));
-  }, [items]);
+    return () => controller.abort();
+  }, [items, loadAttempt, products]);
 
   const subtotal = roundMoney(items.reduce((sum, item) => {
     const product = products[item.productId];
@@ -83,12 +104,22 @@ export default function CartPage() {
 
   if (loading) {
     return (
-      <div className="container-store py-16 text-center">
-        <div className="animate-pulse space-y-4 max-w-xl mx-auto">
+      <div className="container-store py-10" aria-busy="true" aria-label="Loading bag">
+        <div className="mx-auto max-w-3xl space-y-4">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-24 bg-gray-100 rounded" />
+            <div key={i} className="grid grid-cols-[80px_minmax(0,1fr)] gap-4 border-b pb-4"><Skeleton className="aspect-[3/4] w-20" /><div className="space-y-3 py-1"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/3" /><Skeleton className="h-10 w-32" /></div></div>
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="container-store py-20 text-center" role="alert">
+        <p className="text-xl font-bold">{loadError}</p>
+        <p className="mt-2 text-sm text-gray-500">Check your connection and try again.</p>
+        <button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)} className="btn-primary mt-6">Retry</button>
       </div>
     );
   }
@@ -120,7 +151,7 @@ export default function CartPage() {
           </p>
           <div className="mt-2 h-1.5 bg-gray-200 rounded-full overflow-hidden">
             <div
-              className="h-full bg-brand-gold rounded-full transition-all"
+              className="h-full rounded-full bg-brand-gold transition-[width]"
               style={{ width: `${freeThreshold > 0 ? Math.min(100, (subtotal / freeThreshold) * 100) : 100}%` }}
             />
           </div>
@@ -159,7 +190,7 @@ export default function CartPage() {
                 </Link>
 
                 {/* Info */}
-                <div className="flex-1 flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <Link
                     href={`/product/${product.slug}`}
                     className="font-semibold text-sm leading-snug hover:underline"
@@ -172,19 +203,21 @@ export default function CartPage() {
                   </div>
                   <p className="font-bold text-sm">{formatPrice(price)}</p>
 
-                  <div className="flex items-center gap-4 mt-auto">
+                  <div className="mt-auto flex flex-wrap items-center gap-3">
                     <div className="flex items-center border border-gray-300">
                       <button
+                        type="button"
                         onClick={() => updateQty(item.productId, item.quantity - 1, item.variantId)}
-                        className="px-2 py-1"
+                        className="flex h-10 w-10 items-center justify-center hover:bg-gray-100"
                         aria-label="Decrease quantity"
                       >
                         <Minus size={12} />
                       </button>
                       <span className="px-3 text-sm font-semibold">{item.quantity}</span>
                       <button
+                        type="button"
                         onClick={() => updateQty(item.productId, item.quantity + 1, item.variantId)}
-                        className="px-2 py-1"
+                        className="flex h-10 w-10 items-center justify-center hover:bg-gray-100"
                         aria-label="Increase quantity"
                       >
                         <Plus size={12} />
@@ -192,8 +225,9 @@ export default function CartPage() {
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => removeItem(item.productId, item.variantId)}
-                      className="text-gray-400 hover:text-brand-red transition-colors"
+                      className="flex h-10 w-10 items-center justify-center text-gray-400 transition-colors hover:text-brand-red"
                       aria-label={`Remove ${product.name}`}
                     >
                       <Trash2 size={15} />

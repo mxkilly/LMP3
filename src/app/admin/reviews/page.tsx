@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { Star, Check, Trash2, X, Plus } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -116,9 +116,7 @@ export default function AdminReviewsPage() {
   const approved = reviews.filter((r) => r.isApproved).length;
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
+    <AdminShell>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
           <div>
             <h1 className="text-2xl font-black">Reviews</h1>
@@ -246,7 +244,6 @@ export default function AdminReviewsPage() {
             ))}
           </div>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }

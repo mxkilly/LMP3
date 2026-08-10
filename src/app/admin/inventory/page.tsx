@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 
 interface VariantStock {
   id: string;
@@ -31,9 +31,7 @@ export default function AdminInventoryPage() {
   }, [router]);
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
+    <AdminShell>
         <h1 className="text-2xl font-black mb-6">Inventory</h1>
 
         {loading ? (
@@ -42,7 +40,7 @@ export default function AdminInventoryPage() {
           </div>
         ) : (
           <div className="bg-white border border-gray-200 rounded-sm overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-widest">
                 <tr>
                   <th className="text-left px-4 py-3">Product</th>
@@ -73,7 +71,6 @@ export default function AdminInventoryPage() {
             </table>
           </div>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }

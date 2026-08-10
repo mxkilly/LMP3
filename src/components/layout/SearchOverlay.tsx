@@ -254,7 +254,7 @@ export default function SearchOverlay({ open, onClose }: SearchOverlayProps) {
                       key={term}
                       type="button"
                       onClick={() => goToSearch(term)}
-                      className="px-3 py-1.5 text-[11px] font-medium text-white/70 border border-white/12 hover:border-brand-pink hover:text-white bg-white/4 hover:bg-brand-pink/10 transition-all duration-150 cursor-pointer rounded-sm capitalize"
+                      className="cursor-pointer rounded-sm border border-white/12 bg-white/4 px-3 py-1.5 text-[11px] font-medium capitalize text-white/70 transition-[border-color,color,background-color] duration-150 hover:border-brand-pink hover:bg-brand-pink/10 hover:text-white"
                     >
                       {term}
                     </button>

@@ -33,26 +33,55 @@ export function buildCategoryTree<T extends CategoryTreeRecord>(records: T[]): C
   const nodes = new Map<string, CategoryTreeNode<T>>(
     records.map((record) => [record.id, { ...record, children: [] }]),
   );
+  const parentById = new Map(records.map((record) => [record.id, record.parentId]));
+  const ancestryState = new Map<string, "safe" | "unsafe">();
+  const unsafeAncestry = new Set<string>();
+
+  for (const record of records) {
+    if (ancestryState.has(record.id)) continue;
+    const path: string[] = [];
+    const pathIndex = new Map<string, number>();
+    let cursor: string | null | undefined = record.id;
+    let entersCycle = false;
+
+    while (cursor && parentById.has(cursor)) {
+      const settled = ancestryState.get(cursor);
+      if (settled) {
+        entersCycle = settled === "unsafe";
+        break;
+      }
+      if (pathIndex.has(cursor)) {
+        entersCycle = true;
+        break;
+      }
+      pathIndex.set(cursor, path.length);
+      path.push(cursor);
+      cursor = parentById.get(cursor);
+    }
+
+    for (const id of path) {
+      ancestryState.set(id, entersCycle ? "unsafe" : "safe");
+      if (entersCycle) unsafeAncestry.add(id);
+    }
+  }
+
   const roots: CategoryTreeNode<T>[] = [];
 
   for (const record of records) {
     const node = nodes.get(record.id)!;
     const parent = record.parentId ? nodes.get(record.parentId) : undefined;
-    if (parent && !wouldCreateCategoryCycle(records, record.id, parent.id)) parent.children.push(node);
+    if (parent && !unsafeAncestry.has(record.id)) parent.children.push(node);
     else roots.push(node);
   }
 
-  const sortTree = (items: CategoryTreeNode<T>[], ancestors = new Set<string>()) => {
+  const groups = [roots];
+  while (groups.length > 0) {
+    const items = groups.pop()!;
     items.sort(compareCategories);
     for (const item of items) {
-      if (ancestors.has(item.id)) {
-        item.children = [];
-        continue;
-      }
-      sortTree(item.children, new Set([...ancestors, item.id]));
+      if (item.children.length > 0) groups.push(item.children);
     }
-  };
-  sortTree(roots);
+  }
   return roots;
 }
 
@@ -60,14 +89,17 @@ export function flattenCategoryTree<T extends CategoryTreeRecord>(
   roots: CategoryTreeNode<T>[],
 ): FlatCategoryNode<T>[] {
   const flattened: FlatCategoryNode<T>[] = [];
-  const visit = (nodes: CategoryTreeNode<T>[], depth: number, ancestors: Set<string>) => {
-    for (const node of nodes) {
-      if (ancestors.has(node.id)) continue;
-      flattened.push({ category: node, depth });
-      visit(node.children, depth + 1, new Set([...ancestors, node.id]));
+  const visited = new Set<string>();
+  const stack = roots.map((category) => ({ category, depth: 0 })).reverse();
+  while (stack.length > 0) {
+    const entry = stack.pop()!;
+    if (visited.has(entry.category.id)) continue;
+    visited.add(entry.category.id);
+    flattened.push(entry);
+    for (let index = entry.category.children.length - 1; index >= 0; index -= 1) {
+      stack.push({ category: entry.category.children[index], depth: entry.depth + 1 });
     }
-  };
-  visit(roots, 0, new Set());
+  }
   return flattened;
 }
 

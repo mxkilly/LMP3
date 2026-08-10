@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
 import {
   Heart,
@@ -16,19 +15,19 @@ import {
   Minus,
   Plus,
   Bell,
-  ZoomIn,
-  X,
-  Users,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { formatPrice, getDiscountPercent } from "@/lib/utils";
 import ProductGrid from "@/components/products/ProductGrid";
+import ProductGallery from "@/components/products/ProductGallery";
+import ProductShare from "@/components/products/ProductShare";
 import SizeGuideModal from "@/components/ui/SizeGuideModal";
 import type { Product } from "@/types";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
+import { findExactVariant, uniqueVariantValues } from "@/lib/productVariants";
 
 const RECENTLY_VIEWED_KEY = "lampsi_recently_viewed";
 
@@ -68,7 +67,8 @@ export default function ProductPage() {
   const [related, setRelated] = useState<Product[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedImage, setSelectedImage] = useState(0);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [quantity, setQuantity] = useState(1);
@@ -81,7 +81,6 @@ export default function ProductPage() {
   const [notifySent, setNotifySent] = useState(false);
   const [notifyErr, setNotifyErr] = useState("");
   const [notifyLoading, setNotifyLoading] = useState(false);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
   const [stickyVisible, setStickyVisible] = useState(false);
@@ -93,13 +92,18 @@ export default function ProductPage() {
 
   useEffect(() => {
     if (!slug) return;
-    fetch(`/api/products/${slug}`)
-      .then((r) => r.json())
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError("");
+    setProduct(null);
+    fetch(`/api/products/${encodeURIComponent(slug)}`, { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error(response.status === 404 ? "Product not found." : "Unable to load this product.")))
       .then(({ product: p, related: rel }) => {
         setProduct(p);
         setRelated(rel || []);
-        if (p?.variants[0]?.size) setSelectedSize(p.variants[0].size);
-        if (p?.variants[0]?.color) setSelectedColor(p.variants[0].color);
+        const firstAvailable = p?.variants.find((variant: Product["variants"][number]) => variant.stock > 0) ?? p?.variants[0];
+        setSelectedSize(firstAvailable?.size ?? "");
+        setSelectedColor(firstAvailable?.color ?? "");
 
         if (p?.id) {
           trackRecentlyViewed(p.id);
@@ -110,16 +114,24 @@ export default function ProductPage() {
               .filter((id) => id !== p.id)
               .slice(0, 6);
             if (ids.length > 0) {
-              fetch(`/api/products?ids=${ids.join(",")}&limit=6`)
-                .then((r) => r.json())
+              fetch(`/api/products?ids=${encodeURIComponent(ids.join(","))}&limit=6`, { signal: controller.signal })
+                .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unable to load recently viewed products.")))
                 .then(({ products }) => setRecentlyViewed(products || []))
                 .catch(() => {});
             }
           } catch {}
         }
       })
-      .finally(() => setLoading(false));
-  }, [slug]);
+      .catch((caught: unknown) => {
+        if (!(caught instanceof DOMException && caught.name === "AbortError")) {
+          setLoadError(caught instanceof Error ? caught.message : "Unable to load this product.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [loadAttempt, slug]);
 
   // Show sticky CTA when main CTA is scrolled out of view
   useEffect(() => {
@@ -132,10 +144,15 @@ export default function ProductPage() {
     return () => observer.disconnect();
   }, [product]);
 
-  // Random viewer count seeded by product id (consistent for a session)
-  const viewerCount = product
-    ? 3 + (product.id.charCodeAt(0) % 18)
-    : 0;
+  useEffect(() => {
+    if (!product) return;
+    const variant = findExactVariant(product.variants, { size: selectedSize, color: selectedColor });
+    if (!variant || variant.stock <= 0) {
+      setQuantity(1);
+      return;
+    }
+    setQuantity((current) => Math.max(1, Math.min(current, Math.min(10, variant.stock))));
+  }, [product, selectedColor, selectedSize]);
 
   async function handleNotifyMe(e: React.FormEvent) {
     e.preventDefault();
@@ -172,7 +189,7 @@ export default function ProductPage() {
         <div className="grid gap-8 md:grid-cols-2 lg:gap-12">
           <div className="grid grid-cols-[64px_1fr] gap-3 sm:grid-cols-[80px_1fr]">
             <div className="space-y-3">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="aspect-square w-full" />)}</div>
-            <Skeleton className="aspect-[3/4] w-full" />
+            <div className="shimmer relative aspect-[3/4] w-full overflow-hidden"><span className="absolute inset-0 flex items-center justify-center text-[11px] font-black uppercase tracking-[0.32em] text-neutral-400/60">LAMPSI</span></div>
           </div>
           <div className="space-y-5 pt-3">
             <Skeleton className="h-3 w-24" /><Skeleton className="h-10 w-4/5" /><Skeleton className="h-7 w-28" />
@@ -180,6 +197,19 @@ export default function ProductPage() {
             <div className="border-y border-gray-100 py-5"><Skeleton className="mb-3 h-3 w-16" /><div className="flex gap-2">{[1, 2, 3, 4].map((item) => <Skeleton key={item} className="h-10 w-12" />)}</div></div>
             <Skeleton className="h-14 w-full" /><div className="grid grid-cols-3 gap-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-16 w-full" />)}</div>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="container-store py-20 text-center" role="alert">
+        <p className="text-2xl font-bold">{loadError}</p>
+        <p className="mt-2 text-sm text-gray-500">Check your connection and try again.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)} className="btn-primary">Retry</button>
+          <Link href="/shop" className="btn-outline">Back to Shop</Link>
         </div>
       </div>
     );
@@ -197,26 +227,46 @@ export default function ProductPage() {
   }
 
   const wishlisted = isWishlisted(product.id);
-  const sizes = [...new Set(product.variants.map((v) => v.size).filter(Boolean))];
-  const colors = [
-    ...new Map(
-      product.variants
-        .filter((v) => v.color)
-        .map((v) => [v.color, v])
-    ).values(),
-  ];
-  const selectedVariant = product.variants.find(
-    (v) =>
-      (!selectedSize || v.size === selectedSize) &&
-      (!selectedColor || v.color === selectedColor)
-  );
-
-  const totalStock = selectedVariant?.stock ?? product.variants.reduce((s, v) => s + v.stock, 0);
-  const isLowStock = totalStock > 0 && totalStock <= 5;
-  const outOfStock = totalStock === 0;
+  const sizes = uniqueVariantValues(product.variants, "size").map((option) => ({
+    ...option,
+    compatible: !selectedColor || (findExactVariant(product.variants, { size: option.value, color: selectedColor })?.stock ?? 0) > 0,
+  }));
+  const colors = uniqueVariantValues(product.variants, "color").map((option) => ({
+    ...option,
+    compatible: !selectedSize || (findExactVariant(product.variants, { size: selectedSize, color: option.value })?.stock ?? 0) > 0,
+  }));
+  const selectedVariant = findExactVariant(product.variants, { size: selectedSize, color: selectedColor });
+  const currentPrice = Number(selectedVariant?.price ?? product.price);
+  const totalStock = selectedVariant?.stock ?? 0;
+  const isLowStock = totalStock > 0 && totalStock <= 3;
+  const selectionIncomplete = (sizes.length > 0 && !selectedSize) || (colors.length > 0 && !selectedColor);
+  const outOfStock = !selectionIncomplete && (!selectedVariant || totalStock === 0);
+  const canAddToCart = Boolean(selectedVariant && selectedVariant.stock > 0 && !selectionIncomplete);
   const discountPercent = product.comparePrice
-    ? getDiscountPercent(product.price, product.comparePrice)
+    ? getDiscountPercent(currentPrice, product.comparePrice)
     : 0;
+  type CategoryNode = { name: string; slug: string; parent?: CategoryNode | null };
+  const currentCategory = product.category as CategoryNode | undefined;
+  const categoryPath: CategoryNode[] = [];
+  let categoryCursor = currentCategory;
+  while (categoryCursor && categoryPath.length < 4) {
+    categoryPath.unshift(categoryCursor);
+    categoryCursor = categoryCursor.parent ?? undefined;
+  }
+
+  function selectColor(color: string) {
+    const compatible = !selectedSize || (findExactVariant(product!.variants, { size: selectedSize, color })?.stock ?? 0) > 0;
+    setSelectedColor(color);
+    if (!compatible) setSelectedSize("");
+    setQuantity(1);
+  }
+
+  function selectSize(size: string) {
+    const compatible = !selectedColor || (findExactVariant(product!.variants, { size, color: selectedColor })?.stock ?? 0) > 0;
+    setSelectedSize(size);
+    if (!compatible) setSelectedColor("");
+    setQuantity(1);
+  }
 
   const avgRating =
     (product as Product & { reviews?: { rating: number }[] }).reviews?.length
@@ -253,15 +303,30 @@ export default function ProductPage() {
   }
 
   function handleAddToCart() {
+    if (!selectedVariant || selectedVariant.stock <= 0) return;
     addItem(
       {
         productId: product!.id,
-        variantId: selectedVariant?.id,
+        variantId: selectedVariant.id,
         quantity,
         size: selectedSize || undefined,
         color: selectedColor || undefined,
+        name: product!.name,
+        slug: product!.slug,
+        imageUrl: product!.images[0]?.url,
+        unitPrice: currentPrice,
       },
-      { name: product!.name, size: selectedSize || undefined, quantity }
+      {
+        productId: product!.id,
+        variantId: selectedVariant.id,
+        name: product!.name,
+        slug: product!.slug,
+        imageUrl: product!.images[0]?.url,
+        unitPrice: currentPrice,
+        size: selectedSize || undefined,
+        color: selectedColor || undefined,
+        quantity,
+      }
     );
     setAddedToCart(true);
     setTimeout(() => setAddedToCart(false), 2000);
@@ -270,7 +335,7 @@ export default function ProductPage() {
   return (
     <div className="container-store py-8">
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-xs text-gray-500 mb-6">
+      <nav className="mb-6 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-gray-500" aria-label="Breadcrumb">
         <Link href="/" className="hover:text-brand-black">
           Home
         </Link>
@@ -279,111 +344,23 @@ export default function ProductPage() {
           Shop
         </Link>
         <ChevronRight size={12} />
-        {product.category && (
-          <>
+        {categoryPath.map((category) => (
+          <span key={category.slug} className="contents">
             <Link
-              href={`/category/${product.category.slug}`}
-              className="hover:text-brand-black"
+              href={`/category/${category.slug}`}
+              className="max-w-28 truncate hover:text-brand-black sm:max-w-none"
             >
-              {product.category.name}
+              {category.name}
             </Link>
             <ChevronRight size={12} />
-          </>
-        )}
-        <span className="text-gray-800 font-medium">{product.name}</span>
+          </span>
+        ))}
+        <span className="min-w-0 truncate font-medium text-gray-800" aria-current="page">{product.name}</span>
       </nav>
 
       {/* Main content */}
       <div className="grid md:grid-cols-2 gap-8 lg:gap-12">
-        {/* Images */}
-        <div className="space-y-3">
-          <div
-            className="relative aspect-[3/4] overflow-hidden bg-gray-100 cursor-zoom-in group"
-            onClick={() => setLightboxOpen(true)}
-          >
-            {product.images[selectedImage] && (
-              <Image
-                src={product.images[selectedImage].url}
-                alt={product.images[selectedImage].alt || product.name}
-                fill
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
-                priority
-                sizes="(max-width: 768px) 100vw, 50vw"
-              />
-            )}
-            {discountPercent > 0 && (
-              <span className="absolute top-3 left-3 badge-sale text-sm px-3 py-1">
-                -{discountPercent}% OFF
-              </span>
-            )}
-            <div className="absolute bottom-3 right-3 bg-black/60 text-white p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-              <ZoomIn size={16} />
-            </div>
-          </div>
-
-          {/* Lightbox */}
-          {lightboxOpen && product.images[selectedImage] && (
-            <div
-              className="fixed inset-0 z-[400] flex items-center justify-center bg-black/90"
-              onClick={() => setLightboxOpen(false)}
-            >
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(false)}
-                className="absolute top-4 right-4 text-white bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors cursor-pointer"
-                aria-label="Close"
-              >
-                <X size={22} />
-              </button>
-              <div className="relative max-w-2xl w-full mx-4" style={{ maxHeight: "90vh" }}>
-                <Image
-                  src={product.images[selectedImage].url}
-                  alt={product.images[selectedImage].alt || product.name}
-                  width={800}
-                  height={1067}
-                  className="object-contain w-full h-auto max-h-[90vh]"
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-              {product.images.length > 1 && (
-                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2">
-                  {product.images.map((_, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setSelectedImage(i); }}
-                      className={`h-2 rounded-full transition-all ${i === selectedImage ? "w-6 bg-white" : "w-2 bg-white/40"}`}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {product.images.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-              {product.images.map((img, i) => (
-                <button
-                  key={img.id}
-                  onClick={() => setSelectedImage(i)}
-                  className={`relative flex-shrink-0 w-20 h-24 overflow-hidden border-2 transition-colors ${
-                    selectedImage === i
-                      ? "border-brand-black"
-                      : "border-transparent"
-                  }`}
-                >
-                  <Image
-                    src={img.url}
-                    alt={img.alt || `View ${i + 1}`}
-                    fill
-                    className="object-cover"
-                    sizes="80px"
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <ProductGallery images={product.images} productName={product.name} discountPercent={discountPercent} />
 
         {/* Details */}
         <div className="flex flex-col">
@@ -407,15 +384,16 @@ export default function ProductPage() {
                 </span>
               </div>
             )}
-            <h1 className="text-2xl font-black text-brand-black leading-snug">
-              {product.name}
-            </h1>
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="min-w-0 text-2xl font-black leading-snug text-brand-black sm:text-3xl">{product.name}</h1>
+              <ProductShare slug={product.slug} title={product.name} />
+            </div>
           </div>
 
           {/* Price */}
           <div className="flex items-center gap-3 mb-4">
             <span className="text-2xl font-bold text-brand-black">
-              {formatPrice(product.price)}
+              {formatPrice(currentPrice)}
             </span>
             {product.comparePrice && (
               <span className="text-lg text-gray-400 line-through">
@@ -427,22 +405,21 @@ export default function ProductPage() {
             )}
           </div>
 
-          {/* Live viewer count + stock warning */}
-          <div className="flex items-center gap-3 mb-3 flex-wrap">
-            {!outOfStock && (
-              <span className="flex items-center gap-1.5 text-xs text-gray-500 bg-gray-50 border border-gray-200 px-2.5 py-1.5">
-                <Users size={12} className="text-brand-pink" />
-                <span><strong className="text-brand-black">{viewerCount}</strong> people viewing this</span>
-              </span>
-            )}
+          {/* Exact-variant stock state */}
+          <div className="mb-3 flex flex-wrap items-center gap-3" aria-live="polite">
             {isLowStock && (
               <span className="text-brand-red text-xs font-bold flex items-center gap-1">
-                Only {totalStock} left in stock!
+                Only a few left
               </span>
             )}
             {outOfStock && (
               <span className="text-gray-500 text-sm font-semibold">
                 Currently out of stock
+              </span>
+            )}
+            {selectionIncomplete && (
+              <span className="text-sm font-semibold text-gray-600">
+                Choose {selectedSize ? "a color" : selectedColor ? "a size" : "your options"} to continue
               </span>
             )}
           </div>
@@ -454,19 +431,23 @@ export default function ProductPage() {
                 Color: <span className="font-normal normal-case">{selectedColor}</span>
               </p>
               <div className="flex gap-2 flex-wrap">
-                {colors.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={() => setSelectedColor(v.color!)}
-                    title={v.color!}
-                    className={`h-8 w-8 rounded-full border-2 transition-all ${
-                      selectedColor === v.color
-                        ? "border-brand-black scale-110"
-                        : "border-gray-300"
-                    }`}
-                    style={{ backgroundColor: v.colorHex || "#ccc" }}
-                  />
-                ))}
+                {colors.map((color) => {
+                  const sample = product.variants.find((variant) => variant.color === color.value);
+                  return (
+                    <button
+                      key={color.value}
+                      type="button"
+                      onClick={() => selectColor(color.value)}
+                      disabled={!color.available}
+                      title={!color.available ? `${color.value} is out of stock` : !color.compatible ? `Select ${color.value} and choose another size` : color.value}
+                      aria-label={`Color ${color.value}${!color.available ? ", out of stock" : !color.compatible ? ", requires another size" : ""}`}
+                      aria-pressed={selectedColor === color.value}
+                      className={`h-11 w-11 rounded-full border-2 p-1 transition-colors aria-pressed:border-brand-black disabled:cursor-not-allowed disabled:opacity-35 ${color.compatible ? "border-gray-300" : "border-dashed border-gray-300 opacity-55"}`}
+                    >
+                      <span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: sample?.colorHex || "#ccc" }} />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -487,17 +468,24 @@ export default function ProductPage() {
                 </button>
               </div>
               <div className="flex gap-2 flex-wrap">
-                {sizes.map((s) => (
+                {sizes.map((size) => (
                   <button
-                    key={s}
-                    onClick={() => setSelectedSize(s!)}
-                    className={`border px-3.5 py-2 text-xs font-semibold uppercase transition-all ${
-                      selectedSize === s
+                    key={size.value}
+                    type="button"
+                    onClick={() => selectSize(size.value)}
+                    disabled={!size.available}
+                    title={!size.available ? `${size.value} is out of stock` : !size.compatible ? `Select ${size.value} and choose another color` : size.value}
+                    aria-label={`Size ${size.value}${!size.available ? ", out of stock" : !size.compatible ? ", requires another color" : ""}`}
+                    aria-pressed={selectedSize === size.value}
+                    className={`relative min-h-11 min-w-11 border px-3.5 py-2 text-xs font-semibold uppercase transition-colors disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:line-through ${
+                      selectedSize === size.value
                         ? "border-brand-black bg-brand-black text-white"
-                        : "border-gray-300 hover:border-gray-600"
+                        : size.compatible
+                          ? "border-gray-300 hover:border-gray-600"
+                          : "border-dashed border-gray-300 text-gray-400 line-through hover:border-gray-600"
                     }`}
                   >
-                    {s}
+                    {size.value}
                   </button>
                 ))}
               </div>
@@ -509,8 +497,10 @@ export default function ProductPage() {
             <p className="text-xs font-bold uppercase tracking-widest mb-2">Qty</p>
             <div className="flex items-center gap-0 border border-gray-300 w-fit">
               <button
+                type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 className="px-3 py-2.5 hover:bg-gray-100 transition-colors"
+                aria-label="Decrease quantity"
               >
                 <Minus size={14} />
               </button>
@@ -518,8 +508,11 @@ export default function ProductPage() {
                 {quantity}
               </span>
               <button
-                onClick={() => setQuantity((q) => Math.min(10, q + 1))}
-                className="px-3 py-2.5 hover:bg-gray-100 transition-colors"
+                type="button"
+                onClick={() => setQuantity((q) => Math.min(10, selectedVariant?.stock ?? 1, q + 1))}
+                disabled={!selectedVariant || quantity >= Math.min(10, selectedVariant.stock)}
+                className="px-3 py-2.5 hover:bg-gray-100 transition-colors disabled:cursor-not-allowed disabled:opacity-35"
+                aria-label="Increase quantity"
               >
                 <Plus size={14} />
               </button>
@@ -529,27 +522,30 @@ export default function ProductPage() {
           {/* CTA buttons */}
           <div ref={ctaRef} className="flex gap-3 mb-4">
             <button
+              type="button"
               onClick={handleAddToCart}
-              disabled={outOfStock}
-              className={`flex-1 flex items-center justify-center gap-2 py-4 text-sm font-bold uppercase tracking-widest transition-all ${
+              disabled={!canAddToCart}
+              className={`flex flex-1 items-center justify-center gap-2 py-4 text-sm font-bold uppercase tracking-widest transition-colors ${
                 addedToCart
                   ? "bg-green-600 text-white"
-                  : outOfStock
+                  : !canAddToCart
                   ? "bg-gray-200 text-gray-400 cursor-not-allowed"
                   : "btn-primary"
               }`}
             >
               <ShoppingBag size={16} />
-              {addedToCart ? "Added to Cart!" : outOfStock ? "Out of Stock" : "Add to Cart"}
+              {addedToCart ? "Added to Cart!" : selectionIncomplete ? "Select Options" : outOfStock ? "Out of Stock" : "Add to Cart"}
             </button>
             <button
+              type="button"
               onClick={() => toggle(product.id)}
               className={`border-2 px-4 transition-colors ${
                 wishlisted
                   ? "border-brand-red text-brand-red"
                   : "border-gray-300 text-gray-600 hover:border-brand-red hover:text-brand-red"
               }`}
-              aria-label="Add to wishlist"
+              aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+              aria-pressed={wishlisted}
             >
               <Heart size={18} fill={wishlisted ? "currentColor" : "none"} />
             </button>
@@ -593,7 +589,7 @@ export default function ProductPage() {
           {/* WhatsApp support is shown only when a real number is configured. */}
           {whatsappNumber && (
             <a
-              href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.site_name}, I'm interested in ${product.name} (${formatPrice(product.price)}).`)}`}
+              href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.site_name}, I'm interested in ${product.name} (${formatPrice(currentPrice)}).`)}`}
               target="_blank"
               rel="noopener noreferrer"
               className="mb-6 flex items-center justify-center gap-2 border border-green-500 py-3 text-sm font-semibold text-green-600 transition-colors hover:bg-green-50"
@@ -605,8 +601,8 @@ export default function ProductPage() {
           {/* Delivery info chips */}
           <div className="grid grid-cols-3 gap-3 mb-6 border-t pt-5">
             {[
-              { icon: Truck, text: "2-5 day delivery" },
-              { icon: RotateCcw, text: "7-day returns" },
+              { icon: Truck, text: settings.delivery_standard_estimate },
+              { icon: RotateCcw, text: `${settings.returns_window_days}-day returns` },
               { icon: Shield, text: "Secure checkout" },
             ].map(({ icon: Icon, text }) => (
               <div key={text} className="flex flex-col items-center gap-1 text-center">
@@ -635,32 +631,27 @@ export default function ProductPage() {
             </div>
             <div className="py-4 text-sm text-gray-600 leading-relaxed">
               {activeTab === "details" ? (
-                <div className="space-y-2">
-                  {product.description && <p>{product.description}</p>}
-                  {product.fabric && (
-                    <p>
-                      <span className="font-semibold text-gray-800">Fabric:</span>{" "}
-                      {product.fabric}
-                    </p>
-                  )}
-                  {product.careGuide && (
-                    <p>
-                      <span className="font-semibold text-gray-800">Care:</span>{" "}
-                      {product.careGuide}
-                    </p>
-                  )}
-                  {product.tags && (
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {product.tags.split(",").map((tag) => (
-                        <span
-                          key={tag}
-                          className="bg-gray-100 text-gray-600 text-xs px-2 py-1"
-                        >
-                          {tag.trim()}
-                        </span>
-                      ))}
+                <div className="divide-y divide-gray-200 border-b border-gray-200">
+                  <details className="group py-1" open>
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-bold text-gray-900 marker:content-none">Product Details <span className="text-lg font-normal transition-transform group-open:rotate-45">+</span></summary>
+                    <div className="space-y-3 pb-4">
+                      {product.description ? <p>{product.description}</p> : <p className="text-gray-400">No additional product description is available.</p>}
+                      {product.tags && <div className="flex flex-wrap gap-1.5">{product.tags.split(",").map((tag) => <span key={tag} className="bg-gray-100 px-2 py-1 text-xs text-gray-600">{tag.trim()}</span>)}</div>}
                     </div>
+                  </details>
+                  {(product.fabric || product.careGuide) && (
+                    <details className="group py-1">
+                      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-bold text-gray-900 marker:content-none">Material &amp; Care <span className="text-lg font-normal transition-transform group-open:rotate-45">+</span></summary>
+                      <div className="space-y-2 pb-4">
+                        {product.fabric && <p><span className="font-semibold text-gray-800">Material:</span> {product.fabric}</p>}
+                        {product.careGuide && <p><span className="font-semibold text-gray-800">Care:</span> {product.careGuide}</p>}
+                      </div>
+                    </details>
                   )}
+                  <details className="group py-1">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-bold text-gray-900 marker:content-none">Shipping &amp; Returns <span className="text-lg font-normal transition-transform group-open:rotate-45">+</span></summary>
+                    <div className="space-y-2 pb-4"><p>{settings.delivery_standard_estimate}</p><p>Returns are accepted within {settings.returns_window_days} days, subject to the returns policy.</p><Link href="/shipping" className="font-semibold underline underline-offset-4">Shipping information</Link>{" · "}<Link href="/returns" className="font-semibold underline underline-offset-4">Returns policy</Link></div>
+                  </details>
                 </div>
               ) : (
                 <div>
@@ -770,16 +761,17 @@ export default function ProductPage() {
       <SizeGuideModal open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
 
       {/* Sticky mobile add-to-cart bar */}
-      {stickyVisible && !outOfStock && (
+      {stickyVisible && canAddToCart && (
         <div className="fixed bottom-0 left-0 right-0 z-[100] md:hidden bg-white border-t border-gray-200 px-4 py-3 shadow-lg">
           <div className="flex items-center gap-3">
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold truncate">{product.name}</p>
-              <p className="text-sm font-black text-brand-black">{formatPrice(product.price)}</p>
+              <p className="text-sm font-black text-brand-black">{formatPrice(currentPrice)}</p>
             </div>
             <button
+              type="button"
               onClick={handleAddToCart}
-              disabled={outOfStock}
+              disabled={!canAddToCart}
               className={`flex items-center gap-2 px-6 py-3 text-sm font-bold uppercase tracking-wider flex-shrink-0 transition-colors ${
                 addedToCart
                   ? "bg-green-600 text-white"

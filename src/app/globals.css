@@ -6,6 +6,10 @@
   :root {
     --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
     --font-display: var(--font-syne), "Syne", system-ui, sans-serif;
+    --motion-fast: 180ms;
+    --motion-base: 260ms;
+    --motion-slow: 420ms;
+    --ease-store: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   html {
@@ -15,6 +19,7 @@
   body {
     @apply bg-white text-gray-900 antialiased;
     font-family: var(--font-sans);
+    overflow-wrap: anywhere;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -24,12 +29,23 @@
   * {
     @apply border-gray-200;
   }
+
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid #e91e8c;
+    outline-offset: 3px;
+  }
+
+  img, svg, video {
+    max-width: 100%;
+  }
 }
 
 @media (max-width: 1023px) {
   .admin-mobile-header ~ main {
     min-width: 0;
     width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
     padding-top: 5rem;
     padding-left: 1rem;
     padding-right: 1rem;
@@ -41,25 +57,23 @@
     @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
   }
 
-  /* Fashion Nova-style primary CTA — bold black */
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-none bg-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-all duration-200 hover:bg-brand-pink active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
+    @apply inline-flex items-center justify-center rounded-none bg-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-200 hover:bg-brand-pink disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
     font-family: var(--font-display);
   }
 
-  /* Hot pink CTA — Fashion Nova energy */
   .btn-pink {
-    @apply inline-flex items-center justify-center rounded-none bg-brand-pink px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-all duration-200 hover:bg-brand-pink-dark active:scale-95 disabled:opacity-50 cursor-pointer;
+    @apply inline-flex items-center justify-center rounded-none bg-brand-pink px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-200 hover:bg-brand-pink-dark disabled:opacity-50 cursor-pointer;
     font-family: var(--font-display);
   }
 
   .btn-gold {
-    @apply inline-flex items-center justify-center rounded-none bg-brand-gold px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-all duration-200 hover:bg-brand-gold-dark active:scale-95 disabled:opacity-50 cursor-pointer;
+    @apply inline-flex items-center justify-center rounded-none bg-brand-gold px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-200 hover:bg-brand-gold-dark disabled:opacity-50 cursor-pointer;
     font-family: var(--font-display);
   }
 
   .btn-outline {
-    @apply inline-flex items-center justify-center rounded-none border-2 border-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-brand-black transition-all duration-200 hover:bg-brand-black hover:text-white active:scale-95 cursor-pointer;
+    @apply inline-flex items-center justify-center rounded-none border-2 border-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-brand-black transition-colors duration-200 hover:bg-brand-black hover:text-white cursor-pointer;
     font-family: var(--font-display);
   }
 
@@ -71,13 +85,13 @@
   }
 
   .product-card-hover {
-    @apply transition-transform duration-300 hover:-translate-y-1;
+    @apply transition-[box-shadow,border-color] duration-300 hover:shadow-[0_12px_34px_rgba(0,0,0,0.08)];
   }
 
   .shimmer {
     background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
     background-size: 200% 100%;
-    animation: shimmer 1.5s infinite;
+    animation: shimmer 1.8s ease-in-out infinite;
   }
 
   /* Product badges */
@@ -106,7 +120,8 @@
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.22s ease, visibility 0s linear 0.22s;
 }
-.group:hover .nav-dropdown {
+.group:hover .nav-dropdown,
+.group:focus-within .nav-dropdown {
   visibility: visible;
   opacity: 1;
   transform: translateY(0);
@@ -114,10 +129,93 @@
   transition: opacity 0.2s ease, transform 0.22s ease, visibility 0s;
 }
 
+.admin-shell-content,
+.admin-shell-content > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-shell-content :where(section, article, form, fieldset, ul, ol) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-shell-content :where(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-shell-content :where(button, a) {
+  overflow-wrap: anywhere;
+}
+
+.admin-shell-content :where(.overflow-x-auto) {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-long-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+.scroll-reveal {
+  transition: opacity var(--motion-slow) var(--ease-store), transform var(--motion-slow) var(--ease-store);
+  transition-delay: var(--reveal-delay, 0s);
+  will-change: opacity, transform;
+}
+.scroll-reveal[data-reveal-from="fade"] { transform: none; }
+.scroll-reveal[data-reveal-ready="true"][data-reveal-visible="false"] { opacity: 0; transform: translate3d(0, 14px, 0); }
+.scroll-reveal[data-reveal-ready="true"][data-reveal-visible="false"][data-reveal-from="fade"] { transform: none; }
+.scroll-reveal[data-reveal-visible="true"] { opacity: 1; transform: translate3d(0, 0, 0); }
+.scroll-reveal-stagger > * {
+  transition: opacity var(--motion-slow) var(--ease-store), transform var(--motion-slow) var(--ease-store);
+}
+.scroll-reveal-stagger[data-reveal-ready="true"][data-reveal-visible="false"] > * { opacity: 0; transform: translate3d(0, 10px, 0); }
+.scroll-reveal-stagger[data-reveal-visible="true"] > * { opacity: 1; transform: translate3d(0, 0, 0); }
+.scroll-reveal-stagger > *:nth-child(2) { transition-delay: 45ms; }
+.scroll-reveal-stagger > *:nth-child(3) { transition-delay: 90ms; }
+.scroll-reveal-stagger > *:nth-child(4) { transition-delay: 135ms; }
+.scroll-reveal-stagger > *:nth-child(n + 5) { transition-delay: 180ms; }
+
+.store-dialog-overlay { animation: overlay-in var(--motion-base) ease-out; }
+.store-dialog-content { animation: drawer-in var(--motion-base) var(--ease-store); }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes drawer-in { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
 /* Search overlay slide-down */
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-12px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (min-width: 640px) {
+  .store-dialog-content { animation-name: drawer-in-desktop; }
+  @keyframes drawer-in-desktop { from { opacity: 0; transform: translate3d(18px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+}
+
+.quick-add-desktop { display: none; }
+.quick-add-touch { display: block; }
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .quick-add-desktop { display: block; }
+  .quick-add-touch { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .scroll-reveal,
+  .scroll-reveal-stagger > * {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .shimmer { background-position: 0 0; }
 }
 .search-overlay-enter { animation: slideDown 0.25s ease forwards; }
 
@@ -135,7 +233,6 @@
     display: none;
   }
 
-  /* Fashion Nova dark section helper */
   .section-dark {
     @apply bg-brand-black text-white;
   }

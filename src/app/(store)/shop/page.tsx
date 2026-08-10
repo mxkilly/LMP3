@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
 import ProductGrid from "@/components/products/ProductGrid";
 import type { Product } from "@/types";
 
@@ -88,17 +89,17 @@ function ShopContent() {
   return (
     <div className="container-store py-8">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="section-heading">Shop All</h1>
           <p className="text-sm text-gray-500 mt-1">{total} products</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex w-full items-center gap-2 min-[430px]:w-auto sm:gap-3">
           {/* Sort */}
           <select
             value={sort}
             onChange={(e) => updateFilter("sort", e.target.value)}
-            className="text-sm border border-gray-300 px-3 py-2 focus:outline-none focus:border-brand-black"
+            className="min-h-11 min-w-0 flex-1 border border-gray-300 px-2 text-sm focus:border-brand-black focus:outline-none min-[430px]:px-3"
           >
             {SORT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -110,7 +111,7 @@ function ShopContent() {
           {/* Filter toggle (mobile) */}
           <button
             onClick={() => setFiltersOpen(true)}
-            className="flex items-center gap-2 border border-gray-300 px-3 py-2 text-sm lg:hidden"
+            className="flex min-h-11 flex-shrink-0 items-center gap-2 border border-gray-300 px-3 py-2 text-sm lg:hidden"
           >
             <SlidersHorizontal size={16} />
             Filters {hasFilters && "(active)"}
@@ -150,19 +151,16 @@ function ShopContent() {
         </div>
       </div>
 
-      {/* Mobile filters drawer */}
-      {filtersOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setFiltersOpen(false)}
-          />
-          <div className="absolute right-0 top-0 h-full w-80 bg-white overflow-y-auto p-6 animate-slide-in">
+      <Dialog.Root open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="store-dialog-overlay fixed inset-0 z-[200] bg-black/50 lg:hidden" />
+          <Dialog.Content className="store-dialog-content fixed inset-y-0 right-0 z-[201] w-[min(22rem,92vw)] overflow-y-auto bg-white p-5 focus:outline-none lg:hidden sm:p-6">
             <div className="flex items-center justify-between mb-6">
-              <span className="font-bold text-lg">Filters</span>
-              <button onClick={() => setFiltersOpen(false)}>
+              <Dialog.Title className="font-bold text-lg">Filters</Dialog.Title>
+              <Dialog.Description className="sr-only">Filter products by size and price.</Dialog.Description>
+              <Dialog.Close className="flex h-11 w-11 items-center justify-center" aria-label="Close filters">
                 <X size={20} />
-              </button>
+              </Dialog.Close>
             </div>
             <FiltersPanel
               sort={sort}
@@ -180,9 +178,9 @@ function ShopContent() {
               }}
               hasFilters={hasFilters}
             />
-          </div>
-        </div>
-      )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }

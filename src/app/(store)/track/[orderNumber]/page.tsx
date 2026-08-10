@@ -159,7 +159,7 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
           <div className="flex items-center justify-between relative">
             <div className="absolute top-4 left-0 right-0 h-0.5 bg-gray-200 z-0">
               <div
-                className="h-full bg-brand-black transition-all duration-500"
+                className="h-full bg-brand-black transition-[width] duration-500"
                 style={{ width: currentStepIndex >= 0 ? `${(currentStepIndex / (STATUS_STEPS.length - 1)) * 100}%` : "0%" }}
               />
             </div>

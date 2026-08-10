@@ -121,4 +121,9 @@ export type LocalCartItem = {
   quantity: number;
   size?: string;
   color?: string;
+  /** Storefront-only snapshot for an immediate cart confirmation. Server checkout remains authoritative. */
+  name?: string;
+  slug?: string;
+  imageUrl?: string;
+  unitPrice?: number;
 };

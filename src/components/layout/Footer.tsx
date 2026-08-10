@@ -73,7 +73,7 @@ export default function Footer() {
         </button>
       </div>
 
-      <div className="overflow-hidden transition-all duration-500 ease-in-out" style={{ maxHeight: showLinks ? 420 : 0, opacity: showLinks ? 1 : 0 }} aria-hidden={!showLinks}>
+      <div className="overflow-hidden transition-[max-height,opacity] duration-500 ease-in-out" style={{ maxHeight: showLinks ? 420 : 0, opacity: showLinks ? 1 : 0 }} aria-hidden={!showLinks}>
         <div className="container-store grid grid-cols-2 gap-x-6 gap-y-6 pb-8 md:grid-cols-3">
           {[
             { title: "Shop", links: SHOP_LINKS.map((link) => ({ ...link, id: link.href })) },

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { Bell, Mail, Trash2, Send, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 
 interface Notification {
@@ -79,10 +79,8 @@ export default function StockNotificationsPage() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
-        <div className="flex items-center justify-between mb-6">
+    <AdminShell>
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-black flex items-center gap-2">
               <Bell size={22} />
@@ -155,8 +153,8 @@ export default function StockNotificationsPage() {
 
                   {/* Subscriber list */}
                   {isExpanded && (
-                    <div className="border-t border-gray-100">
-                      <table className="w-full text-sm">
+                      <div className="max-w-full overflow-x-auto overscroll-x-contain border-t border-gray-100">
+                        <table className="w-full min-w-[44rem] text-sm">
                         <thead className="bg-gray-50 text-xs text-gray-400 uppercase tracking-widest">
                           <tr>
                             <th className="text-left px-4 py-2"><Mail size={11} className="inline mr-1" />Email</th>
@@ -192,7 +190,6 @@ export default function StockNotificationsPage() {
             })}
           </div>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }

@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 
 interface RegistrationState {
   adminExists: boolean;
@@ -147,11 +147,6 @@ export default function AdminRegistrationPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
-      <AdminNav />
-      <main className="flex-1 overflow-auto p-6 sm:p-10">
-        {registrationForm}
-      </main>
-    </div>
+    <AdminShell>{registrationForm}</AdminShell>
   );
 }
