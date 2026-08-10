@@ -10,6 +10,8 @@ import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
 import { customerPaymentMethodLabel } from "@/lib/paymentDisplay";
 import { resumeSecurePaymentPopup } from "@/lib/paystackPopup";
+import { useCart } from "@/context/CartContext";
+import { HOSTED_PAYMENT_ORDER_SESSION_KEY } from "@/lib/checkoutPaymentTransition";
 
 type RetryPayment = {
   attemptId: string;
@@ -19,6 +21,7 @@ type RetryPayment = {
 };
 
 function OrderSuccessContent() {
+  const { clearCart } = useCart();
   const settings = usePublicSettings();
   const whatsappNumber = normalizeWhatsAppNumber(settings.contact_whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER);
   const searchParams = useSearchParams();
@@ -32,6 +35,12 @@ function OrderSuccessContent() {
   const [activeRetryPayment, setActiveRetryPayment] = useState<RetryPayment | null>(null);
   const [showHostedFallback, setShowHostedFallback] = useState(false);
   const retryLockRef = useRef(false);
+  const clearCartRef = useRef(clearCart);
+  const hostedCartClearedRef = useRef(false);
+
+  useEffect(() => {
+    clearCartRef.current = clearCart;
+  }, [clearCart]);
 
   useEffect(() => {
     if (!orderNumber) {
@@ -61,7 +70,21 @@ function OrderSuccessContent() {
         );
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Order details are unavailable");
-        if (!cancelled) setOrder(payload.order ?? null);
+        if (!cancelled) {
+          const verifiedOrder = payload.order ?? null;
+          setOrder(verifiedOrder);
+          if (verifiedOrder?.paymentStatus === "PAID" && !hostedCartClearedRef.current) {
+            try {
+              if (window.sessionStorage.getItem(HOSTED_PAYMENT_ORDER_SESSION_KEY) === verifiedOrderNumber) {
+                hostedCartClearedRef.current = true;
+                window.sessionStorage.removeItem(HOSTED_PAYMENT_ORDER_SESSION_KEY);
+                clearCartRef.current();
+              }
+            } catch {
+              // Order confirmation remains independent of session storage availability.
+            }
+          }
+        }
       } catch {
         if (!cancelled) setOrder(null);
       } finally {

@@ -7,7 +7,12 @@ import { useCart } from "@/context/CartContext";
 import { formatPrice, GHANA_REGIONS } from "@/lib/utils";
 import { calculateDeliveryFee, roundMoney } from "@/lib/commerceRules";
 import { settingNumber } from "@/lib/publicSettings";
-import { resumeSecurePaymentPopup } from "@/lib/paystackPopup";
+import { preloadSecurePaymentPopup, resumeSecurePaymentPopup } from "@/lib/paystackPopup";
+import {
+  buildCheckoutSuccessUrl,
+  completeVerifiedPaymentTransition,
+  HOSTED_PAYMENT_ORDER_SESSION_KEY,
+} from "@/lib/checkoutPaymentTransition";
 import type { Product } from "@/types";
 
 // Load address autocomplete client-only (uses fetch + document APIs)
@@ -45,7 +50,7 @@ type ActivePayment = {
   authorizationUrl: string;
 };
 
-type PaymentPhase = "idle" | "preparing" | "popup" | "verifying" | "cancelled" | "pending" | "fallback";
+type PaymentPhase = "idle" | "preparing" | "popup" | "verifying" | "cancelled" | "pending" | "fallback" | "navigating";
 
 interface DeliveryFees {
   delivery_standard: number;
@@ -139,11 +144,13 @@ export default function CheckoutPage() {
   const giftCardDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const checkoutIdempotencyKeyRef = useRef<string | null>(null);
   const submitLockRef = useRef(false);
+  const verificationInFlightRef = useRef(false);
+  const checkoutTerminalRef = useRef(false);
 
   // Fetch products, delivery fees, and user saved addresses on mount
   useEffect(() => {
     if (items.length === 0) {
-      router.replace("/cart");
+      if (!checkoutTerminalRef.current) router.replace("/cart");
       return;
     }
     const ids = [...new Set(items.map((i) => i.productId))];
@@ -214,8 +221,22 @@ export default function CheckoutPage() {
       }).finally(() => setLoading(false));
   }, [items, router]);
 
+  useEffect(() => {
+    if (!paymentAvailability.onlinePayment) return;
+    void preloadSecurePaymentPopup().catch(() => {
+      // resumeSecurePaymentPopup retries the import and offers the hosted fallback on failure.
+    });
+  }, [paymentAvailability.onlinePayment]);
+
   function update(field: string, value: string | boolean) {
     setForm((f) => ({ ...f, [field]: value }));
+  }
+
+  function selectPaymentMethod(paymentMethod: string) {
+    update("paymentMethod", paymentMethod);
+    if (paymentMethod === "paystack") {
+      void preloadSecurePaymentPopup().catch(() => {});
+    }
   }
 
   function handleCouponChange(value: string) {
@@ -346,6 +367,10 @@ export default function CheckoutPage() {
   }
 
   async function verifyActivePayment(payment: ActivePayment) {
+    if (checkoutTerminalRef.current || verificationInFlightRef.current) return;
+    verificationInFlightRef.current = true;
+    submitLockRef.current = true;
+    setSubmitting(true);
     setPaymentPhase("verifying");
     setError("");
     let confirmed = false;
@@ -361,10 +386,20 @@ export default function CheckoutPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Payment verification is temporarily unavailable.");
-      if (result.verified && result.state === "PAID") {
+      if (completeVerifiedPaymentTransition({
+        result,
+        expectedOrderNumber: payment.orderNumber,
+        accessToken: payment.accessToken,
+        isTransitioning: () => checkoutTerminalRef.current,
+        markTransitioning: () => {
+          checkoutTerminalRef.current = true;
+          setPaymentPhase("navigating");
+          setSubmitting(true);
+        },
+        clearCart,
+        navigate: (url) => window.location.assign(url),
+      })) {
         confirmed = true;
-        clearCart();
-        router.push(`/checkout/success?order=${encodeURIComponent(payment.orderNumber)}&access=${encodeURIComponent(payment.accessToken)}`);
         return;
       }
       setPaymentPhase("pending");
@@ -377,6 +412,7 @@ export default function CheckoutPage() {
         ? verificationError.message
         : "Payment verification is temporarily unavailable. Your reservation remains protected.");
     } finally {
+      verificationInFlightRef.current = false;
       if (!confirmed) releaseSubmission();
     }
   }
@@ -433,7 +469,11 @@ export default function CheckoutPage() {
     if (!activePayment?.authorizationUrl || submitLockRef.current) return;
     submitLockRef.current = true;
     setSubmitting(true);
-    clearCart();
+    try {
+      window.sessionStorage.setItem(HOSTED_PAYMENT_ORDER_SESSION_KEY, activePayment.orderNumber);
+    } catch {
+      // Session storage is only used to clear the cart after a verified hosted return.
+    }
     window.location.assign(activePayment.authorizationUrl);
   }
 
@@ -526,10 +566,10 @@ export default function CheckoutPage() {
         }
       }
 
+      checkoutTerminalRef.current = true;
+      setPaymentPhase("navigating");
       clearCart();
-      router.push(
-        `/checkout/success?order=${encodeURIComponent(data.order.orderNumber)}&access=${encodeURIComponent(data.accessToken)}`
-      );
+      window.location.assign(buildCheckoutSuccessUrl(data.order.orderNumber, data.accessToken));
     } catch (checkoutError) {
       setPaymentPhase("idle");
       setError(checkoutError instanceof Error ? checkoutError.message : "Network error. Please try again.");
@@ -767,7 +807,9 @@ export default function CheckoutPage() {
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => update("paymentMethod", p.id)}
+                    onClick={() => selectPaymentMethod(p.id)}
+                    onFocus={() => p.id === "paystack" && void preloadSecurePaymentPopup().catch(() => {})}
+                    onPointerEnter={() => p.id === "paystack" && void preloadSecurePaymentPopup().catch(() => {})}
                     className={`group flex items-center gap-3 p-4 border-2 cursor-pointer text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-pink ${
                       selected
                         ? "border-brand-black bg-black text-white shadow-lg"
@@ -1004,7 +1046,13 @@ export default function CheckoutPage() {
             >
               {submitting
                 ? form.paymentMethod === "paystack"
-                  ? paymentPhase === "verifying" ? "Confirming Secure Payment…" : "Preparing Secure Payment…"
+                  ? paymentPhase === "verifying"
+                    ? "Confirming Secure Payment…"
+                    : paymentPhase === "popup"
+                      ? "Secure Payment Open"
+                      : paymentPhase === "navigating"
+                        ? "Opening Confirmation…"
+                        : "Preparing Secure Payment…"
                   : "Placing Order…"
                 : `${form.paymentMethod === "paystack" ? "Continue to Secure Payment" : "Place Order"} · ${formatPrice(total)}`}
             </button>
