@@ -8,6 +8,7 @@ import {
   ArrowLeft, Package, Truck, CheckCircle, Clock, XCircle, Printer, RotateCcw,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { customerOrderEventNote, customerPaymentMethodLabel } from "@/lib/paymentDisplay";
 
 interface OrderItem {
   id: string;
@@ -317,7 +318,7 @@ export default function OrderDetailPage({
             <span>{formatPrice(order.total)}</span>
           </div>
           <p className="text-xs text-gray-400 pt-1">
-            Via {order.paymentMethod.replace("-", " ").toUpperCase()}
+            Via {customerPaymentMethodLabel(order.paymentMethod)}
           </p>
         </div>
 
@@ -356,7 +357,7 @@ export default function OrderDetailPage({
                   </time>
                 </div>
                 {event.paymentStatus && <p className="mt-0.5 text-xs text-gray-500">Payment: {event.paymentStatus}</p>}
-                {event.note && <p className="mt-1 text-xs text-gray-500">{event.note}</p>}
+                {event.note && <p className="mt-1 text-xs text-gray-500">{customerOrderEventNote(event.note)}</p>}
               </li>
             ))}
           </ol>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Package, ChevronDown, ChevronUp } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { customerPaymentMethodLabel } from "@/lib/paymentDisplay";
 import type { Order } from "@/types";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -140,7 +141,7 @@ function OrderCard({ order }: { order: Order }) {
           {/* Delivery info */}
           <div className="text-xs text-gray-400">
             {order.address && <p>Deliver to: {order.address}{order.city ? `, ${order.city}` : ""}</p>}
-            <p>Payment: {order.paymentMethod?.replace("-", " ").toUpperCase()}</p>
+            <p>Payment: {customerPaymentMethodLabel(order.paymentMethod)}</p>
           </div>
         </div>
       )}

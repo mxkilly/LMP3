@@ -7,6 +7,7 @@ import { useCart } from "@/context/CartContext";
 import { formatPrice, GHANA_REGIONS } from "@/lib/utils";
 import { calculateDeliveryFee, roundMoney } from "@/lib/commerceRules";
 import { settingNumber } from "@/lib/publicSettings";
+import { resumeSecurePaymentPopup } from "@/lib/paystackPopup";
 import type { Product } from "@/types";
 
 // Load address autocomplete client-only (uses fetch + document APIs)
@@ -25,11 +26,26 @@ const AddressAutocomplete = dynamic(
 );
 
 const PAYMENT_METHODS = [
-  { id: "cash", label: "Pay on Delivery", dot: "#15803D", dotText: "#fff", abbr: "₵", desc: "Pay when your order arrives" },
-  ...(process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true"
-    ? [{ id: "paystack", label: "Card or Mobile Money", dot: "#0BA4DB", dotText: "#fff", abbr: "PS", desc: "Pay securely on Paystack" }]
-    : []),
+  { id: "cash", label: "Pay on Delivery", dot: "#15803D", dotText: "#fff", abbr: "₵", desc: "Pay when your order arrives. The store will confirm the accepted payment options before delivery." },
+  { id: "paystack", label: "Secure Online Payment", dot: "#0BA4DB", dotText: "#fff", abbr: "CARD", desc: "Secure online payment — pay with Card or Mobile Money." },
 ];
+
+type PaymentAvailability = {
+  payOnDelivery: boolean;
+  onlinePayment: boolean;
+  anyAvailable: boolean;
+};
+
+type ActivePayment = {
+  orderNumber: string;
+  accessToken: string;
+  attemptId: string;
+  reference: string;
+  accessCode: string | null;
+  authorizationUrl: string;
+};
+
+type PaymentPhase = "idle" | "preparing" | "popup" | "verifying" | "cancelled" | "pending" | "fallback";
 
 interface DeliveryFees {
   delivery_standard: number;
@@ -81,6 +97,13 @@ export default function CheckoutPage() {
   const [deliveryCopy, setDeliveryCopy] = useState(DELIVERY_COPY_DEFAULTS);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [userEmail, setUserEmail]       = useState("");
+  const [paymentAvailability, setPaymentAvailability] = useState<PaymentAvailability>({
+    payOnDelivery: false,
+    onlinePayment: false,
+    anyAvailable: false,
+  });
+  const [paymentPhase, setPaymentPhase] = useState<PaymentPhase>("idle");
+  const [activePayment, setActivePayment] = useState<ActivePayment | null>(null);
 
   const [form, setForm] = useState({
     name:           "",
@@ -115,6 +138,7 @@ export default function CheckoutPage() {
   const couponDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const giftCardDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const checkoutIdempotencyKeyRef = useRef<string | null>(null);
+  const submitLockRef = useRef(false);
 
   // Fetch products, delivery fees, and user saved addresses on mount
   useEffect(() => {
@@ -139,6 +163,22 @@ export default function CheckoutPage() {
         }
         if (settingsRes.status === "fulfilled") {
           const s = settingsRes.value?.settings ?? {};
+          const methods: PaymentAvailability = settingsRes.value?.paymentMethods ?? {
+            payOnDelivery: false,
+            onlinePayment: false,
+            anyAvailable: false,
+          };
+          setPaymentAvailability(methods);
+          setForm((current) => {
+            const currentAvailable = current.paymentMethod === "cash"
+              ? methods.payOnDelivery
+              : current.paymentMethod === "paystack" && methods.onlinePayment;
+            if (currentAvailable) return current;
+            return {
+              ...current,
+              paymentMethod: methods.payOnDelivery ? "cash" : methods.onlinePayment ? "paystack" : "",
+            };
+          });
           setFees({
             delivery_standard: settingNumber(s.delivery_standard, FEE_DEFAULTS.delivery_standard, { min: 0 }),
             delivery_express: settingNumber(s.delivery_express, FEE_DEFAULTS.delivery_express, { min: 0 }),
@@ -288,9 +328,11 @@ export default function CheckoutPage() {
     { id: "express", label: "Express Delivery", desc: deliveryCopy.delivery_express_estimate },
     { id: "pickup", label: "Pickup Point", desc: deliveryCopy.pickup_instructions },
   ];
-  const paymentMethods = PAYMENT_METHODS.map((method) => method.id === "cash"
-    ? { ...method, desc: deliveryCopy.pay_on_delivery_instructions }
-    : method);
+  const paymentMethods = PAYMENT_METHODS
+    .filter((method) => method.id === "cash" ? paymentAvailability.payOnDelivery : paymentAvailability.onlinePayment)
+    .map((method) => method.id === "cash"
+      ? { ...method, desc: deliveryCopy.pay_on_delivery_instructions }
+      : method);
   const couponDiscount = couponStatus.valid ? roundMoney(couponStatus.discount) : 0;
   const amountBeforeGiftCard = roundMoney(Math.max(0, subtotal - couponDiscount + deliveryFee));
   const giftCardApplied = giftCardStatus.valid
@@ -298,9 +340,113 @@ export default function CheckoutPage() {
     : 0;
   const total = roundMoney(Math.max(0, amountBeforeGiftCard - giftCardApplied));
 
+  function releaseSubmission() {
+    submitLockRef.current = false;
+    setSubmitting(false);
+  }
+
+  async function verifyActivePayment(payment: ActivePayment) {
+    setPaymentPhase("verifying");
+    setError("");
+    let confirmed = false;
+    try {
+      const response = await fetch("/api/checkout/paystack/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderNumber: payment.orderNumber,
+          reference: payment.reference,
+          accessToken: payment.accessToken,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Payment verification is temporarily unavailable.");
+      if (result.verified && result.state === "PAID") {
+        confirmed = true;
+        clearCart();
+        router.push(`/checkout/success?order=${encodeURIComponent(payment.orderNumber)}&access=${encodeURIComponent(payment.accessToken)}`);
+        return;
+      }
+      setPaymentPhase("pending");
+      setError(result.state === "REFUND_REQUIRED"
+        ? "Payment arrived after the reservation ended. The order cannot be fulfilled and a refund is being arranged."
+        : "Payment is still being confirmed. Your reservation remains protected; check again shortly.");
+    } catch (verificationError) {
+      setPaymentPhase("pending");
+      setError(verificationError instanceof Error
+        ? verificationError.message
+        : "Payment verification is temporarily unavailable. Your reservation remains protected.");
+    } finally {
+      if (!confirmed) releaseSubmission();
+    }
+  }
+
+  async function launchPaymentPopup(payment: ActivePayment) {
+    setActivePayment(payment);
+    setPaymentPhase("preparing");
+    setError("");
+    if (!payment.accessCode) {
+      setPaymentPhase("fallback");
+      setError("The secure payment window could not load. Use the secure hosted payment option below.");
+      releaseSubmission();
+      return;
+    }
+    try {
+      let popupCallbackHandled = false;
+      await resumeSecurePaymentPopup(payment.accessCode, {
+        onLoad: () => setPaymentPhase("popup"),
+        onSuccess: () => {
+          if (popupCallbackHandled) return;
+          popupCallbackHandled = true;
+          void verifyActivePayment(payment);
+        },
+        onCancel: () => {
+          if (popupCallbackHandled) return;
+          popupCallbackHandled = true;
+          setPaymentPhase("cancelled");
+          setError("The payment window was closed. Your reservation is still active; you can open secure payment again.");
+          releaseSubmission();
+        },
+        onError: (message) => {
+          if (popupCallbackHandled) return;
+          popupCallbackHandled = true;
+          setPaymentPhase("fallback");
+          setError(`${message} Your reservation is still active.`);
+          releaseSubmission();
+        },
+      });
+    } catch {
+      setPaymentPhase("fallback");
+      setError("The secure payment window could not load. Your reservation is still active.");
+      releaseSubmission();
+    }
+  }
+
+  function reopenActivePayment() {
+    if (!activePayment || submitLockRef.current) return;
+    submitLockRef.current = true;
+    setSubmitting(true);
+    void launchPaymentPopup(activePayment);
+  }
+
+  function continueWithHostedPayment() {
+    if (!activePayment?.authorizationUrl || submitLockRef.current) return;
+    submitLockRef.current = true;
+    setSubmitting(true);
+    clearCart();
+    window.location.assign(activePayment.authorizationUrl);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitLockRef.current) return;
+    if (!paymentAvailability.anyAvailable || !form.paymentMethod) {
+      setError("No payment methods are currently available. Please contact the store.");
+      return;
+    }
+    submitLockRef.current = true;
     setSubmitting(true);
+    setPaymentPhase(form.paymentMethod === "paystack" ? "preparing" : "idle");
     setError("");
 
     try {
@@ -309,7 +455,6 @@ export default function CheckoutPage() {
       }
       const payload = {
         ...form,
-        // Send undefined instead of empty string so server treats email as absent
         email: form.email.trim() || undefined,
         checkoutIdempotencyKey: form.paymentMethod === "paystack"
           ? checkoutIdempotencyKeyRef.current
@@ -329,11 +474,7 @@ export default function CheckoutPage() {
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Checkout failed");
-        return;
-      }
+      if (!res.ok) throw new Error(data.error || "Checkout failed");
 
       if (data.payment?.required) {
         const initializeResponse = await fetch("/api/checkout/paystack/initialize", {
@@ -346,16 +487,25 @@ export default function CheckoutPage() {
           }),
         });
         const initialized = await initializeResponse.json();
-        if (!initializeResponse.ok || typeof initialized.authorizationUrl !== "string") {
-          setError(initialized.error || "Unable to open Paystack checkout. Your reservation is safe; retry shortly.");
-          return;
+        if (
+          !initializeResponse.ok ||
+          typeof initialized.authorizationUrl !== "string" ||
+          typeof initialized.reference !== "string" ||
+          initialized.reference !== data.payment.reference
+        ) {
+          throw new Error(initialized.error || "Unable to prepare secure payment. Your reservation is safe; retry shortly.");
         }
-        clearCart();
-        window.location.assign(initialized.authorizationUrl);
+        await launchPaymentPopup({
+          orderNumber: data.order.orderNumber,
+          accessToken: data.accessToken,
+          attemptId: data.payment.attemptId,
+          reference: initialized.reference,
+          accessCode: typeof initialized.accessCode === "string" ? initialized.accessCode : null,
+          authorizationUrl: initialized.authorizationUrl,
+        });
         return;
       }
 
-      // Auto-save address for logged-in users who don't have this address saved yet
       if (userEmail && form.address && form.phone) {
         const alreadySaved = savedAddresses.some(
           (a) => a.address === form.address && a.phone === form.phone
@@ -380,10 +530,10 @@ export default function CheckoutPage() {
       router.push(
         `/checkout/success?order=${encodeURIComponent(data.order.orderNumber)}&access=${encodeURIComponent(data.accessToken)}`
       );
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setSubmitting(false);
+    } catch (checkoutError) {
+      setPaymentPhase("idle");
+      setError(checkoutError instanceof Error ? checkoutError.message : "Network error. Please try again.");
+      releaseSubmission();
     }
   }
 
@@ -606,6 +756,11 @@ export default function CheckoutPage() {
               Payment Method
             </h2>
             <div className="grid grid-cols-1 gap-2">
+              {!paymentAvailability.anyAvailable && (
+                <p role="alert" className="border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+                  No payment methods are currently available. Please contact the store before placing your order.
+                </p>
+              )}
               {paymentMethods.map((p) => {
                 const selected = form.paymentMethod === p.id;
                 return (
@@ -651,13 +806,15 @@ export default function CheckoutPage() {
               })}
             </div>
 
-            <div className={`mt-3 border px-3 py-2 text-xs ${form.paymentMethod === "paystack" ? "border-sky-200 bg-sky-50 text-sky-900" : "border-green-200 bg-green-50 text-green-800"}`}>
-              {form.paymentMethod === "paystack" ? (
-                <><strong>Secure Paystack checkout</strong> — choose Card or Ghana Mobile Money on Paystack. LAMPSI never receives your card details.</>
-              ) : (
-                <><strong>Pay on delivery</strong> — {deliveryCopy.pay_on_delivery_instructions} No card details are collected at checkout.</>
-              )}
-            </div>
+            {form.paymentMethod && (
+              <div className={`mt-3 border px-3 py-2 text-xs ${form.paymentMethod === "paystack" ? "border-sky-200 bg-sky-50 text-sky-900" : "border-green-200 bg-green-50 text-green-800"}`}>
+                {form.paymentMethod === "paystack" ? (
+                  <><strong>Secure Online Payment</strong><span className="block mt-0.5">Secure online payment — pay with Card or Mobile Money.</span></>
+                ) : (
+                  <><strong>Pay on Delivery</strong><span className="block mt-0.5">{deliveryCopy.pay_on_delivery_instructions}</span></>
+                )}
+              </div>
+            )}
           </section>
 
           {/* Coupon */}
@@ -814,17 +971,42 @@ export default function CheckoutPage() {
             </div>
 
             {error && (
-              <p className="text-brand-red text-sm mt-3 font-medium">{error}</p>
+              <p role="status" className="text-brand-red text-sm mt-3 font-medium">{error}</p>
+            )}
+
+            {activePayment && ["cancelled", "pending", "fallback"].includes(paymentPhase) && (
+              <div className="mt-3 flex flex-col gap-2 border border-gray-200 bg-gray-50 p-3 text-sm">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={paymentPhase === "pending" ? () => void verifyActivePayment(activePayment) : reopenActivePayment}
+                  className="btn-outline w-full py-2.5 disabled:opacity-60"
+                >
+                  {paymentPhase === "pending" ? "Check Payment Status" : "Open Secure Payment Again"}
+                </button>
+                {paymentPhase === "fallback" && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={continueWithHostedPayment}
+                    className="text-xs font-semibold text-gray-700 underline underline-offset-2 disabled:opacity-60"
+                  >
+                    Use secure hosted payment page
+                  </button>
+                )}
+              </div>
             )}
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !paymentAvailability.anyAvailable || !form.paymentMethod}
               className="btn-primary w-full mt-5 py-4 text-base"
             >
               {submitting
-                ? form.paymentMethod === "paystack" ? "Opening Secure Payment..." : "Placing Order..."
-                : `${form.paymentMethod === "paystack" ? "Continue to Paystack" : "Place Order"} · ${formatPrice(total)}`}
+                ? form.paymentMethod === "paystack"
+                  ? paymentPhase === "verifying" ? "Confirming Secure Payment…" : "Preparing Secure Payment…"
+                  : "Placing Order…"
+                : `${form.paymentMethod === "paystack" ? "Continue to Secure Payment" : "Place Order"} · ${formatPrice(total)}`}
             </button>
 
             <p className="text-xs text-gray-400 text-center mt-2">

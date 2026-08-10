@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle, Clock3, Package, MessageCircle } from "lucide-react";
@@ -8,6 +8,15 @@ import { formatPrice } from "@/lib/utils";
 import type { Order } from "@/types";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
+import { customerPaymentMethodLabel } from "@/lib/paymentDisplay";
+import { resumeSecurePaymentPopup } from "@/lib/paystackPopup";
+
+type RetryPayment = {
+  attemptId: string;
+  reference: string;
+  accessCode: string | null;
+  authorizationUrl: string;
+};
 
 function OrderSuccessContent() {
   const settings = usePublicSettings();
@@ -20,6 +29,9 @@ function OrderSuccessContent() {
   const [loading, setLoading] = useState(true);
   const [verificationMessage, setVerificationMessage] = useState("");
   const [retrying, setRetrying] = useState(false);
+  const [activeRetryPayment, setActiveRetryPayment] = useState<RetryPayment | null>(null);
+  const [showHostedFallback, setShowHostedFallback] = useState(false);
+  const retryLockRef = useRef(false);
 
   useEffect(() => {
     if (!orderNumber) {
@@ -40,7 +52,7 @@ function OrderSuccessContent() {
           const result = await verification.json();
           if (!cancelled) {
             if (!verification.ok) setVerificationMessage(result.error || "Payment confirmation is still pending.");
-            else if (!result.verified) setVerificationMessage("Paystack is still processing this payment. We will confirm it automatically.");
+            else if (!result.verified) setVerificationMessage("Your online payment is still processing. We will confirm it automatically.");
             else if (result.state === "REFUND_REQUIRED") setVerificationMessage("Payment was received after the reservation ended. A refund is being arranged; the order will not be fulfilled.");
           }
         }
@@ -69,11 +81,82 @@ function OrderSuccessContent() {
     : isPayOnDelivery
       ? "Your order has been received. Payment is due when your order arrives."
       : isOnlinePending
-        ? "Your order is reserved while Paystack confirmation is pending. Do not place a duplicate order."
+        ? "Your order is reserved while payment confirmation is pending. Do not place a duplicate order."
         : "Your order has been received.";
 
-  async function retryPayment() {
+  function finishRetry() {
+    retryLockRef.current = false;
+    setRetrying(false);
+  }
+
+  async function verifyRetriedPayment(payment: RetryPayment) {
     if (!orderNumber || !accessToken) return;
+    setVerificationMessage("Confirming your payment securely…");
+    try {
+      const response = await fetch("/api/checkout/paystack/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber, accessToken, reference: payment.reference }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Payment verification is temporarily unavailable.");
+      if (result.verified && result.state === "PAID") {
+        window.location.replace(`/checkout/success?order=${encodeURIComponent(orderNumber)}&access=${encodeURIComponent(accessToken)}`);
+        return;
+      }
+      setVerificationMessage(result.state === "REFUND_REQUIRED"
+        ? "Payment arrived after the reservation ended. A refund is being arranged."
+        : "Payment is still being confirmed. Please check again shortly.");
+    } catch (error) {
+      setVerificationMessage(error instanceof Error ? error.message : "Payment verification is temporarily unavailable.");
+    } finally {
+      finishRetry();
+    }
+  }
+
+  async function openRetryPopup(payment: RetryPayment) {
+    setActiveRetryPayment(payment);
+    setShowHostedFallback(false);
+    setVerificationMessage("Preparing secure payment…");
+    if (!payment.accessCode) {
+      setShowHostedFallback(true);
+      setVerificationMessage("The secure payment window could not load. Use the hosted payment option below.");
+      finishRetry();
+      return;
+    }
+    try {
+      let popupCallbackHandled = false;
+      await resumeSecurePaymentPopup(payment.accessCode, {
+        onLoad: () => setVerificationMessage("Secure payment is ready."),
+        onSuccess: () => {
+          if (popupCallbackHandled) return;
+          popupCallbackHandled = true;
+          void verifyRetriedPayment(payment);
+        },
+        onCancel: () => {
+          if (popupCallbackHandled) return;
+          popupCallbackHandled = true;
+          setVerificationMessage("The payment window was closed. Your reservation was not released; you can open it again.");
+          finishRetry();
+        },
+        onError: (message) => {
+          if (popupCallbackHandled) return;
+          popupCallbackHandled = true;
+          setShowHostedFallback(true);
+          setVerificationMessage(`${message} Your reservation remains protected.`);
+          finishRetry();
+        },
+      });
+    } catch {
+      setShowHostedFallback(true);
+      setVerificationMessage("The secure payment window could not load. Your reservation remains protected.");
+      finishRetry();
+    }
+  }
+
+  async function retryPayment() {
+    if (!orderNumber || !accessToken || retryLockRef.current) return;
+    retryLockRef.current = true;
     setRetrying(true);
     setVerificationMessage("");
     try {
@@ -90,14 +173,38 @@ function OrderSuccessContent() {
         body: JSON.stringify({ orderNumber, attemptId: retry.attemptId, accessToken }),
       });
       const initialized = await initializeResponse.json();
-      if (!initializeResponse.ok || typeof initialized.authorizationUrl !== "string") {
-        throw new Error(initialized.error || "Unable to open Paystack checkout.");
+      if (
+        !initializeResponse.ok ||
+        typeof initialized.authorizationUrl !== "string" ||
+        typeof initialized.reference !== "string" ||
+        initialized.reference !== retry.reference
+      ) {
+        throw new Error(initialized.error || "Unable to prepare secure payment.");
       }
-      window.location.assign(initialized.authorizationUrl);
+      await openRetryPopup({
+        attemptId: retry.attemptId,
+        reference: initialized.reference,
+        accessCode: typeof initialized.accessCode === "string" ? initialized.accessCode : null,
+        authorizationUrl: initialized.authorizationUrl,
+      });
     } catch (error) {
       setVerificationMessage(error instanceof Error ? error.message : "Payment retry is unavailable.");
-      setRetrying(false);
+      finishRetry();
     }
+  }
+
+  function reopenRetryPayment() {
+    if (!activeRetryPayment || retryLockRef.current) return;
+    retryLockRef.current = true;
+    setRetrying(true);
+    void openRetryPopup(activeRetryPayment);
+  }
+
+  function useHostedRetry() {
+    if (!activeRetryPayment?.authorizationUrl || retryLockRef.current) return;
+    retryLockRef.current = true;
+    setRetrying(true);
+    window.location.assign(activeRetryPayment.authorizationUrl);
   }
 
   if (loading) {
@@ -154,7 +261,7 @@ function OrderSuccessContent() {
             <div className="flex justify-between text-sm">
               <span className="text-gray-500">Payment</span>
               <span className="font-medium capitalize">
-                {order.paymentMethod.replace(/-/g, " ")}
+                {customerPaymentMethodLabel(order.paymentMethod)}
               </span>
             </div>
             <div className="flex justify-between text-sm">
@@ -226,9 +333,19 @@ function OrderSuccessContent() {
 
       {/* Actions */}
       <div className="flex flex-col sm:flex-row gap-3">
-        {order?.paymentMethod === "paystack" && order.paymentStatus === "FAILED" && (
+        {order?.paymentMethod === "paystack" && order.paymentStatus === "FAILED" && !activeRetryPayment && (
           <button type="button" disabled={retrying} onClick={() => void retryPayment()} className="btn-primary flex-1 py-4 disabled:opacity-60">
-            {retrying ? "Opening Paystack..." : "Retry Payment"}
+            {retrying ? "Preparing Secure Payment…" : "Retry Payment"}
+          </button>
+        )}
+        {activeRetryPayment && !retrying && (
+          <button type="button" onClick={reopenRetryPayment} className="btn-outline flex-1 py-4">
+            Open Secure Payment Again
+          </button>
+        )}
+        {activeRetryPayment && showHostedFallback && !retrying && (
+          <button type="button" onClick={useHostedRetry} className="btn-outline flex-1 py-4">
+            Use Secure Hosted Payment
           </button>
         )}
         <Link href="/shop" className="btn-primary flex-1 text-center py-4">

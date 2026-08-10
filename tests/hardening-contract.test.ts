@@ -6,7 +6,7 @@ async function source(path: string): Promise<string> {
   return readFile(new URL(`../${path}`, import.meta.url), "utf8");
 }
 
-test("checkout preserves pay on delivery and gates hosted Paystack checkout", async () => {
+test("checkout preserves pay on delivery and gates secure online checkout", async () => {
   const [page, route, schema, migration] = await Promise.all([
     source("src/app/(store)/checkout/page.tsx"),
     source("src/app/api/checkout/route.ts"),
@@ -14,8 +14,8 @@ test("checkout preserves pay on delivery and gates hosted Paystack checkout", as
     source("prisma/migrations/20260805000000_commerce_hardening/migration.sql"),
   ]);
   assert.match(page, /id: "cash", label: "Pay on Delivery"/);
-  assert.match(page, /NEXT_PUBLIC_PAYSTACK_ENABLED/);
-  assert.match(page, /Card or Mobile Money/);
+  assert.match(page, /paymentAvailability\.payOnDelivery/);
+  assert.match(page, /Secure online payment — pay with Card or Mobile Money\./);
   assert.match(page, /whatsappUpdatesOptIn/);
   assert.match(route, /paymentMethod: z\.enum\(\["cash", "paystack"\]\)/);
   assert.match(route, /whatsappUpdatesOptIn: data\.whatsappUpdatesOptIn/);

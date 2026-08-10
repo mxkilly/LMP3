@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
     const message = error instanceof Error ? error.message : "";
     if (message.startsWith("PAYSTACK_VERIFY:")) {
-      return NextResponse.json({ error: "Paystack verification did not match this order." }, { status: 409 });
+      return NextResponse.json({ error: "Payment verification did not match this order." }, { status: 409 });
     }
     console.error("[paystack/verify]", error);
     return NextResponse.json({ error: "Payment verification is temporarily unavailable." }, { status: 502 });

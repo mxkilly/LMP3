@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { mergePublicSettings, PUBLIC_SETTING_KEYS } from "@/lib/publicSettings";
+import { getPaystackSystemStatus } from "@/lib/paymentMethods.server";
 import { z } from "zod";
 
 const ALLOWED_KEYS = new Set<string>([...PUBLIC_SETTING_KEYS, "og_image_url"]);
@@ -13,6 +14,8 @@ const BOOLEAN_KEYS = new Set([
   "support_tawk_enabled",
   "footer_show_payment_badges",
   "footer_show_social",
+  "payment_pod_enabled",
+  "payment_online_enabled",
 ]);
 const MONEY_KEYS = new Set(["delivery_standard", "delivery_express", "delivery_pickup", "free_delivery_threshold"]);
 const LIMIT_KEYS = new Set(["homepage_new_in_limit", "homepage_trending_limit", "homepage_hot_deals_limit", "homepage_influencer_limit", "returns_window_days"]);
@@ -59,7 +62,10 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const settings = await prisma.siteSetting.findMany();
-  return NextResponse.json({ settings: Object.fromEntries(settings.map((setting) => [setting.key, setting.value])) });
+  return NextResponse.json({
+    settings: Object.fromEntries(settings.map((setting) => [setting.key, setting.value])),
+    paymentSystem: getPaystackSystemStatus(),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -90,6 +96,13 @@ export async function POST(req: NextRequest) {
     ...Object.fromEntries(currentRows.map((setting) => [setting.key, setting.value])),
     ...Object.fromEntries(entries),
   });
+
+  if (finalSettings.payment_pod_enabled !== "true" && finalSettings.payment_online_enabled !== "true") {
+    return NextResponse.json(
+      { error: "At least one payment method must remain enabled." },
+      { status: 409 }
+    );
+  }
 
   if (finalSettings.marketing_whatsapp_enabled === "true") {
     const required = [

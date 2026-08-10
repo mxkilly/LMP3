@@ -2,6 +2,7 @@ import { createOrderAccessToken } from "@/lib/orderAccess";
 import { escapeHtml } from "@/lib/html";
 import { getPublicSettings } from "@/lib/siteSettings.server";
 import { getSiteUrl } from "@/lib/siteUrl";
+import { customerPaymentMethodLabel } from "@/lib/paymentDisplay";
 
 interface SendEmailOptions { to: string | string[]; subject: string; html: string; }
 
@@ -44,7 +45,7 @@ export async function sendOrderConfirmation(order: {
   const accessToken = createOrderAccessToken(order.orderNumber);
   const trackingUrl = `${store.siteUrl}/track/${encodeURIComponent(order.orderNumber)}?access=${encodeURIComponent(accessToken)}`;
   const itemRows = order.items.map((item) => `<tr><td style="padding:8px 12px;border-bottom:1px solid #eee">${escapeHtml(item.name)}${item.size ? ` (${escapeHtml(item.size)})` : ""}</td><td style="padding:8px 12px;border-bottom:1px solid #eee;text-align:center">${item.quantity}</td><td style="padding:8px 12px;border-bottom:1px solid #eee;text-align:right">${money(Number(item.price) * item.quantity)}</td></tr>`).join("");
-  const html = `<div style="font-family:system-ui,sans-serif;color:#111;max-width:560px;margin:auto;padding:32px 16px"><h1>${escapeHtml(store.name)}</h1><p style="color:#777">${escapeHtml(store.tagline)}</p><h2>Order received</h2><p>Hi ${escapeHtml(order.name)}, order <strong>${escapeHtml(order.orderNumber)}</strong> has been received.</p><table style="width:100%;border-collapse:collapse"><tbody>${itemRows}</tbody></table><p style="text-align:right;font-size:18px;font-weight:800">Total: ${money(order.total)}</p><p><strong>Payment:</strong> ${escapeHtml(order.paymentMethod.replace(/-/g, " "))}<br><strong>Delivery:</strong> ${escapeHtml(order.deliveryMethod)}</p><p><a href="${escapeHtml(trackingUrl)}">View secure order tracking</a></p></div>`;
+  const html = `<div style="font-family:system-ui,sans-serif;color:#111;max-width:560px;margin:auto;padding:32px 16px"><h1>${escapeHtml(store.name)}</h1><p style="color:#777">${escapeHtml(store.tagline)}</p><h2>Order received</h2><p>Hi ${escapeHtml(order.name)}, order <strong>${escapeHtml(order.orderNumber)}</strong> has been received.</p><table style="width:100%;border-collapse:collapse"><tbody>${itemRows}</tbody></table><p style="text-align:right;font-size:18px;font-weight:800">Total: ${money(order.total)}</p><p><strong>Payment:</strong> ${escapeHtml(customerPaymentMethodLabel(order.paymentMethod))}<br><strong>Delivery:</strong> ${escapeHtml(order.deliveryMethod)}</p><p><a href="${escapeHtml(trackingUrl)}">View secure order tracking</a></p></div>`;
   return sendEmail({ to: order.email, subject: `Order received — ${order.orderNumber} | ${store.name}`, html });
 }
 

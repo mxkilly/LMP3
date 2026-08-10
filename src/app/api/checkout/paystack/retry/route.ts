@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { verifyOrderAccessToken } from "@/lib/orderAccess";
 import { isPaystackEnabled } from "@/lib/paystack";
 import { createRetryPaymentAttempt } from "@/lib/paymentLifecycle";
+import { getPaymentMethodAvailability } from "@/lib/paymentMethods.server";
 
 const schema = z.object({
   orderNumber: z.string().min(1).max(80),
@@ -13,7 +14,10 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  if (!isPaystackEnabled()) return NextResponse.json({ error: "Online payment is not enabled." }, { status: 503 });
+  const paymentMethods = await getPaymentMethodAvailability();
+  if (!isPaystackEnabled() || !paymentMethods.onlinePayment) {
+    return NextResponse.json({ error: "Secure online payment is currently unavailable." }, { status: 503 });
+  }
   try {
     const input = schema.parse(await req.json());
     const order = await prisma.order.findUnique({ where: { orderNumber: input.orderNumber } });

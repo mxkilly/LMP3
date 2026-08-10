@@ -16,7 +16,7 @@ NEXT_PUBLIC_SITE_URL=https://<stable-preview-alias>
 DATABASE_URL=postgresql://<isolated-preview-database>
 ```
 
-`PAYSTACK_SECRET_KEY` and `CRON_SECRET` are server-only. Do not create public variants of either variable. No Paystack public key is needed because customers use Paystack-hosted checkout.
+`PAYSTACK_SECRET_KEY` and `CRON_SECRET` are server-only. Do not create public variants of either variable. No Paystack public key is needed: the server initializes the transaction and the official InlineJS popup resumes it with the returned access code. The hosted authorization URL is retained only as a fallback for the same payment attempt.
 
 ## Paystack Test Mode dashboard
 
@@ -59,7 +59,8 @@ Use only the Preview secret with the Preview URL. For expiry testing, create the
 
 ## Required Preview checks
 
-- Successful Card and Ghana Mobile Money hosted payments.
+- Successful Card and Ghana Mobile Money payments through the InlineJS popup, plus the hosted-URL fallback.
+- Popup cancellation must retain the reservation and allow the same active attempt to be reopened.
 - Abandoned, failed, pending, expired, reversed and refunded attempts.
 - Duplicate initialize, callback and webhook deliveries.
 - Forged webhook signature and mismatched amount/currency/reference/domain/channel.

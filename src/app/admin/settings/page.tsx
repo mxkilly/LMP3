@@ -184,6 +184,9 @@ interface Settings {
   delivery_express_estimate: string;
   pickup_instructions:      string;
   pay_on_delivery_instructions: string;
+  // Payment methods
+  payment_pod_enabled:      string;
+  payment_online_enabled:   string;
   // Homepage
   homepage_new_in_limit:    string;
   homepage_trending_limit:  string;
@@ -230,6 +233,8 @@ const DEFAULTS: Settings = {
   delivery_express_estimate: "Same-day or next-business-day where available",
   pickup_instructions:      "Pickup is available after the store confirms the order is ready.",
   pay_on_delivery_instructions: "Pay when your order arrives. The store will confirm the accepted payment options before delivery.",
+  payment_pod_enabled:      "true",
+  payment_online_enabled:   "false",
   homepage_new_in_limit:    "5",
   homepage_trending_limit:  "5",
   homepage_hot_deals_limit: "5",
@@ -242,6 +247,12 @@ export default function SettingsPage() {
   const [saving, setSaving]     = useState(false);
   const [saved, setSaved]       = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [paymentSystem, setPaymentSystem] = useState({
+    deploymentEnabled: false,
+    configured: false,
+    available: false,
+    reason: "KILL_SWITCH_OFF",
+  });
 
   const [maintenance, setMaintenance]       = useState(false);
   const [maintenanceLoading, setMaintLoading] = useState(false);
@@ -249,7 +260,10 @@ export default function SettingsPage() {
   useEffect(() => {
     fetch("/api/admin/settings")
       .then((r) => r.json())
-      .then(({ settings: s }) => setSettings({ ...DEFAULTS, ...s }))
+      .then(({ settings: s, paymentSystem: system }) => {
+        setSettings({ ...DEFAULTS, ...s });
+        if (system) setPaymentSystem(system);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
     fetch("/api/admin/maintenance")
@@ -299,6 +313,18 @@ export default function SettingsPage() {
 
   function toggle(key: keyof Settings) {
     setSettings((s) => ({ ...s, [key]: s[key] === "true" ? "false" : "true" }));
+  }
+
+  function togglePaymentMethod(key: "payment_pod_enabled" | "payment_online_enabled") {
+    setSaveError("");
+    setSettings((current) => {
+      const next = { ...current, [key]: current[key] === "true" ? "false" : "true" };
+      if (next.payment_pod_enabled !== "true" && next.payment_online_enabled !== "true") {
+        setSaveError("At least one payment method must remain enabled.");
+        return current;
+      }
+      return next;
+    });
   }
 
   function setNum(key: keyof Settings, value: string) {
@@ -558,6 +584,57 @@ export default function SettingsPage() {
                 <div>
                   <label className="block text-xs font-semibold mb-1">Marketing Consent Copy</label>
                   <textarea className="input-field h-20 resize-none" value={settings.marketing_whatsapp_copy} onChange={(e) => setStr("marketing_whatsapp_copy", e.target.value)} maxLength={300} />
+                </div>
+              </div>
+            </section>
+
+            {/* ── Payment Methods ───────────────────────────────────────── */}
+            <section>
+              <h2 className="text-sm font-bold uppercase tracking-widest mb-1 border-b pb-2">
+                Payment Methods
+              </h2>
+              <p className="text-xs text-gray-400 mb-4">
+                Choose which payment methods customers may select at checkout. At least one method must remain enabled.
+              </p>
+              <div className="divide-y border border-gray-200">
+                <div className="flex items-start justify-between gap-4 p-4">
+                  <div>
+                    <p className="text-sm font-semibold">Pay on Delivery</p>
+                    <p className="mt-1 text-xs text-gray-500">Customers pay when the order arrives.</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.payment_pod_enabled === "true"}
+                    aria-label="Enable Pay on Delivery"
+                    onClick={() => togglePaymentMethod("payment_pod_enabled")}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-pink ${settings.payment_pod_enabled === "true" ? "bg-brand-pink" : "bg-gray-300"}`}
+                  >
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.payment_pod_enabled === "true" ? "translate-x-6" : "translate-x-1"}`} />
+                  </button>
+                </div>
+                <div className="flex items-start justify-between gap-4 p-4">
+                  <div>
+                    <p className="text-sm font-semibold">Secure Online Payment</p>
+                    <p className="mt-1 text-xs text-gray-500">Enable Card &amp; Mobile Money.</p>
+                    <p className={`mt-2 text-xs font-semibold ${paymentSystem.available ? "text-green-700" : "text-amber-700"}`}>
+                      {paymentSystem.available
+                        ? "Online payment system configured"
+                        : paymentSystem.reason === "KILL_SWITCH_OFF"
+                          ? "Online payment unavailable — deployment kill switch is off"
+                          : "Online payment unavailable — system configuration required"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.payment_online_enabled === "true"}
+                    aria-label="Enable Card & Mobile Money"
+                    onClick={() => togglePaymentMethod("payment_online_enabled")}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-pink ${settings.payment_online_enabled === "true" ? "bg-brand-pink" : "bg-gray-300"}`}
+                  >
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.payment_online_enabled === "true" ? "translate-x-6" : "translate-x-1"}`} />
+                  </button>
                 </div>
               </div>
             </section>

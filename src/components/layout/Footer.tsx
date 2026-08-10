@@ -34,12 +34,19 @@ export default function Footer() {
   const settings = usePublicSettings();
   const [links, setLinks] = useState<FooterLink[]>(FALLBACK_LINKS);
   const [showLinks, setShowLinks] = useState(false);
+  const [paymentMethods, setPaymentMethods] = useState({ payOnDelivery: false, onlinePayment: false });
 
   useEffect(() => {
     fetch("/api/footer-links")
       .then((response) => response.json())
       .then(({ links: nextLinks }) => {
         if (Array.isArray(nextLinks) && nextLinks.length > 0) setLinks(nextLinks);
+      })
+      .catch(() => {});
+    fetch("/api/settings", { cache: "no-store" })
+      .then((response) => response.json())
+      .then(({ paymentMethods: methods }) => {
+        if (methods) setPaymentMethods(methods);
       })
       .catch(() => {});
   }, []);
@@ -99,8 +106,8 @@ export default function Footer() {
           <Image src={mark} alt="" width={32} height={32} className="h-7 w-7 object-contain opacity-70" unoptimized={mark.startsWith("http")} />
           {showPayment && (
             <div className="flex flex-wrap gap-1.5">
-              {process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true" && <CardBadge />}
-              <CashBadge />
+              {paymentMethods.onlinePayment && <CardBadge />}
+              {paymentMethods.payOnDelivery && <CashBadge />}
             </div>
           )}
           <p className="ml-auto text-[10px] text-gray-500">© {new Date().getFullYear()} {settings.site_name}. All rights reserved.</p>

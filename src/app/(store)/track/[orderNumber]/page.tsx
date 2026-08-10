@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Package, Truck, CheckCircle2, Clock, XCircle, Search, LockKeyhole } from "lucide-react";
+import { customerPaymentMethodLabel } from "@/lib/paymentDisplay";
 import { formatPrice } from "@/lib/utils";
 
 interface OrderItem {
@@ -255,7 +256,7 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
             <p>{order.address}</p>
             <p>{order.city}, {order.region}</p>
             <p className="text-gray-400 text-xs mt-2">
-              {order.deliveryMethod} &mdash; Payment: {order.paymentMethod?.replace(/-/g, " ")}
+              {order.deliveryMethod} &mdash; Payment: {customerPaymentMethodLabel(order.paymentMethod)}
               {order.paymentStatus === "PAID" && " ✓"}
             </p>
           </div>

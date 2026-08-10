@@ -62,11 +62,17 @@ export function CashBadge() {
   );
 }
 
-export function AllPaymentBadges() {
+export function AllPaymentBadges({
+  onlinePayment = false,
+  payOnDelivery = false,
+}: {
+  onlinePayment?: boolean;
+  payOnDelivery?: boolean;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
-      {process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true" && <CardBadge />}
-      <CashBadge />
+      {onlinePayment && <CardBadge />}
+      {payOnDelivery && <CashBadge />}
     </div>
   );
 }

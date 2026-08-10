@@ -17,6 +17,7 @@ import {
   isPaystackEnabled,
 } from "@/lib/paystack";
 import { processPaymentOutbox, toMinorUnits } from "@/lib/paymentLifecycle";
+import { getPaymentMethodAvailability } from "@/lib/paymentMethods.server";
 
 const DELIVERY_FEE_DEFAULTS = {
   delivery_standard: 25,
@@ -96,8 +97,15 @@ export async function POST(req: NextRequest) {
   try {
     const data = checkoutSchema.parse(await req.json());
     const online = data.paymentMethod === "paystack";
-    if (online && !isPaystackEnabled()) {
-      return NextResponse.json({ error: "Online payment is not enabled in this environment." }, { status: 503 });
+    const paymentMethods = await getPaymentMethodAvailability();
+    if (!paymentMethods.anyAvailable) {
+      return NextResponse.json({ error: "No payment methods are currently available. Please contact the store." }, { status: 503 });
+    }
+    if (!online && !paymentMethods.payOnDelivery) {
+      return NextResponse.json({ error: "Pay on Delivery is currently unavailable." }, { status: 409 });
+    }
+    if (online && (!isPaystackEnabled() || !paymentMethods.onlinePayment)) {
+      return NextResponse.json({ error: "Secure online payment is currently unavailable." }, { status: 503 });
     }
     if (online && !data.email) {
       return NextResponse.json({ error: "Email is required for Card or Mobile Money payment." }, { status: 400 });
