@@ -10,7 +10,12 @@ import {
   MAX_HOMEPAGE_CATEGORY_IMAGES,
   mergeHomepageCategoryImages,
 } from "@/lib/productImages";
-import { buildStorefrontNavigation } from "@/lib/storefrontNavigation";
+import {
+  buildStorefrontNavigation,
+  parseStorefrontNavigationConfig,
+  resolveConfiguredStorefrontNavigation,
+  STOREFRONT_NAVIGATION_SETTING_KEY,
+} from "@/lib/storefrontNavigation";
 
 export interface CategoryRecord extends CategoryTreeRecord {
   description: string | null;
@@ -54,7 +59,14 @@ export async function getActiveCategoryTree(): Promise<CategoryTreeNode<Category
 }
 
 export async function getStorefrontNavigation() {
-  return buildStorefrontNavigation(await getCategoryRecords());
+  const [records, setting] = await Promise.all([
+    getCategoryRecords(),
+    prisma.siteSetting.findUnique({ where: { key: STOREFRONT_NAVIGATION_SETTING_KEY } }),
+  ]);
+  const config = parseStorefrontNavigationConfig(setting?.value);
+  return config
+    ? resolveConfiguredStorefrontNavigation(config, records).navigation
+    : buildStorefrontNavigation(records);
 }
 
 export async function resolveActiveCategoryScope(requestedSlug: string, subcategorySlug?: string | null) {

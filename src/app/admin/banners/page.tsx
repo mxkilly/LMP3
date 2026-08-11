@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Eye, EyeOff, ImageIcon, Megaphone, Plus, Trash2 } from "lucide-react";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 interface Banner {
@@ -122,9 +122,7 @@ export default function AdminBannersPage() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="min-w-0 flex-1 p-5 sm:p-8">
+    <AdminShell>
         <div className="max-w-6xl">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand-pink">Storefront content</p>
           <h1 className="mt-1 text-3xl font-black">Banners & announcements</h1>
@@ -176,8 +174,7 @@ export default function AdminBannersPage() {
             </section>
           </div>
         </div>
-      </main>
-    </div>
+    </AdminShell>
   );
 }
 

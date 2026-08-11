@@ -45,6 +45,7 @@ export default function HeroBanner() {
   const [slides, setSlides] = useState<BannerSlide[]>(FALLBACK_SLIDES);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
   const [autoplayMs, setAutoplayMs] = useState(5_500);
   const reducedMotion = useReducedMotion();
 
@@ -66,33 +67,46 @@ export default function HeroBanner() {
   }, []);
 
   useEffect(() => {
+    const onVisibilityChange = () => setPageVisible(!document.hidden);
+    onVisibilityChange();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
+  useEffect(() => {
     setActive((current) => current % slides.length);
   }, [slides.length]);
 
   useEffect(() => {
-    if (reducedMotion || paused || slides.length < 2) return;
+    if (reducedMotion || paused || !pageVisible || slides.length < 2) return;
     const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), autoplayMs);
     return () => window.clearInterval(timer);
-  }, [autoplayMs, paused, reducedMotion, slides.length]);
+  }, [autoplayMs, pageVisible, paused, reducedMotion, slides.length]);
 
   const slide = slides[active];
   if (!slide) return null;
+  const renderedSlideIndexes = [...new Set([active, (active + 1) % slides.length])];
 
   return (
     <section
       className="relative h-[78vh] min-h-[520px] max-h-[820px] overflow-hidden bg-brand-black"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
       aria-roledescription="carousel"
       aria-label="Featured collections"
     >
-      {slides.map((item, index) => (
+      {renderedSlideIndexes.map((index) => {
+        const item = slides[index];
+        return (
         <div key={item.id} className={`absolute inset-0 transition-opacity duration-700 ${index === active ? "opacity-100" : "opacity-0"}`} aria-hidden={index !== active}>
           <Image src={item.imageUrl} alt="" fill priority={index === 0} className="object-cover object-top" sizes="100vw" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />
           <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/70 to-transparent" />
         </div>
-      ))}
+        );
+      })}
 
       <div className="relative z-10 container-store flex h-full flex-col justify-center">
         <AnimatePresence mode="wait">
@@ -122,7 +136,7 @@ export default function HeroBanner() {
       {slides.length > 1 && (
         <div className="absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 gap-2">
           {slides.map((item, index) => (
-            <button key={item.id} type="button" onClick={() => setActive(index)} className={`h-1 transition-all ${index === active ? "w-10 bg-brand-pink" : "w-3 bg-white/40 hover:bg-white/75"}`} aria-label={`Show slide ${index + 1}: ${item.title}`} aria-current={index === active} />
+            <button key={item.id} type="button" onClick={() => setActive(index)} className={`h-1 transition-[width,background-color] ${index === active ? "w-10 bg-brand-pink" : "w-3 bg-white/40 hover:bg-white/75"}`} aria-label={`Show slide ${index + 1}: ${item.title}`} aria-current={index === active} />
           ))}
         </div>
       )}

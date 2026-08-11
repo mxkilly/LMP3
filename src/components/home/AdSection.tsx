@@ -42,7 +42,7 @@ export default function AdSection() {
               href={ad.targetUrl}
               target="_blank"
               rel="noopener noreferrer sponsored"
-              className="group flex-shrink-0 w-72 sm:w-auto relative overflow-hidden bg-gray-50 border border-gray-100 hover:border-gray-300 hover:shadow-lg transition-all duration-300 cursor-pointer"
+              className="group relative w-72 flex-shrink-0 cursor-pointer overflow-hidden border border-gray-100 bg-gray-50 transition-[border-color,box-shadow] duration-300 hover:border-gray-300 hover:shadow-lg sm:w-auto"
             >
               {/* Image */}
               <div className="relative h-44 overflow-hidden bg-gray-200">

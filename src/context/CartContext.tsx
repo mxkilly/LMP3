@@ -40,7 +40,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
           items: state.items.map((i) =>
             i.productId === action.payload.productId &&
             i.variantId === action.payload.variantId
-              ? { ...i, quantity: i.quantity + action.payload.quantity }
+              ? { ...i, ...action.payload, quantity: i.quantity + action.payload.quantity }
               : i
           ),
         };
@@ -86,6 +86,12 @@ function cartReducer(state: CartState, action: CartAction): CartState {
 
 export interface CartNotification {
   name: string;
+  productId: string;
+  variantId?: string;
+  slug?: string;
+  imageUrl?: string;
+  color?: string;
+  unitPrice?: number;
   size?: string;
   quantity: number;
 }
@@ -121,6 +127,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("lampsi_cart", JSON.stringify(state.items));
   }, [state.items]);
 
+  useEffect(() => () => {
+    if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
+  }, []);
+
   const totalItems = state.items.reduce((sum, i) => sum + i.quantity, 0);
 
   function addItem(item: LocalCartItem, notif?: CartNotification) {
@@ -128,7 +138,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (notif) {
       setNotification(notif);
       if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
-      notifTimerRef.current = setTimeout(() => setNotification(null), 5500);
+      notifTimerRef.current = setTimeout(() => setNotification(null), 8000);
     }
   }
 

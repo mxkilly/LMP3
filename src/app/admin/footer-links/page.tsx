@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Trash2, Plus, GripVertical } from "lucide-react";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 
 interface FooterLink {
   id: string;
@@ -60,9 +60,7 @@ export default function FooterLinksPage() {
   const companyLinks = links.filter((l) => l.section === "company");
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
+    <AdminShell>
         <div className="max-w-3xl">
           <h1 className="text-2xl font-black mb-1">Footer Links</h1>
           <p className="text-gray-500 text-sm mb-8">Manage Help and Company footer navigation links.</p>
@@ -113,14 +111,14 @@ export default function FooterLinksPage() {
 
               <section>
                 <h2 className="text-sm font-bold uppercase tracking-widest mb-3 border-b pb-2">Add Link</h2>
-                <form onSubmit={handleAdd} className="flex gap-3 flex-wrap">
+                <form onSubmit={handleAdd} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto_auto]">
                   <input
                     type="text"
                     placeholder="Label"
                     required
                     value={newLink.label}
                     onChange={(e) => setNewLink((f) => ({ ...f, label: e.target.value }))}
-                    className="input-field flex-1 min-w-[140px]"
+                    className="input-field w-full min-w-0"
                   />
                   <input
                     type="text"
@@ -128,17 +126,17 @@ export default function FooterLinksPage() {
                     required
                     value={newLink.href}
                     onChange={(e) => setNewLink((f) => ({ ...f, href: e.target.value }))}
-                    className="input-field flex-1 min-w-[200px]"
+                    className="input-field w-full min-w-0"
                   />
                   <select
                     value={newLink.section}
                     onChange={(e) => setNewLink((f) => ({ ...f, section: e.target.value }))}
-                    className="input-field w-auto"
+                    className="input-field w-full min-w-0"
                   >
                     <option value="help">Help</option>
                     <option value="company">Company</option>
                   </select>
-                  <button type="submit" disabled={adding} className="btn-primary flex items-center gap-2 whitespace-nowrap">
+                  <button type="submit" disabled={adding} className="btn-primary flex min-h-11 items-center gap-2 whitespace-nowrap">
                     <Plus size={14} /> {adding ? "Adding..." : "Add Link"}
                   </button>
                 </form>
@@ -146,7 +144,6 @@ export default function FooterLinksPage() {
             </div>
           )}
         </div>
-      </main>
-    </div>
+    </AdminShell>
   );
 }

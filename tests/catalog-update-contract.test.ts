@@ -18,7 +18,7 @@ test("admin navigation has responsive dialog behavior and shared full-width shel
   assert.match(navigation, /onNavigate=\{\(\) => setMobileOpen\(false\)\}/);
   const mobileHeader = navigation.slice(navigation.indexOf("<header"));
   assert.ok(mobileHeader.indexOf("Dialog.Trigger") < mobileHeader.indexOf("lampsi-logo.png"), "mobile menu trigger must precede the mobile logo");
-  assert.match(shell, /min-w-0 flex-1/);
+  assert.match(shell, /w-0 min-w-0 max-w-full flex-1/);
   assert.match(shell, /pt-20/);
 });
 
@@ -33,7 +33,8 @@ test("desktop and mobile store navigation share the canonical taxonomy and mobil
   assert.match(header, /cat\.children\.map/);
   assert.match(header, /Shop All \{cat\.name\}/);
   assert.match(header, /aria-expanded=\{expandedCategoryId === cat\.id\}/);
-  assert.match(header, /cat\.slug === "sale"/);
+  assert.match(header, /cat\.highlighted/);
+  assert.doesNotMatch(header, /cat\.slug === "sale"/, "accent treatment must be configurable rather than tied to SALE");
   assert.match(layout, /getStorefrontNavigation\(\)/);
   assert.match(taxonomy, /STOREFRONT_NAVIGATION/);
   assert.match(taxonomy, /name: "Curve\+"/);

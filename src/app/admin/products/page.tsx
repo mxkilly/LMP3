@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Plus, Trash2, Eye, EyeOff, Star, Pencil, Download, Upload, CheckCircle, AlertCircle } from "lucide-react";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { formatPrice } from "@/lib/utils";
 
 interface AdminProduct {
@@ -151,9 +151,7 @@ export default function AdminProductsPage() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
+    <AdminShell>
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <h1 className="text-2xl font-black">Products ({total})</h1>
           <div className="flex items-center gap-3 flex-wrap">
@@ -273,7 +271,7 @@ export default function AdminProductsPage() {
           </div>
         ) : (
           <div className="bg-white border border-gray-200 rounded-sm overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[64rem] text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-widest">
                 <tr>
                   <th className="px-4 py-3 w-10">
@@ -439,17 +437,16 @@ export default function AdminProductsPage() {
             ))}
           </div>
         )}
-      </main>
 
       {/* Delete confirmation modal */}
       {deletingId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-sm p-6 w-full max-w-sm shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-sm bg-white p-5 shadow-2xl sm:p-6">
             <h2 className="font-black text-lg mb-2">Delete Product?</h2>
             <p className="text-sm text-gray-500 mb-6">
               Products with order history will be deactivated instead of permanently removed.
             </p>
-            <div className="flex gap-3">
+            <div className="flex flex-col gap-3 min-[360px]:flex-row">
               <button
                 type="button"
                 onClick={() => deleteProduct(deletingId)}
@@ -468,6 +465,6 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
-    </div>
+    </AdminShell>
   );
 }

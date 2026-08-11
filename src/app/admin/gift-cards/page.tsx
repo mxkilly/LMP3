@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 import { Gift, Copy, Plus, Trash2, RefreshCw, CheckCircle, XCircle } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 
@@ -120,10 +120,8 @@ export default function GiftCardsPage() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
-        <div className="flex items-center justify-between mb-6">
+    <AdminShell>
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-black flex items-center gap-2">
               <Gift size={22} />
@@ -213,7 +211,7 @@ export default function GiftCardsPage() {
           </div>
         ) : (
           <div className="bg-white border border-gray-200 overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[56rem] text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-widest">
                 <tr>
                   <th className="text-left px-4 py-3">Code</th>
@@ -290,7 +288,6 @@ export default function GiftCardsPage() {
             </table>
           </div>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }

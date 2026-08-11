@@ -1,12 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Plus, Pencil, Trash2, ChevronRight, Home, ImageIcon, RefreshCw } from "lucide-react";
+import { ArrowLeft, Plus, Pencil, Trash2, ChevronRight, Home, ImageIcon, RefreshCw } from "lucide-react";
 import MuiSkeleton from "@mui/material/Skeleton";
 import AdminShell from "@/components/admin/AdminShell";
 import CategoryCoverField from "@/components/admin/CategoryCoverField";
+import StoreNavigationManager, { type StoreNavigationBootstrap } from "@/components/admin/StoreNavigationManager";
+import { useAdminNotifications } from "@/components/admin/AdminNotifications";
+import {
+  buildCategoryMutation,
+  collectUnavailableParentIds,
+  createCategoryForm,
+  createEmptyCategoryForm,
+  flattenAdminCategoryTree,
+  type AdminCategory,
+  type CategoryFormState,
+} from "@/lib/adminCategories";
 import {
   Dialog,
   DialogContent,
@@ -15,84 +26,71 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-interface AdminCategory {
-  id: string;
-  name: string;
-  slug: string;
-  isActive: boolean;
-  sortOrder: number;
-  description?: string | null;
-  image?: string | null;
-  parentId: string | null;
-  showOnHomepage: boolean;
-  homepageOrder: number;
-  homepageLabel?: string | null;
-  homepageSubtitle?: string | null;
-  _count: { products: number };
-  children: AdminCategory[];
-}
-
-interface FormState {
-  name: string;
-  description: string;
-  sortOrder: string;
-  parentId: string;
-  image: string;
-  showOnHomepage: boolean;
-  homepageOrder: string;
-  homepageLabel: string;
-  homepageSubtitle: string;
-}
-
-const EMPTY_FORM: FormState = {
-  name: "", description: "", sortOrder: "0", parentId: "", image: "",
-  showOnHomepage: false, homepageOrder: "99", homepageLabel: "", homepageSubtitle: "",
-};
-
 export default function AdminCategoriesPage() {
   const router = useRouter();
+  const notifications = useAdminNotifications();
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState<AdminCategory | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [form, setForm] = useState<CategoryFormState>(() => createEmptyCategoryForm());
+  const [navigationData, setNavigationData] = useState<StoreNavigationBootstrap | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const repairInFlight = useRef(false);
   const [repairingNavigation, setRepairingNavigation] = useState(false);
-  const [repairMessage, setRepairMessage] = useState("");
   const [error, setError] = useState("");
+  const [pageError, setPageError] = useState("");
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    const res = await fetch("/api/admin/categories");
-    if (res.status === 401) { router.push("/admin/login"); return; }
-    const data = await res.json();
-    setCategories(data.categories || []);
-    setLoading(false);
-  }, [router]);
+    const sequence = ++loadSequence.current;
+    setPageError("");
+    try {
+      const res = await fetch("/api/admin/categories", { cache: "no-store", credentials: "same-origin" });
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      const data = await res.json() as {
+        categories?: AdminCategory[];
+        navigation?: StoreNavigationBootstrap;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "Unable to load categories.");
+      if (sequence !== loadSequence.current) return;
+      setCategories(data.categories ?? []);
+      setNavigationData(data.navigation ?? null);
+    } catch (caught) {
+      if (sequence !== loadSequence.current) return;
+      const message = caught instanceof Error ? caught.message : "Unable to load categories.";
+      setPageError(message);
+      notifications.error(message);
+    } finally {
+      if (sequence !== loadSequence.current) return;
+      setLoading(false);
+    }
+  }, [notifications, router]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { loadSequence.current += 1; };
+  }, [load]);
+
+  function retryLoad() {
+    setLoading(true);
+    void load();
+  }
 
   function openAdd() {
     setEditTarget(null);
-    setForm(EMPTY_FORM);
+    setForm(createEmptyCategoryForm());
     setError("");
     setShowForm(true);
   }
 
   function openEdit(cat: AdminCategory) {
     setEditTarget(cat);
-    setForm({
-      name: cat.name,
-      description: cat.description ?? "",
-      sortOrder: String(cat.sortOrder),
-      parentId: cat.parentId ?? "",
-      image: cat.image ?? "",
-      showOnHomepage: cat.showOnHomepage,
-      homepageOrder: String(cat.homepageOrder),
-      homepageLabel: cat.homepageLabel ?? "",
-      homepageSubtitle: cat.homepageSubtitle ?? "",
-    });
+    setForm(createCategoryForm(cat));
     setError("");
     setShowForm(true);
   }
@@ -102,51 +100,67 @@ export default function AdminCategoriesPage() {
     setSubmitting(true);
     setError("");
 
-    const body = {
-      name: form.name.trim(),
-      description: form.description.trim() || undefined,
-      sortOrder: parseInt(form.sortOrder, 10) || 0,
-      parentId: form.parentId || null,
-      image: form.image.trim() || null,
-      showOnHomepage: form.showOnHomepage,
-      homepageOrder: parseInt(form.homepageOrder, 10) || 99,
-      homepageLabel: form.homepageLabel.trim() || undefined,
-      homepageSubtitle: form.homepageSubtitle.trim() || undefined,
-      ...(editTarget ? { id: editTarget.id } : {}),
-    };
+    const body = buildCategoryMutation(form, editTarget?.id);
 
-    const res = await fetch("/api/admin/categories", {
-      method: editTarget ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      setError(data.error?.formErrors?.[0] ?? data.error ?? "Something went wrong");
-    } else {
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: editTarget ? "PATCH" : "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.formErrors?.[0] ?? data.error ?? "Unable to save category.");
+      }
       setShowForm(false);
-      load();
+      notifications.success(editTarget ? "Category changes saved." : "Category created.");
+      await load();
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Unable to save category.";
+      setError(message);
+      notifications.error(message);
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
 
   async function toggleActive(cat: AdminCategory) {
-    await fetch("/api/admin/categories", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: cat.id, isActive: !cat.isActive }),
-    });
-    load();
+    try {
+      const response = await fetch("/api/admin/categories", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cat.id, isActive: !cat.isActive }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || "Unable to update category status.");
+      }
+      notifications.success(`${cat.name} is now ${cat.isActive ? "hidden" : "active"}.`);
+      await load();
+    } catch (caught) {
+      notifications.error(caught instanceof Error ? caught.message : "Unable to update category status.");
+    }
   }
 
   async function toggleHomepage(cat: AdminCategory) {
-    await fetch("/api/admin/categories", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: cat.id, showOnHomepage: !cat.showOnHomepage }),
-    });
-    load();
+    try {
+      const response = await fetch("/api/admin/categories", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cat.id, showOnHomepage: !cat.showOnHomepage }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || "Unable to update homepage visibility.");
+      }
+      notifications.success(`${cat.name} ${cat.showOnHomepage ? "removed from" : "added to"} the homepage.`);
+      await load();
+    } catch (caught) {
+      notifications.error(caught instanceof Error ? caught.message : "Unable to update homepage visibility.");
+    }
   }
 
   async function handleDelete(cat: AdminCategory) {
@@ -155,62 +169,50 @@ export default function AdminCategoriesPage() {
       : `Delete category "${cat.name}"? This cannot be undone.`;
     if (!window.confirm(label)) return;
 
-    const res = await fetch(`/api/admin/categories?id=${cat.id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || "Unable to delete category.");
-      return;
+    try {
+      const res = await fetch(`/api/admin/categories?id=${cat.id}`, { method: "DELETE", credentials: "same-origin" });
+      if (!res.ok) {
+        const errorPayload = await res.json().catch(() => ({}));
+        throw new Error(errorPayload.error || "Unable to delete category.");
+      }
+      const data = await res.json();
+      notifications.success(data.deactivated ? `"${cat.name}" was deactivated because it has products.` : `"${cat.name}" was deleted.`);
+      await load();
+    } catch (caught) {
+      notifications.error(caught instanceof Error ? caught.message : "Unable to delete category.");
     }
-    if (data.deactivated) alert(`"${cat.name}" was deactivated because it has products.`);
-    load();
   }
 
   async function repairStorefrontNavigation() {
     if (repairInFlight.current) return;
     repairInFlight.current = true;
     setRepairingNavigation(true);
-    setRepairMessage("");
     try {
-      const response = await fetch("/api/admin/categories/storefront-navigation", { method: "POST" });
+      const response = await fetch("/api/admin/categories/storefront-navigation", { method: "POST", credentials: "same-origin" });
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({}));
+        throw new Error(errorPayload.error || "Unable to repair storefront navigation categories.");
+      }
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to repair storefront navigation categories.");
-      setRepairMessage(
+      notifications.success(
         data.created.length > 0
           ? `Created ${data.created.length} missing navigation categor${data.created.length === 1 ? "y" : "ies"}. Existing categories and products were preserved.`
           : "Store navigation categories are already complete. No changes were needed.",
       );
       await load();
     } catch (caught) {
-      setRepairMessage(caught instanceof Error ? caught.message : "Unable to repair storefront navigation categories.");
+      notifications.error(caught instanceof Error ? caught.message : "Unable to repair storefront navigation categories.");
     } finally {
       repairInFlight.current = false;
       setRepairingNavigation(false);
     }
   }
 
-  const categoryRows = (() => {
-    const rows: Array<{ category: AdminCategory; depth: number; parentName: string | null }> = [];
-    const visit = (nodes: AdminCategory[], depth: number, parentName: string | null) => {
-      for (const category of nodes) {
-        rows.push({ category, depth, parentName });
-        visit(category.children, depth + 1, category.name);
-      }
-    };
-    visit(categories, 0, null);
-    return rows;
-  })();
-
-  const unavailableParentIds = new Set<string>();
-  if (editTarget) {
-    const visit = (category: AdminCategory) => {
-      unavailableParentIds.add(category.id);
-      category.children.forEach(visit);
-    };
-    visit(editTarget);
-  }
-  const availableParentRows = categoryRows.filter(
+  const categoryRows = useMemo(() => flattenAdminCategoryTree(categories), [categories]);
+  const unavailableParentIds = useMemo(() => collectUnavailableParentIds(editTarget), [editTarget]);
+  const availableParentRows = useMemo(() => categoryRows.filter(
     ({ category }) => !unavailableParentIds.has(category.id),
-  );
+  ), [categoryRows, unavailableParentIds]);
 
   return (
     <AdminShell>
@@ -237,19 +239,32 @@ export default function AdminCategoriesPage() {
               </button>
             </div>
           </div>
-          {repairMessage && <p role="status" className="border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">{repairMessage}</p>}
         </div>
 
-        {/* Radix Dialog */}
-        <Dialog open={showForm} onOpenChange={setShowForm}>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
+        <Dialog
+          open={showForm}
+          onOpenChange={(open) => {
+            setShowForm(open);
+            if (!open) setError("");
+          }}
+        >
+          <DialogContent className="left-0 top-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[min(90dvh,48rem)] sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2">
+            <DialogHeader className="flex-shrink-0 pr-14">
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="mb-2 inline-flex min-h-11 items-center gap-2 self-start text-sm font-bold text-gray-600 sm:hidden"
+              >
+                <ArrowLeft size={17} aria-hidden="true" /> Categories
+              </button>
               <DialogTitle>
                 {editTarget ? "Edit Category" : "New Category"}
               </DialogTitle>
+              {editTarget && <p className="break-words text-xs text-gray-500">Editing {editTarget.name} · ID preserved</p>}
             </DialogHeader>
 
-            <form onSubmit={handleSubmit} className="px-6 pb-0 space-y-4">
+            <form id="category-editor-form" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
               <div>
                 <label
                   className="block text-xs font-bold uppercase tracking-widest text-gray-500 mb-1"
@@ -263,7 +278,7 @@ export default function AdminCategoriesPage() {
                   required
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-brand-black"
+                  className="min-h-11 w-full min-w-0 border border-gray-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                   placeholder="e.g. Women's Dresses"
                 />
               </div>
@@ -280,7 +295,7 @@ export default function AdminCategoriesPage() {
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                  className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-brand-black resize-none"
+                  className="w-full min-w-0 resize-none border border-gray-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                   placeholder="Optional short description"
                 />
               </div>
@@ -302,7 +317,7 @@ export default function AdminCategoriesPage() {
                     id="cat-parent"
                     value={form.parentId}
                     onChange={(e) => setForm((f) => ({ ...f, parentId: e.target.value }))}
-                    className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-brand-black"
+                    className="min-h-11 w-full min-w-0 border border-gray-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                   >
                     <option value="">— None (top-level) —</option>
                     {availableParentRows.map(({ category, depth }) => (
@@ -324,28 +339,31 @@ export default function AdminCategoriesPage() {
                   min="0"
                   value={form.sortOrder}
                   onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
-                  className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-brand-black"
+                  className="min-h-11 w-full min-w-0 border border-gray-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                 />
               </div>
 
               {/* Homepage section */}
               <div className="border-t pt-4">
-                <label className="flex items-center justify-between cursor-pointer">
+                <div className="flex min-h-11 items-center justify-between gap-4">
                   <span className="text-xs font-bold uppercase tracking-widest text-gray-500">
                     Show on Homepage
                   </span>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={form.showOnHomepage}
+                    aria-label="Show category on homepage"
                     onClick={() => setForm((f) => ({ ...f, showOnHomepage: !f.showOnHomepage }))}
-                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                    className={`relative inline-flex h-7 w-12 flex-shrink-0 items-center rounded-full transition-colors ${
                       form.showOnHomepage ? "bg-brand-pink" : "bg-gray-300"
                     }`}
                   >
-                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                      form.showOnHomepage ? "translate-x-[18px]" : "translate-x-1"
+                    <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                      form.showOnHomepage ? "translate-x-6" : "translate-x-1"
                     }`} />
                   </button>
-                </label>
+                </div>
 
                 {form.showOnHomepage && (
                   <div className="mt-3 space-y-3">
@@ -359,7 +377,7 @@ export default function AdminCategoriesPage() {
                         min="0"
                         value={form.homepageOrder}
                         onChange={(e) => setForm((f) => ({ ...f, homepageOrder: e.target.value }))}
-                        className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-brand-black"
+                        className="min-h-11 w-full min-w-0 border border-gray-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                       />
                     </div>
                     <div>
@@ -372,7 +390,7 @@ export default function AdminCategoriesPage() {
                         placeholder={`Shop ${form.name || "Category"}`}
                         value={form.homepageLabel}
                         onChange={(e) => setForm((f) => ({ ...f, homepageLabel: e.target.value }))}
-                        className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-brand-black"
+                        className="min-h-11 w-full min-w-0 border border-gray-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                       />
                       <p className="text-xs text-gray-400 mt-0.5">Defaults to &quot;Shop [Name]&quot; if empty</p>
                     </div>
@@ -386,34 +404,33 @@ export default function AdminCategoriesPage() {
                         placeholder="New arrivals weekly"
                         value={form.homepageSubtitle}
                         onChange={(e) => setForm((f) => ({ ...f, homepageSubtitle: e.target.value }))}
-                        className="w-full border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-brand-black"
+                        className="min-h-11 w-full min-w-0 border border-gray-200 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                       />
                     </div>
                   </div>
                 )}
               </div>
 
-              {error && <p className="text-red-600 text-sm">{error}</p>}
-            </form>
+                {error && <p role="alert" className="break-words text-sm text-red-600">{error}</p>}
+              </div>
 
-            <DialogFooter>
+            <DialogFooter className="grid flex-shrink-0 grid-cols-1 gap-2 p-4 sm:flex sm:p-6">
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="px-4 py-2 border border-gray-200 text-sm hover:bg-gray-50 transition-colors cursor-pointer"
+                className="min-h-11 border border-gray-200 px-4 text-sm font-semibold transition-colors hover:bg-gray-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                form=""
                 disabled={submitting}
-                onClick={handleSubmit}
-                className="flex-1 bg-brand-black text-white py-2 text-sm font-bold hover:bg-gray-800 transition-colors disabled:opacity-50 cursor-pointer"
+                className="min-h-11 bg-brand-black px-5 text-sm font-bold text-white transition-colors hover:bg-gray-800 disabled:opacity-50"
               >
                 {submitting ? "Saving…" : editTarget ? "Save Changes" : "Create Category"}
               </button>
             </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
 
@@ -433,6 +450,13 @@ export default function AdminCategoriesPage() {
               ))}
             </div>
           </div>
+        ) : pageError ? (
+          <div className="border border-red-200 bg-red-50 p-5 text-sm text-red-700" role="alert">
+            <p className="font-semibold">{pageError}</p>
+            <button type="button" onClick={retryLoad} className="mt-3 min-h-11 border border-red-300 px-4 font-bold hover:bg-red-100">
+              Retry Categories
+            </button>
+          </div>
         ) : categories.length === 0 ? (
           <div className="text-center py-20 text-gray-400">
             <p className="font-semibold">No categories yet</p>
@@ -444,7 +468,7 @@ export default function AdminCategoriesPage() {
           <>
           <div className="space-y-3 md:hidden" aria-label="Category management cards">
             {categoryRows.map(({ category: cat, depth, parentName }) => (
-              <article key={cat.id} className="border border-gray-200 bg-white p-4">
+              <article key={cat.id} className="admin-long-item min-w-0 border border-gray-200 bg-white p-4">
                 <div className="flex items-start gap-3">
                   <div className="relative flex h-16 w-14 flex-shrink-0 items-center justify-center overflow-hidden border border-gray-200 bg-gray-50">
                     {cat.image ? (
@@ -499,8 +523,8 @@ export default function AdminCategoriesPage() {
             ))}
           </div>
 
-          <div className="hidden overflow-hidden border border-gray-200 bg-white md:block">
-            <table className="w-full text-sm">
+          <div className="hidden max-w-full overflow-x-auto overscroll-x-contain border border-gray-200 bg-white md:block">
+            <table className="w-full min-w-[52rem] text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-widest">
                 <tr>
                   <th className="text-left px-5 py-3">Name</th>
@@ -581,6 +605,11 @@ export default function AdminCategoriesPage() {
             </table>
           </div>
           </>
+        )}
+        {!loading && !pageError && navigationData && (
+          <div className="mt-8 min-w-0">
+            <StoreNavigationManager initialData={navigationData} />
+          </div>
         )}
     </AdminShell>
   );

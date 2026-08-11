@@ -47,6 +47,11 @@ export const PUBLIC_SETTING_DEFAULTS = {
   social_facebook_url: "",
   social_snapchat_url: "",
   social_pinterest_url: "",
+  social_gallery_enabled: "false",
+  social_gallery_source: "instagram",
+  social_gallery_account_label: "",
+  social_gallery_instagram_user_id: "",
+  social_gallery_pinterest_board_id: "",
 
   marketing_whatsapp_enabled: "false",
   marketing_whatsapp_copy:

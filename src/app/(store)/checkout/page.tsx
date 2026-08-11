@@ -584,7 +584,7 @@ export default function CheckoutPage() {
                     key={p.id}
                     type="button"
                     onClick={() => update("paymentMethod", p.id)}
-                    className={`group flex items-center gap-3 p-4 border-2 cursor-pointer text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-pink ${
+                    className={`group flex cursor-pointer items-center gap-3 border-2 p-4 text-left transition-[border-color,background-color,color,box-shadow] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-pink ${
                       selected
                         ? "border-brand-black bg-black text-white shadow-lg"
                         : "border-gray-200 bg-white hover:border-gray-900 hover:shadow-md hover:-translate-y-0.5"
@@ -609,7 +609,7 @@ export default function CheckoutPage() {
                       </p>
                     </div>
                     <span
-                      className={`flex-shrink-0 h-5 w-5 rounded-full border-2 flex items-center justify-center transition-all duration-200 ${
+                      className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-2 transition-[border-color,background-color] duration-200 ${
                         selected
                           ? "border-white bg-brand-pink"
                           : "border-gray-300 bg-transparent"

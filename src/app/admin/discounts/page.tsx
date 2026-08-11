@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 
 interface Coupon {
   id: string;
@@ -71,28 +71,26 @@ export default function AdminDiscountsPage() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8">
+    <AdminShell>
         <h1 className="text-2xl font-black mb-6">Discounts &amp; Coupons</h1>
 
         {/* Create form */}
         <div className="bg-white border border-gray-200 p-5 mb-6 rounded-sm">
           <h2 className="font-bold text-sm uppercase tracking-widest mb-4">New Coupon</h2>
           <form onSubmit={createCoupon} className="flex flex-wrap gap-3 items-end">
-            <div>
+            <div className="w-full sm:w-auto">
               <label className="block text-xs font-semibold mb-1">Code</label>
               <input
-                required type="text" className="input-field uppercase w-36"
+                required type="text" className="input-field w-full uppercase sm:w-36"
                 value={form.code}
                 onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
                 placeholder="SAVE20"
               />
             </div>
-            <div>
+            <div className="w-full sm:w-auto">
               <label className="block text-xs font-semibold mb-1">Type</label>
               <select
-                className="input-field w-36"
+                className="input-field w-full sm:w-36"
                 value={form.type}
                 onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
               >
@@ -100,24 +98,24 @@ export default function AdminDiscountsPage() {
                 <option value="FIXED">Fixed GHS</option>
               </select>
             </div>
-            <div>
+            <div className="w-full sm:w-auto">
               <label className="block text-xs font-semibold mb-1">Value</label>
               <input
-                required type="number" min="1" className="input-field w-24"
+                required type="number" min="1" className="input-field w-full sm:w-24"
                 value={form.value}
                 onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))}
               />
             </div>
-            <div>
+            <div className="w-full sm:w-auto">
               <label className="block text-xs font-semibold mb-1">Description</label>
               <input
-                type="text" className="input-field w-48"
+                type="text" className="input-field w-full sm:w-48"
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                 placeholder="Optional"
               />
             </div>
-            <button type="submit" disabled={saving} className="btn-primary px-5 py-3">
+            <button type="submit" disabled={saving} className="btn-primary w-full px-5 py-3 sm:w-auto">
               {saving ? "Creating..." : "Create"}
             </button>
           </form>
@@ -131,8 +129,8 @@ export default function AdminDiscountsPage() {
             ))}
           </div>
         ) : (
-          <div className="bg-white border border-gray-200 rounded-sm overflow-hidden">
-            <table className="w-full text-sm">
+          <div className="max-w-full overflow-x-auto rounded-sm border border-gray-200 bg-white">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-widest">
                 <tr>
                   <th className="text-left px-4 py-3">Code</th>
@@ -195,7 +193,6 @@ export default function AdminDiscountsPage() {
             </table>
           </div>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }

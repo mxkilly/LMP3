@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { cartDisplaySubtotal, freeDeliveryProgress } from "../src/lib/cartPresentation.ts";
+import { nextGalleryIndex } from "../src/lib/productGallery.ts";
+import { canonicalProductUrl, productShareLinks } from "../src/lib/productShare.ts";
+import { canQuickAddSizeDirectly, findExactVariant, resolveDirectQuickAddVariant } from "../src/lib/productVariants.ts";
+
+const variants = [
+  { id: "red-s", size: "S", color: "Red", stock: 1 },
+  { id: "blue-s", size: "S", color: "Blue", stock: 2 },
+  { id: "red-m", size: "M", color: "Red", stock: 0 },
+];
+
+async function source(path: string) {
+  return readFile(new URL(`../${path}`, import.meta.url), "utf8");
+}
+
+test("quick add resolves only exact, in-stock variants", () => {
+  assert.equal(findExactVariant(variants, { size: "S", color: "Red" })?.id, "red-s");
+  assert.equal(findExactVariant(variants, { size: "M", color: "Blue" }), undefined);
+  assert.equal(canQuickAddSizeDirectly(variants, "S"), undefined, "ambiguous colors must not be guessed");
+  assert.equal(canQuickAddSizeDirectly(variants, "M"), undefined, "out-of-stock size must not be added");
+  assert.equal(resolveDirectQuickAddVariant([{ id: "only", stock: 1 }])?.id, "only");
+});
+
+test("cart presentation calculates subtotal and configured delivery progress", () => {
+  assert.equal(cartDisplaySubtotal([{ unitPrice: 89.95, quantity: 2 }, { unitPrice: 20, quantity: 1 }]), 199.9);
+  const progress = freeDeliveryProgress(200, 300);
+  assert.equal(progress?.remaining, 100);
+  assert.equal(Math.round(progress?.percent ?? 0), 67);
+  assert.equal(progress?.unlocked, false);
+  assert.equal(freeDeliveryProgress(200, 0), null);
+  assert.equal(freeDeliveryProgress(320, 300)?.unlocked, true);
+});
+
+test("gallery navigation wraps safely with thirty images", () => {
+  assert.equal(nextGalleryIndex(29, 30, 1), 0);
+  assert.equal(nextGalleryIndex(0, 30, -1), 29);
+  assert.equal(nextGalleryIndex(0, 1, 1), 0);
+});
+
+test("share links use the canonical product URL without SDKs", () => {
+  const url = canonicalProductUrl("https://lampsi.example", "silk dress");
+  const links = productShareLinks(url, "Silk Dress");
+  assert.equal(url, "https://lampsi.example/product/silk%20dress");
+  assert.match(links.whatsapp, /^https:\/\/wa\.me\/\?text=/);
+  assert.match(links.facebook, /^https:\/\/www\.facebook\.com\/sharer/);
+  assert.match(links.x, /^https:\/\/twitter\.com\/intent\/tweet/);
+  assert.match(links.snapchat, /^https:\/\/www\.snapchat\.com\/scan/);
+});
+
+test("storefront UX contracts keep one drawer, branded skeletons, and reduced motion", async () => {
+  const [layout, skeleton, styles, card, share] = await Promise.all([
+    source("src/app/(store)/layout.tsx"), source("src/components/ui/Skeleton.tsx"),
+    source("src/app/globals.css"), source("src/components/products/ProductCard.tsx"),
+    source("src/components/products/ProductShare.tsx"),
+  ]);
+  assert.equal((layout.match(/<CartNotificationGlobal/g) ?? []).length, 1);
+  assert.match(skeleton, />\s*LAMPSI\s*</);
+  assert.doesNotMatch(skeleton, /FASHION NOVA/i);
+  assert.match(styles, /prefers-reduced-motion:\s*reduce/);
+  assert.doesNotMatch(card, /setInterval/);
+  assert.match(card, /alternateImage/);
+  assert.match(card, /disabled=\{unavailable/);
+  assert.match(share, /navigator\.clipboard\.writeText/);
+});
+
+test("recommendations exclude the current product and inactive products", async () => {
+  const route = await source("src/app/api/products/[slug]/route.ts");
+  assert.match(route, /isActive:\s*true/);
+  assert.match(route, /id:\s*\{\s*notIn:\s*\[product\.id/);
+  assert.match(route, /product\.category\.parentId/);
+});

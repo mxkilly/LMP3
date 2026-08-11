@@ -6,7 +6,7 @@ import ProductRow from "@/components/home/ProductRow";
 import TrustBadges from "@/components/home/TrustBadges";
 import Newsletter from "@/components/home/Newsletter";
 import PromoBanner from "@/components/home/PromoBanner";
-import InstagramFeed from "@/components/home/InstagramFeed";
+import SocialGallery from "@/components/home/SocialGallery";
 import { getPublicSettings } from "@/lib/siteSettings.server";
 import { getHomepageCategories } from "@/lib/categoryData";
 
@@ -147,7 +147,7 @@ export default async function HomePage() {
         accentColor="#C9A84C"
       />
 
-      <InstagramFeed />
+      <SocialGallery />
 
       <Newsletter />
     </>

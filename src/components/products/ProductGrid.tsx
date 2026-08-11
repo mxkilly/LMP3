@@ -1,24 +1,38 @@
 import ProductCard from "./ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
+import ScrollReveal from "@/components/ui/ScrollReveal";
+import { ShoppingBag } from "lucide-react";
+import {
+  productCardImageSizes,
+  productGridClassName,
+  productGridColumnsForItemCount,
+  type ProductGridColumns,
+} from "@/lib/productGridLayout";
 import type { Product } from "@/types";
 
 interface ProductGridProps {
   products: Product[];
   loading?: boolean;
   emptyMessage?: string;
+  columns?: ProductGridColumns;
+  priorityCount?: number;
 }
 
 export default function ProductGrid({
   products,
   loading,
   emptyMessage = "No products found.",
+  columns,
+  priorityCount = 4,
 }: ProductGridProps) {
-  if (loading) return <ProductGridSkeleton />;
+  const resolvedColumns = columns ?? (products.length > 0 ? productGridColumnsForItemCount(products.length) : 4);
+
+  if (loading) return <ProductGridSkeleton columns={resolvedColumns} />;
 
   if (products.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
-        <div className="text-6xl mb-4">🛍️</div>
+        <ShoppingBag size={48} className="mb-4 text-gray-200" aria-hidden="true" />
         <p className="text-xl font-bold text-gray-800 mb-2">Nothing here yet</p>
         <p className="text-gray-500 text-sm max-w-sm">{emptyMessage}</p>
       </div>
@@ -26,10 +40,15 @@ export default function ProductGrid({
   }
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+    <ScrollReveal stagger className={productGridClassName(resolvedColumns)}>
       {products.map((product, i) => (
-        <ProductCard key={product.id} product={product} priority={i < 4} />
+        <ProductCard
+          key={product.id}
+          product={product}
+          priority={i < priorityCount}
+          imageSizes={productCardImageSizes(resolvedColumns)}
+        />
       ))}
-    </div>
+    </ScrollReveal>
   );
 }

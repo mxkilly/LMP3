@@ -58,7 +58,7 @@ function NavigationPanel({ pathname, onNavigate, onLogout }: {
   onLogout: () => void;
 }) {
   return (
-    <div className="flex min-h-full flex-col bg-brand-black text-white">
+    <div className="flex min-h-full min-w-0 flex-col bg-brand-black text-white">
       <div className="border-b border-white/10 px-6 py-5">
         <Image src="/brand/lampsi-logo.png" alt="LAMPSI" width={150} height={50} className="h-8 w-auto" priority />
         <p className="text-xs uppercase tracking-widest text-gray-400">Admin</p>
@@ -71,7 +71,7 @@ function NavigationPanel({ pathname, onNavigate, onLogout }: {
               key={href}
               href={href}
               onClick={onNavigate}
-              className={`flex items-center gap-3 px-6 py-3 text-sm transition-colors ${active ? "bg-white/10 font-semibold text-white" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}
+              className={`flex min-h-11 min-w-0 items-center gap-3 px-6 py-3 text-sm transition-colors ${active ? "bg-white/10 font-semibold text-white" : "text-gray-400 hover:bg-white/5 hover:text-white"}`}
             >
               <Icon size={16} />{label}
             </Link>
@@ -101,11 +101,11 @@ export default function AdminNav() {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-56 flex-shrink-0 lg:block">
+      <aside className="sticky top-0 hidden h-dvh w-56 flex-shrink-0 lg:block">
         <NavigationPanel pathname={pathname} onLogout={handleLogout} />
       </aside>
 
-      <header className="admin-mobile-header fixed inset-x-0 top-0 z-40 flex h-16 items-center gap-2 border-b border-white/10 bg-brand-black px-3 text-white lg:hidden">
+      <header className="admin-mobile-header fixed inset-x-0 top-0 z-40 flex h-16 max-w-full items-center gap-2 border-b border-white/10 bg-brand-black px-3 text-white lg:hidden">
         <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
           <Dialog.Trigger asChild>
             <button type="button" className="-ml-1 inline-flex h-11 w-11 flex-shrink-0 items-center justify-center text-white hover:text-brand-pink" aria-label="Open admin navigation" aria-expanded={mobileOpen}>
@@ -114,8 +114,9 @@ export default function AdminNav() {
           </Dialog.Trigger>
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70 data-[state=open]:animate-in data-[state=closed]:animate-out" />
-            <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[88vw] overflow-y-auto bg-brand-black shadow-xl focus:outline-none data-[state=open]:animate-slide-in">
+            <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[88vw] overflow-y-auto overscroll-contain bg-brand-black shadow-xl focus:outline-none data-[state=open]:animate-slide-in">
               <Dialog.Title className="sr-only">Admin navigation</Dialog.Title>
+              <Dialog.Description className="sr-only">Navigate between LAMPSI administration pages.</Dialog.Description>
               <Dialog.Close asChild>
                 <button type="button" className="absolute right-3 top-3 z-10 p-2 text-gray-300 hover:text-white" aria-label="Close admin navigation"><X size={20} /></button>
               </Dialog.Close>

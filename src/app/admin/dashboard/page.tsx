@@ -123,7 +123,7 @@ export default function AdminDashboard() {
 
         {loading ? (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+            <div className="grid gap-4 min-[390px]:grid-cols-2 lg:grid-cols-5 mb-8">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="bg-white border border-gray-200 p-5 rounded-sm">
                   <MuiSkeleton variant="circular" width={40} height={40} sx={{ mb: 1.5 }} />
@@ -132,7 +132,7 @@ export default function AdminDashboard() {
                 </div>
               ))}
             </div>
-            <div className="bg-white border border-gray-200 rounded-sm overflow-hidden">
+            <div className="max-w-full overflow-x-auto rounded-sm border border-gray-200 bg-white">
               <div className="px-5 py-4 border-b border-gray-100">
                 <MuiSkeleton variant="text" width={120} height={20} />
               </div>
@@ -146,7 +146,7 @@ export default function AdminDashboard() {
         ) : (
           <>
             {/* Stat cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+            <div className="grid gap-4 min-[390px]:grid-cols-2 lg:grid-cols-5 mb-8">
               {statCards.map(({ icon: Icon, label, value, color, bg }) => (
                 <div
                   key={label}
@@ -238,13 +238,13 @@ export default function AdminDashboard() {
             )}
 
             {/* Recent orders */}
-            <div className="bg-white border border-gray-200 rounded-sm overflow-hidden">
+            <div className="max-w-full overflow-x-auto rounded-sm border border-gray-200 bg-white">
               <div className="px-5 py-4 border-b border-gray-100">
                 <h2 className="font-bold text-sm uppercase tracking-widest">
                   Recent Orders
                 </h2>
               </div>
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[36rem] text-sm">
                 <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-widest">
                   <tr>
                     <th className="text-left px-5 py-3">Order</th>

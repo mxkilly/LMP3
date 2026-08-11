@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminNav from "@/components/admin/AdminNav";
+import AdminShell from "@/components/admin/AdminShell";
 
 interface Customer {
   id: string;
@@ -31,9 +31,7 @@ export default function AdminCustomersPage() {
   }, [router]);
 
   return (
-    <div className="flex min-h-screen">
-      <AdminNav />
-      <main className="flex-1 p-8 overflow-auto">
+    <AdminShell>
         <h1 className="text-2xl font-black mb-6">Customers</h1>
         {loading ? (
           <div className="space-y-2">
@@ -41,7 +39,7 @@ export default function AdminCustomersPage() {
           </div>
         ) : (
           <div className="bg-white border border-gray-200 rounded-sm overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[48rem] text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-widest">
                 <tr>
                   <th className="text-left px-4 py-3">Name</th>
@@ -70,7 +68,6 @@ export default function AdminCustomersPage() {
             </table>
           </div>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }

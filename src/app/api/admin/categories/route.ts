@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { buildCategoryTree, categorySlugify, nextAvailableCategorySlug, wouldCreateCategoryCycle } from "@/lib/categoryTree";
+import {
+  buildDefaultStorefrontNavigationConfig,
+  parseStorefrontNavigationConfig,
+  storefrontNavigationIssues,
+  STOREFRONT_NAVIGATION_SETTING_KEY,
+} from "@/lib/storefrontNavigation";
 import { z } from "zod";
 
 async function requireAdmin() {
@@ -27,12 +33,35 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const categories = await prisma.category.findMany({
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: { _count: { select: { products: true } } },
-  });
+  const [categories, navigationSetting] = await Promise.all([
+    prisma.category.findMany({
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      include: { _count: { select: { products: true } } },
+    }),
+    prisma.siteSetting.findUnique({ where: { key: STOREFRONT_NAVIGATION_SETTING_KEY } }),
+  ]);
+  const storedNavigation = parseStorefrontNavigationConfig(navigationSetting?.value);
+  const navigationConfig = storedNavigation ?? buildDefaultStorefrontNavigationConfig(categories);
 
-  return NextResponse.json({ categories: buildCategoryTree(categories) });
+  return NextResponse.json({
+    categories: buildCategoryTree(categories),
+    navigation: {
+      configured: Boolean(storedNavigation),
+      configurationError: navigationSetting && !storedNavigation
+        ? "The saved navigation document is invalid, so the canonical default is active. Save a corrected menu to replace it."
+        : null,
+      config: navigationConfig,
+      categories: categories.map(({ id, name, slug, parentId, isActive, sortOrder }) => ({
+        id,
+        name,
+        slug,
+        parentId,
+        isActive,
+        sortOrder,
+      })),
+      issues: storefrontNavigationIssues(navigationConfig, categories),
+    },
+  });
 }
 
 export async function POST(req: NextRequest) {

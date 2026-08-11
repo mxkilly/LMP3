@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminNotificationsProvider } from "@/components/admin/AdminNotifications";
 
 export const metadata: Metadata = {
   title: "Administration",
@@ -6,5 +7,9 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen bg-gray-50">{children}</div>;
+  return (
+    <AdminNotificationsProvider>
+      <div className="min-h-screen bg-gray-50">{children}</div>
+    </AdminNotificationsProvider>
+  );
 }

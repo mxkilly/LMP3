@@ -107,7 +107,7 @@ export default function AdminOrdersPage() {
 
         {loading ? <div className="space-y-3">{Array.from({ length: 5 }).map((_, index) => <div key={index} className="h-16 rounded bg-gray-100 shimmer" />)}</div> : (
           <div className="overflow-x-auto rounded-sm border border-gray-200 bg-white">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[64rem] text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-widest text-gray-500"><tr>
                 <th className="w-8 px-4 py-3" /><th className="px-4 py-3 text-left">Order #</th><th className="px-4 py-3 text-left">Customer</th><th className="px-4 py-3 text-left">Payment</th><th className="px-4 py-3 text-left">Total</th><th className="px-4 py-3 text-left">Status</th><th className="px-4 py-3 text-left">Date</th>
               </tr></thead>
