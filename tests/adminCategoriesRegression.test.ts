@@ -95,7 +95,7 @@ test("Categories selection is local state and the navigation editor does not ref
   ]);
   const openEdit = page.slice(page.indexOf("function openEdit"), page.indexOf("async function handleSubmit"));
   assert.doesNotMatch(openEdit, /fetch\(|\bload\(/);
-  assert.equal((page.match(/fetch\("\/api\/admin\/categories", \{ cache: "no-store" \}\)/g) ?? []).length, 1);
+  assert.equal((page.match(/fetch\("\/api\/admin\/categories", \{ cache: "no-store", credentials: "same-origin" \}\)/g) ?? []).length, 1);
   assert.doesNotMatch(navigation, /useEffect|cache:\s*"no-store"/);
   assert.match(navigation, /expandedItemId === item\.id/);
   assert.match(navigation, /const NavigationItemCard = memo/);

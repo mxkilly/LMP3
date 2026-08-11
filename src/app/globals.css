@@ -88,6 +88,19 @@
     @apply transition-[box-shadow,border-color] duration-300 hover:shadow-[0_12px_34px_rgba(0,0,0,0.08)];
   }
 
+  .product-card-layout {
+    container: product-card / inline-size;
+  }
+
+  .quick-add-size-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .quick-add-scroll {
+    scrollbar-gutter: stable;
+  }
+
   .shimmer {
     background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
     background-size: 200% 100%;
@@ -197,6 +210,9 @@
 
 .quick-add-desktop { display: none; }
 .quick-add-touch { display: block; }
+@container product-card (min-width: 18rem) {
+  .quick-add-size-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
   .quick-add-desktop { display: block; }
   .quick-add-touch { display: none; }

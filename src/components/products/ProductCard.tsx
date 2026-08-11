@@ -19,6 +19,7 @@ import type { Product, ProductVariant } from "@/types";
 interface ProductCardProps {
   product: Product;
   priority?: boolean;
+  imageSizes?: string;
 }
 
 interface QuickAddPanelProps {
@@ -67,26 +68,33 @@ function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariant
       {colors.length > 0 && (
         <fieldset>
           <legend className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-600">
-            {hasMultipleColors && !selectedColor ? "Choose a color" : `Color${selectedColor ? `: ${selectedColor}` : ""}`}
+            Choose a color
           </legend>
           <div className="flex flex-wrap gap-2">
             {colors.map((color) => {
               const sample = product.variants.find((variant) => variant.color === color.value);
+              const selected = selectedColor === color.value;
               return (
                 <button
                   key={color.value}
                   type="button"
                   onClick={() => setSelectedColor(color.value)}
                   disabled={!color.available}
-                  aria-pressed={selectedColor === color.value}
-                  className="flex min-h-10 items-center gap-2 rounded-sm border border-gray-300 bg-white px-2.5 text-[11px] font-semibold transition-colors hover:border-brand-black aria-pressed:border-brand-black aria-pressed:bg-brand-black aria-pressed:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label={`Choose ${color.value}`}
+                  aria-pressed={selected}
+                  title={color.value}
+                  className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-white transition-[border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35 ${selected ? "border-brand-black ring-2 ring-brand-pink ring-offset-1" : "border-gray-300 hover:border-brand-black"}`}
                 >
-                  <span className="h-4 w-4 rounded-full border border-black/15" style={{ backgroundColor: sample?.colorHex || "#ddd" }} />
-                  {color.value}
+                  <span
+                    className="h-6 w-6 rounded-full border border-black/25 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.45)]"
+                    style={{ backgroundColor: sample?.colorHex || "#ddd" }}
+                    aria-hidden="true"
+                  />
                 </button>
               );
             })}
           </div>
+          <p className="sr-only" aria-live="polite">{selectedColor ? `${selectedColor} selected.` : "No color selected."}</p>
         </fieldset>
       )}
 
@@ -95,7 +103,7 @@ function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariant
           <legend className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-600">
             {hasMultipleColors && !selectedColor ? "Select color first" : "Choose a size"}
           </legend>
-          <div className="grid grid-cols-4 gap-2 min-[390px]:grid-cols-5">
+          <div className="quick-add-size-grid gap-2">
             {sizes.map((size) => {
               const variant = variantForSize(size.value);
               const unavailable = !variant || variant.stock <= 0;
@@ -123,7 +131,11 @@ function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariant
   );
 }
 
-export default function ProductCard({ product, priority }: ProductCardProps) {
+export default function ProductCard({
+  product,
+  priority,
+  imageSizes = "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw",
+}: ProductCardProps) {
   const [hovered, setHovered] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [addingVariantId, setAddingVariantId] = useState<string | null>(null);
@@ -160,7 +172,7 @@ export default function ProductCard({ product, priority }: ProductCardProps) {
 
   return (
     <article
-      className="group relative flex min-w-0 flex-col product-card-hover"
+      className="product-card-layout group relative flex h-full min-w-0 flex-col product-card-hover"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -172,8 +184,8 @@ export default function ProductCard({ product, priority }: ProductCardProps) {
               alt={primaryImage.alt || product.name}
               fill
               priority={priority}
-              className={`object-cover transition-[opacity,transform] duration-300 ${hovered && alternateImage ? "scale-[1.02] opacity-0" : "scale-100 opacity-100"}`}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className={`object-contain transition-[opacity,transform] duration-300 ${hovered && alternateImage ? "scale-[1.02] opacity-0" : "scale-100 opacity-100"}`}
+              sizes={imageSizes}
             />
           )}
           {alternateImage && (
@@ -181,8 +193,8 @@ export default function ProductCard({ product, priority }: ProductCardProps) {
               src={alternateImage.url}
               alt=""
               fill
-              className={`object-cover transition-[opacity,transform] duration-300 ${hovered ? "scale-[1.02] opacity-100" : "scale-100 opacity-0"}`}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className={`object-contain transition-[opacity,transform] duration-300 ${hovered ? "scale-[1.02] opacity-100" : "scale-100 opacity-0"}`}
+              sizes={imageSizes}
               aria-hidden="true"
             />
           )}
@@ -204,7 +216,7 @@ export default function ProductCard({ product, priority }: ProductCardProps) {
           <Heart size={17} fill={wishlisted ? "currentColor" : "none"} />
         </button>
 
-        <div className="quick-add-desktop absolute inset-x-2 bottom-2 z-10 translate-y-2 rounded-md border border-black/5 bg-white p-3 opacity-0 shadow-lg transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
+        <div className="quick-add-desktop quick-add-scroll absolute inset-x-2 bottom-2 z-10 max-h-[64%] translate-y-2 overflow-y-auto overscroll-contain rounded-md border border-black/5 bg-white p-3 opacity-0 shadow-lg transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
           <p className="mb-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-brand-black">Add to Bag</p>
           <QuickAddPanel product={product} selectedColor={selectedColor} setSelectedColor={setSelectedColor} addingVariantId={addingVariantId} onAdd={addExactVariant} />
         </div>

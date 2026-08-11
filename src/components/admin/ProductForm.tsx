@@ -11,6 +11,7 @@ import ProductImageManager, {
   serializeProductImages,
   type ProductImageRow,
 } from "@/components/admin/ProductImageManager";
+import { useAdminNotifications } from "@/components/admin/AdminNotifications";
 
 interface Category {
   id: string;
@@ -44,6 +45,7 @@ const EMPTY_FORM: ProductFormData = {
 
 export default function ProductForm({ productId }: { productId?: string }) {
   const router = useRouter();
+  const notifications = useAdminNotifications();
   const isEdit = !!productId;
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -81,8 +83,15 @@ export default function ProductForm({ productId }: { productId?: string }) {
 
   useEffect(() => {
     if (!productId) return;
-    fetch(`/api/admin/products/${productId}`)
-      .then((r) => r.json())
+    fetch(`/api/admin/products/${productId}`, { credentials: "same-origin" })
+      .then((r) => {
+        if (r.status === 401) {
+          router.replace(`/admin/login?next=${encodeURIComponent(`/admin/products/${productId}/edit`)}`);
+          return { product: null };
+        }
+        if (!r.ok) throw new Error("Unable to load this product.");
+        return r.json();
+      })
       .then(({ product }) => {
         if (!product) return;
         setForm({
@@ -112,8 +121,13 @@ export default function ProductForm({ productId }: { productId?: string }) {
             : [{ ...EMPTY_VARIANT }],
         });
       })
+      .catch((caught) => {
+        const message = caught instanceof Error ? caught.message : "Unable to load this product.";
+        setError(message);
+        notifications.error(message);
+      })
       .finally(() => setLoadingProduct(false));
-  }, [productId]);
+  }, [notifications, productId, router]);
 
   function setField<K extends keyof ProductFormData>(key: K, val: ProductFormData[K]) {
     setForm((f) => ({ ...f, [key]: val }));
@@ -131,11 +145,15 @@ export default function ProductForm({ productId }: { productId?: string }) {
     e.preventDefault();
     setError("");
     if (imageCount > MAX_PRODUCT_IMAGES) {
-      setError(`A product can have at most ${MAX_PRODUCT_IMAGES} images.`);
+      const message = `A product can have at most ${MAX_PRODUCT_IMAGES} images.`;
+      setError(message);
+      notifications.error(message);
       return;
     }
     if (hasUnresolvedProductImages(form.images)) {
-      setError("Wait for image uploads to finish, or retry/remove failed images before saving.");
+      const message = "Wait for image uploads to finish, or retry/remove failed images before saving.";
+      setError(message);
+      notifications.warning(message);
       return;
     }
     setSaving(true);
@@ -176,21 +194,31 @@ export default function ProductForm({ productId }: { productId?: string }) {
       const url = isEdit ? `/api/admin/products/${productId}` : "/api/admin/products";
       const res = await fetch(url, {
         method: isEdit ? "PATCH" : "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      if (res.status === 401) {
+        notifications.warning("Your Admin session expired. Sign in again to save this product.");
+        router.replace(`/admin/login?next=${encodeURIComponent(isEdit ? `/admin/products/${productId}/edit` : "/admin/products/new")}`);
+        return;
+      }
       if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
         const msg = Array.isArray(data.error)
           ? data.error.map((e: { message: string }) => e.message).join(", ")
           : data.error || "Failed to save product";
         setError(msg);
+        notifications.error(msg);
         return;
       }
+      notifications.success(isEdit ? "Product changes saved." : "Product created.");
       router.push("/admin/products");
       router.refresh();
     } catch {
-      setError("Network error. Please try again.");
+      const message = "Network error. Please try again.";
+      setError(message);
+      notifications.error(message);
     } finally {
       setSaving(false);
     }

@@ -74,11 +74,15 @@ test("category heroes use committed local assets and never expose image alt text
 });
 
 test("admin settings prevent enabling integrations before their environment is configured", async () => {
-  const route = await source("src/app/api/admin/settings/route.ts");
-  assert.match(route, /WHATSAPP_OPT_IN_TEMPLATE_NAME/);
-  assert.match(route, /WHATSAPP_DROP_TEMPLATE_NAME/);
-  assert.match(route, /NEXT_PUBLIC_TAWK_PROPERTY_ID/);
-  assert.match(route, /status: 409/);
+  const [route, validation] = await Promise.all([
+    source("src/app/api/admin/settings/route.ts"),
+    source("src/lib/adminSettings.ts"),
+  ]);
+  assert.match(route, /prepareAdminSettingsWrite/);
+  assert.match(validation, /WHATSAPP_OPT_IN_TEMPLATE_NAME/);
+  assert.match(validation, /WHATSAPP_DROP_TEMPLATE_NAME/);
+  assert.match(validation, /NEXT_PUBLIC_TAWK_PROPERTY_ID/);
+  assert.match(validation, /status: 409/);
 });
 
 test("local rate-limit fallback is periodically bounded", async () => {

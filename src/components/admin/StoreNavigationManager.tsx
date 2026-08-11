@@ -20,6 +20,7 @@ import {
   type StorefrontNavigationConfigItem,
   type StorefrontNavigationIssue,
 } from "@/lib/storefrontNavigation";
+import { useAdminNotifications } from "@/components/admin/AdminNotifications";
 
 export interface NavigationCategory {
   id: string;
@@ -318,12 +319,12 @@ const NavigationItemCard = memo(function NavigationItemCard({
 });
 
 export default function StoreNavigationManager({ initialData }: { initialData: StoreNavigationBootstrap }) {
+  const notifications = useAdminNotifications();
   const [config, setConfig] = useState(() => initialData.config);
   const [configured, setConfigured] = useState(initialData.configured);
   const [configurationError, setConfigurationError] = useState(initialData.configurationError ?? "");
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const categories = initialData.categories;
 
@@ -365,13 +366,11 @@ export default function StoreNavigationManager({ initialData }: { initialData: S
       ...current,
       items: current.items.map((item) => item.id === itemId ? update(item) : item),
     }));
-    setMessage("");
     setError("");
   }, []);
 
   const moveItem = useCallback((from: number, to: number) => {
     setConfig((current) => ({ ...current, items: moveNavigationEntry(current.items, from, to) }));
-    setMessage("");
   }, []);
 
   const removeItem = useCallback((itemId: string) => {
@@ -380,7 +379,6 @@ export default function StoreNavigationManager({ initialData }: { initialData: S
       items: current.items.filter((item) => item.id !== itemId),
     }));
     setExpandedItemId((current) => current === itemId ? null : current);
-    setMessage("");
   }, []);
 
   const toggleExpanded = useCallback((itemId: string) => {
@@ -404,28 +402,32 @@ export default function StoreNavigationManager({ initialData }: { initialData: S
     };
     setConfig((current) => ({ ...current, items: [...current.items, item] }));
     setExpandedItemId(id);
-    setMessage("");
   }
 
   async function save() {
     if (saving || localIssues.length > 0 || hasInvalidLabels || config.items.length === 0) return;
     setSaving(true);
-    setMessage("");
     setError("");
     try {
       const response = await fetch("/api/admin/storefront-navigation", {
         method: "PUT",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
       });
-      const data = await response.json() as { error?: string; config?: StorefrontNavigationConfig };
-      if (!response.ok) throw new Error(data.error || "Unable to save storefront navigation.");
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(errorPayload.error || "Unable to save storefront navigation.");
+      }
+      const data = await response.json() as { config?: StorefrontNavigationConfig };
       if (data.config) setConfig(data.config);
       setConfigured(true);
       setConfigurationError("");
-      setMessage("Store navigation saved. Desktop, tablet and mobile now use this order.");
+      notifications.success("Store navigation saved across desktop, tablet and mobile.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to save storefront navigation.");
+      const message = caught instanceof Error ? caught.message : "Unable to save storefront navigation.";
+      setError(message);
+      notifications.error(message);
     } finally {
       setSaving(false);
     }
@@ -436,19 +438,24 @@ export default function StoreNavigationManager({ initialData }: { initialData: S
     const confirmed = globalThis.confirm?.("Restore the canonical LAMPSI storefront menu? Your category and product data will not be changed.") ?? false;
     if (!confirmed) return;
     setSaving(true);
-    setMessage("");
     setError("");
     try {
-      const response = await fetch("/api/admin/storefront-navigation", { method: "DELETE" });
-      const data = await response.json() as { error?: string; config?: StorefrontNavigationConfig };
-      if (!response.ok || !data.config) throw new Error(data.error || "Unable to restore the default navigation.");
+      const response = await fetch("/api/admin/storefront-navigation", { method: "DELETE", credentials: "same-origin" });
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(errorPayload.error || "Unable to restore the default navigation.");
+      }
+      const data = await response.json() as { config?: StorefrontNavigationConfig };
+      if (!data.config) throw new Error("Unable to restore the default navigation.");
       setConfig(data.config);
       setConfigured(false);
       setConfigurationError("");
       setExpandedItemId(null);
-      setMessage("Canonical navigation restored. Categories and products were unchanged.");
+      notifications.success("Canonical navigation restored. Categories and products were unchanged.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to restore the default navigation.");
+      const message = caught instanceof Error ? caught.message : "Unable to restore the default navigation.";
+      setError(message);
+      notifications.error(message);
     } finally {
       setSaving(false);
     }
@@ -481,9 +488,9 @@ export default function StoreNavigationManager({ initialData }: { initialData: S
           </div>
         </div>
 
-        {(configurationError || error || message) && (
-          <div role={error || configurationError ? "alert" : "status"} className={`mt-4 break-words border px-3 py-2 text-sm ${error || configurationError ? "border-amber-200 bg-amber-50 text-amber-900" : "border-green-200 bg-green-50 text-green-800"}`}>
-            {error || configurationError || message}
+        {(configurationError || error) && (
+          <div role="alert" className="mt-4 break-words border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {error || configurationError}
           </div>
         )}
       </div>

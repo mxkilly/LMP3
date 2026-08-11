@@ -2,20 +2,32 @@ import ProductCard from "./ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 import { ShoppingBag } from "lucide-react";
+import {
+  productCardImageSizes,
+  productGridClassName,
+  productGridColumnsForItemCount,
+  type ProductGridColumns,
+} from "@/lib/productGridLayout";
 import type { Product } from "@/types";
 
 interface ProductGridProps {
   products: Product[];
   loading?: boolean;
   emptyMessage?: string;
+  columns?: ProductGridColumns;
+  priorityCount?: number;
 }
 
 export default function ProductGrid({
   products,
   loading,
   emptyMessage = "No products found.",
+  columns,
+  priorityCount = 4,
 }: ProductGridProps) {
-  if (loading) return <ProductGridSkeleton />;
+  const resolvedColumns = columns ?? (products.length > 0 ? productGridColumnsForItemCount(products.length) : 4);
+
+  if (loading) return <ProductGridSkeleton columns={resolvedColumns} />;
 
   if (products.length === 0) {
     return (
@@ -28,9 +40,14 @@ export default function ProductGrid({
   }
 
   return (
-    <ScrollReveal stagger className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+    <ScrollReveal stagger className={productGridClassName(resolvedColumns)}>
       {products.map((product, i) => (
-        <ProductCard key={product.id} product={product} priority={i < 4} />
+        <ProductCard
+          key={product.id}
+          product={product}
+          priority={i < priorityCount}
+          imageSizes={productCardImageSizes(resolvedColumns)}
+        />
       ))}
     </ScrollReveal>
   );

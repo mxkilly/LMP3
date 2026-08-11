@@ -93,8 +93,12 @@ export async function clearSession(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE);
 }
 
-export async function getAdminSession(): Promise<string | null> {
-  const cookieStore = await cookies();
+type AdminRequestCookieSource = {
+  cookies: { get(name: string): { value: string } | undefined };
+};
+
+export async function getAdminSession(request?: AdminRequestCookieSource): Promise<string | null> {
+  const cookieStore = request?.cookies ?? await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   const userId = token ? verifyToken(token, "admin") : null;
   if (!userId) return null;
@@ -148,8 +152,7 @@ export async function bootstrapAdministrator(): Promise<void> {
   });
 }
 
-export async function requireAdmin(_request?: unknown): Promise<{ ok: boolean; userId?: string }> {
-  void _request;
-  const userId = await getAdminSession();
+export async function requireAdmin(request?: AdminRequestCookieSource): Promise<{ ok: boolean; userId?: string }> {
+  const userId = await getAdminSession(request);
   return userId ? { ok: true, userId } : { ok: false };
 }

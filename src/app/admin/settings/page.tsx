@@ -2,46 +2,70 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Upload, Check, Loader2, ExternalLink, AlertTriangle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Upload, Loader2, ExternalLink, AlertTriangle } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
+import { useAdminNotifications } from "@/components/admin/AdminNotifications";
+
+interface GalleryStatus {
+  enabled: boolean;
+  source: "instagram" | "pinterest";
+  tokenConfigured: boolean;
+  configurationComplete: boolean;
+  ready: boolean;
+  message: string;
+}
+
+function SettingsFieldError({ name, errors }: { name: string; errors: Record<string, string> }) {
+  const message = errors[name];
+  return message ? <p id={`setting-${name}-error`} className="mt-1 text-xs font-semibold text-red-600">{message}</p> : null;
+}
 
 // ─── OG Image uploader — saves immediately, independent of main form ──────────
 function OgImageSection() {
+  const notifications = useAdminNotifications();
   const fileRef = useRef<HTMLInputElement>(null);
   const [currentUrl, setCurrentUrl] = useState<string | null>(null);
   const [uploading, setUploading]   = useState(false);
-  const [saved, setSaved]           = useState(false);
   const [error, setError]           = useState("");
 
   useEffect(() => {
-    fetch("/api/admin/settings")
-      .then((r) => r.json())
-      .then(({ settings }) => { if (settings?.og_image_url) setCurrentUrl(settings.og_image_url); });
+    fetch("/api/admin/settings", { credentials: "same-origin" })
+      .then((r) => {
+        if (!r.ok) throw new Error("Unable to load the current sharing image.");
+        return r.json();
+      })
+      .then(({ settings }) => { if (settings?.og_image_url) setCurrentUrl(settings.og_image_url); })
+      .catch(() => {});
   }, []);
 
   async function handleFile(file: File) {
     setError("");
-    setSaved(false);
     setUploading(true);
     try {
       const form = new FormData();
       form.append("file", file);
-      const up = await fetch("/api/admin/upload", { method: "POST", body: form });
+      const up = await fetch("/api/admin/upload", { method: "POST", body: form, credentials: "same-origin" });
+      if (!up.ok) {
+        const uploadError = await up.json().catch(() => ({}));
+        throw new Error(uploadError.error || "Upload failed");
+      }
       const upData = await up.json();
-      if (!up.ok) throw new Error(upData.error || "Upload failed");
 
       const save = await fetch("/api/admin/settings", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ og_image_url: upData.url }),
       });
       if (!save.ok) throw new Error("Failed to save setting");
 
       setCurrentUrl(upData.url);
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+      notifications.success("Social sharing image saved.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      const message = e instanceof Error ? e.message : "Unable to save the sharing image.";
+      setError(message);
+      notifications.error(message);
     } finally {
       setUploading(false);
     }
@@ -107,12 +131,7 @@ function OgImageSection() {
             {uploading ? "Uploading…" : currentUrl ? "Replace OG image" : "Upload OG image"}
           </button>
 
-          {saved && (
-            <p className="flex items-center gap-1.5 text-green-600 text-xs font-semibold">
-              <Check size={13} /> Saved! OG image updated.
-            </p>
-          )}
-          {error && <p className="text-red-500 text-xs">{error}</p>}
+          {error && <p role="alert" className="text-red-600 text-xs font-semibold">{error}</p>}
 
           {absoluteUrl && (
             <div className="space-y-1">
@@ -164,6 +183,11 @@ interface Settings {
   social_facebook_url:     string;
   social_snapchat_url:     string;
   social_pinterest_url:    string;
+  social_gallery_enabled:  string;
+  social_gallery_source:   string;
+  social_gallery_account_label: string;
+  social_gallery_instagram_user_id: string;
+  social_gallery_pinterest_board_id: string;
   // Marketing
   marketing_whatsapp_enabled: string;
   marketing_whatsapp_copy: string;
@@ -214,6 +238,11 @@ const DEFAULTS: Settings = {
   social_facebook_url:     "",
   social_snapchat_url:     "",
   social_pinterest_url:    "",
+  social_gallery_enabled:  "false",
+  social_gallery_source:   "instagram",
+  social_gallery_account_label: "",
+  social_gallery_instagram_user_id: "",
+  social_gallery_pinterest_board_id: "",
   marketing_whatsapp_enabled: "false",
   marketing_whatsapp_copy: "Join our WhatsApp alert list for new drops and flash-sale announcements. You can opt out at any time.",
   support_widget_enabled:   "true",
@@ -237,38 +266,73 @@ const DEFAULTS: Settings = {
 };
 
 export default function SettingsPage() {
+  const router = useRouter();
+  const notifications = useAdminNotifications();
+  const formRef = useRef<HTMLFormElement>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   const [loading, setLoading]   = useState(true);
   const [saving, setSaving]     = useState(false);
-  const [saved, setSaved]       = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [galleryStatus, setGalleryStatus] = useState<GalleryStatus | null>(null);
 
   const [maintenance, setMaintenance]       = useState(false);
   const [maintenanceLoading, setMaintLoading] = useState(false);
 
   useEffect(() => {
-    fetch("/api/admin/settings")
-      .then((r) => r.json())
-      .then(({ settings: s }) => setSettings({ ...DEFAULTS, ...s }))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-    fetch("/api/admin/maintenance")
-      .then((r) => r.json())
-      .then(({ maintenance: m }) => setMaintenance(!!m))
-      .catch(() => {});
-  }, []);
+    let active = true;
+    async function loadSettings() {
+      try {
+        const [settingsResponse, maintenanceResponse] = await Promise.all([
+          fetch("/api/admin/settings", { credentials: "same-origin" }),
+          fetch("/api/admin/maintenance", { credentials: "same-origin" }),
+        ]);
+        if (settingsResponse.status === 401 || maintenanceResponse.status === 401) {
+          router.replace("/admin/login?next=%2Fadmin%2Fsettings");
+          return;
+        }
+        if (!settingsResponse.ok || !maintenanceResponse.ok) throw new Error("Unable to load Site Settings.");
+        const [{ settings: savedSettings, socialGalleryStatus }, { maintenance: maintenanceMode }] = await Promise.all([
+          settingsResponse.json(),
+          maintenanceResponse.json(),
+        ]);
+        if (!active) return;
+        setSettings({ ...DEFAULTS, ...savedSettings });
+        setGalleryStatus(socialGalleryStatus ?? null);
+        setMaintenance(Boolean(maintenanceMode));
+      } catch (caught) {
+        if (active) notifications.error(caught instanceof Error ? caught.message : "Unable to load Site Settings.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void loadSettings();
+    return () => { active = false; };
+  }, [notifications, router]);
 
   async function toggleMaintenance() {
     const next = !maintenance;
     if (next && !confirm("Put the store in maintenance mode? Visitors will see a maintenance page until you turn it off.")) return;
     setMaintLoading(true);
     try {
-      await fetch("/api/admin/maintenance", {
+      const response = await fetch("/api/admin/maintenance", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ maintenance: next }),
       });
+      if (response.status === 401) {
+        router.replace("/admin/login?next=%2Fadmin%2Fsettings");
+        return;
+      }
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || "Unable to update maintenance mode.");
+      }
       setMaintenance(next);
+      notifications.success(next ? "Maintenance mode enabled." : "Store is live again.");
+    } catch (caught) {
+      notifications.error(caught instanceof Error ? caught.message : "Unable to update maintenance mode.");
     } finally {
       setMaintLoading(false);
     }
@@ -277,21 +341,44 @@ export default function SettingsPage() {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setSaved(false);
     setSaveError("");
+    setFieldErrors({});
     try {
       const response = await fetch("/api/admin/settings", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
+      if (response.status === 401) {
+        notifications.warning("Your Admin session expired. Sign in again to save changes.");
+        router.replace("/admin/login?next=%2Fadmin%2Fsettings");
+        return;
+      }
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        const message = payload.error || "Unable to save settings.";
+        const nextErrors = payload.fieldErrors && typeof payload.fieldErrors === "object" ? payload.fieldErrors : {};
+        setSaveError(message);
+        setFieldErrors(nextErrors);
+        notifications.error(message);
+        const firstKey = Object.keys(nextErrors)[0];
+        if (firstKey) {
+          window.requestAnimationFrame(() => {
+            const control = formRef.current?.elements.namedItem(firstKey);
+            if (control instanceof HTMLElement) control.focus();
+          });
+        }
+        return;
+      }
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Unable to save settings.");
-      setSaved(true);
+      setGalleryStatus(payload.socialGalleryStatus ?? null);
       window.dispatchEvent(new Event("lampsi-settings-updated"));
-      setTimeout(() => setSaved(false), 2500);
+      notifications.success("Site Settings saved.");
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Unable to save settings.");
+      const message = error instanceof Error ? error.message : "Unable to save settings.";
+      setSaveError(message);
+      notifications.error(message);
     } finally {
       setSaving(false);
     }
@@ -299,16 +386,42 @@ export default function SettingsPage() {
 
   function toggle(key: keyof Settings) {
     setSettings((s) => ({ ...s, [key]: s[key] === "true" ? "false" : "true" }));
+    clearFieldError(key);
   }
 
   function setNum(key: keyof Settings, value: string) {
     if (value === "" || /^\d*\.?\d*$/.test(value)) {
       setSettings((s) => ({ ...s, [key]: value }));
+      clearFieldError(key);
     }
   }
 
   function setStr(key: keyof Settings, value: string) {
     setSettings((s) => ({ ...s, [key]: value }));
+    if (key.startsWith("social_gallery_") || key === "social_instagram_url" || key === "social_pinterest_url") {
+      setGalleryStatus(null);
+    }
+    clearFieldError(key);
+  }
+
+  function clearFieldError(key: keyof Settings) {
+    setFieldErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    setSaveError("");
+  }
+
+  function fieldProps(key: keyof Settings) {
+    const invalid = Boolean(fieldErrors[key]);
+    return {
+      id: `setting-${key}`,
+      name: key,
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": invalid ? `setting-${key}-error` : undefined,
+    };
   }
 
   if (loading) {
@@ -362,7 +475,12 @@ export default function SettingsPage() {
           {/* OG Image — outside main form, saves immediately on upload */}
           <OgImageSection />
 
-          <form onSubmit={handleSave} className="space-y-10 mt-10">
+          <form ref={formRef} onSubmit={handleSave} className="space-y-10 mt-10" noValidate>
+            {saveError && (
+              <div role="alert" className="border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
+                {saveError}
+              </div>
+            )}
 
             {/* ── SEO & Identity ──────────────────────────────────────────── */}
             <section>
@@ -376,9 +494,10 @@ export default function SettingsPage() {
               <div className="space-y-4">
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Site Name</label>
+                    <label htmlFor="setting-site_name" className="block text-xs font-semibold mb-1">Site Name</label>
                     <input
                       type="text"
+                      {...fieldProps("site_name")}
                       className="input-field"
                       value={settings.site_name}
                       onChange={(e) => setStr("site_name", e.target.value)}
@@ -387,9 +506,10 @@ export default function SettingsPage() {
                     <p className="text-xs text-gray-400 mt-0.5">Appears in browser tabs and search results</p>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Tagline</label>
+                    <label htmlFor="setting-site_tagline" className="block text-xs font-semibold mb-1">Tagline</label>
                     <input
                       type="text"
+                      {...fieldProps("site_tagline")}
                       className="input-field"
                       value={settings.site_tagline}
                       onChange={(e) => setStr("site_tagline", e.target.value)}
@@ -400,8 +520,9 @@ export default function SettingsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Meta Description</label>
+                  <label htmlFor="setting-meta_description" className="block text-xs font-semibold mb-1">Meta Description</label>
                   <textarea
+                    {...fieldProps("meta_description")}
                     className="input-field h-20 resize-none"
                     value={settings.meta_description}
                     onChange={(e) => setStr("meta_description", e.target.value)}
@@ -418,20 +539,23 @@ export default function SettingsPage() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Favicon URL</label>
+                    <label htmlFor="setting-favicon_url" className="block text-xs font-semibold mb-1">Favicon URL</label>
                     <input
                       type="url"
+                      {...fieldProps("favicon_url")}
                       className="input-field"
                       value={settings.favicon_url}
                       onChange={(e) => setStr("favicon_url", e.target.value)}
                       placeholder="https://... or /favicon.ico"
                     />
+                    <SettingsFieldError name="favicon_url" errors={fieldErrors} />
                     <p className="text-xs text-gray-400 mt-0.5">Browser tab icon (ICO, PNG, or SVG)</p>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Twitter / X Handle</label>
+                    <label htmlFor="setting-twitter_handle" className="block text-xs font-semibold mb-1">Twitter / X Handle</label>
                     <input
                       type="text"
+                      {...fieldProps("twitter_handle")}
                       className="input-field"
                       value={settings.twitter_handle}
                       onChange={(e) => setStr("twitter_handle", e.target.value)}
@@ -443,38 +567,44 @@ export default function SettingsPage() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Logo URL (light bg)</label>
+                    <label htmlFor="setting-logo_url" className="block text-xs font-semibold mb-1">Logo URL (light bg)</label>
                     <input
                       type="url"
+                      {...fieldProps("logo_url")}
                       className="input-field"
                       value={settings.logo_url}
                       onChange={(e) => setStr("logo_url", e.target.value)}
                       placeholder="https://... or /logo.svg"
                     />
+                    <SettingsFieldError name="logo_url" errors={fieldErrors} />
                     <p className="text-xs text-gray-400 mt-0.5">Shown on white/light backgrounds</p>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Logo URL (dark bg)</label>
+                    <label htmlFor="setting-logo_dark_url" className="block text-xs font-semibold mb-1">Logo URL (dark bg)</label>
                     <input
                       type="url"
+                      {...fieldProps("logo_dark_url")}
                       className="input-field"
                       value={settings.logo_dark_url}
                       onChange={(e) => setStr("logo_dark_url", e.target.value)}
                       placeholder="https://... or /logo-white.svg"
                     />
+                    <SettingsFieldError name="logo_dark_url" errors={fieldErrors} />
                     <p className="text-xs text-gray-400 mt-0.5">Shown on dark backgrounds (header/footer)</p>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Google Analytics Measurement ID</label>
+                  <label htmlFor="setting-google_analytics_id" className="block text-xs font-semibold mb-1">Google Analytics Measurement ID</label>
                   <input
                     type="text"
+                    {...fieldProps("google_analytics_id")}
                     className="input-field"
                     value={settings.google_analytics_id}
                     onChange={(e) => setStr("google_analytics_id", e.target.value)}
                     placeholder="G-XXXXXXXXXX"
                   />
+                  <SettingsFieldError name="google_analytics_id" errors={fieldErrors} />
                   <p className="text-xs text-gray-400 mt-0.5">
                     Paste your GA4 Measurement ID. Leave blank to disable analytics.
                     Also set <code className="bg-gray-100 px-1">NEXT_PUBLIC_GA_ID</code> in .env for build-time use.
@@ -493,41 +623,45 @@ export default function SettingsPage() {
               </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Customer Support Email</label>
-                  <input type="email" className="input-field" value={settings.contact_email} onChange={(e) => setStr("contact_email", e.target.value)} placeholder="support@yourdomain.com" />
+                  <label htmlFor="setting-contact_email" className="block text-xs font-semibold mb-1">Customer Support Email</label>
+                  <input type="email" {...fieldProps("contact_email")} className="input-field" value={settings.contact_email} onChange={(e) => setStr("contact_email", e.target.value)} placeholder="support@yourdomain.com" />
+                  <SettingsFieldError name="contact_email" errors={fieldErrors} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Customer Support Phone</label>
-                  <input type="tel" className="input-field" value={settings.contact_phone} onChange={(e) => setStr("contact_phone", e.target.value)} placeholder="+233 24 000 0000" />
+                  <label htmlFor="setting-contact_phone" className="block text-xs font-semibold mb-1">Customer Support Phone</label>
+                  <input type="tel" {...fieldProps("contact_phone")} className="input-field" value={settings.contact_phone} onChange={(e) => setStr("contact_phone", e.target.value)} placeholder="+233 24 000 0000" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">WhatsApp Number</label>
-                  <input type="tel" className="input-field" value={settings.contact_whatsapp} onChange={(e) => setStr("contact_whatsapp", e.target.value)} placeholder="233240000000 (country code, no +)" />
+                  <label htmlFor="setting-contact_whatsapp" className="block text-xs font-semibold mb-1">WhatsApp Number</label>
+                  <input type="tel" {...fieldProps("contact_whatsapp")} className="input-field" value={settings.contact_whatsapp} onChange={(e) => setStr("contact_whatsapp", e.target.value)} placeholder="233240000000 (country code, no +)" />
+                  <SettingsFieldError name="contact_whatsapp" errors={fieldErrors} />
                   <p className="text-xs text-gray-400 mt-1">This database setting takes precedence over NEXT_PUBLIC_WHATSAPP_NUMBER.</p>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Support Hours</label>
-                  <input type="text" className="input-field" value={settings.contact_hours} onChange={(e) => setStr("contact_hours", e.target.value)} />
+                  <label htmlFor="setting-contact_hours" className="block text-xs font-semibold mb-1">Support Hours</label>
+                  <input type="text" {...fieldProps("contact_hours")} className="input-field" value={settings.contact_hours} onChange={(e) => setStr("contact_hours", e.target.value)} />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold mb-1">Business / Pickup Address</label>
-                  <input type="text" className="input-field" value={settings.contact_address} onChange={(e) => setStr("contact_address", e.target.value)} placeholder="Your real business or pickup address" />
+                  <label htmlFor="setting-contact_address" className="block text-xs font-semibold mb-1">Business / Pickup Address</label>
+                  <input type="text" {...fieldProps("contact_address")} className="input-field" value={settings.contact_address} onChange={(e) => setStr("contact_address", e.target.value)} placeholder="Your real business or pickup address" />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold mb-1">Returns Address / Instructions</label>
-                  <input type="text" className="input-field" value={settings.returns_address} onChange={(e) => setStr("returns_address", e.target.value)} placeholder="Address or instruction provided after return approval" />
+                  <label htmlFor="setting-returns_address" className="block text-xs font-semibold mb-1">Returns Address / Instructions</label>
+                  <input type="text" {...fieldProps("returns_address")} className="input-field" value={settings.returns_address} onChange={(e) => setStr("returns_address", e.target.value)} placeholder="Address or instruction provided after return approval" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Return Request Window (days)</label>
-                  <input type="number" min="1" max="90" step="1" className="input-field" value={settings.returns_window_days} onChange={(e) => setNum("returns_window_days", e.target.value)} />
+                  <label htmlFor="setting-returns_window_days" className="block text-xs font-semibold mb-1">Return Request Window (days)</label>
+                  <input type="number" {...fieldProps("returns_window_days")} min="1" max="90" step="1" className="input-field" value={settings.returns_window_days} onChange={(e) => setNum("returns_window_days", e.target.value)} />
+                  <SettingsFieldError name="returns_window_days" errors={fieldErrors} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Legal Pages Last Reviewed</label>
-                  <input type="date" className="input-field" value={settings.legal_last_updated} onChange={(e) => setStr("legal_last_updated", e.target.value)} />
+                  <label htmlFor="setting-legal_last_updated" className="block text-xs font-semibold mb-1">Legal Pages Last Reviewed</label>
+                  <input type="date" {...fieldProps("legal_last_updated")} className="input-field" value={settings.legal_last_updated} onChange={(e) => setStr("legal_last_updated", e.target.value)} />
+                  <SettingsFieldError name="legal_last_updated" errors={fieldErrors} />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold mb-1">Refund Processing Statement</label>
-                  <input type="text" className="input-field" value={settings.refund_processing_time} onChange={(e) => setStr("refund_processing_time", e.target.value)} maxLength={200} />
+                  <label htmlFor="setting-refund_processing_time" className="block text-xs font-semibold mb-1">Refund Processing Statement</label>
+                  <input type="text" {...fieldProps("refund_processing_time")} className="input-field" value={settings.refund_processing_time} onChange={(e) => setStr("refund_processing_time", e.target.value)} maxLength={200} />
                 </div>
               </div>
             </section>
@@ -545,19 +679,108 @@ export default function SettingsPage() {
                   { key: "social_pinterest_url", label: "Pinterest URL" },
                 ] as const).map(({ key, label }) => (
                   <div key={key}>
-                    <label className="block text-xs font-semibold mb-1">{label}</label>
-                    <input type="url" className="input-field" value={settings[key]} onChange={(e) => setStr(key, e.target.value)} placeholder="https://..." />
+                    <label htmlFor={`setting-${key}`} className="block text-xs font-semibold mb-1">{label}</label>
+                    <input type="url" {...fieldProps(key)} className="input-field" value={settings[key]} onChange={(e) => setStr(key, e.target.value)} placeholder="https://..." />
+                    <SettingsFieldError name={key} errors={fieldErrors} />
                   </div>
                 ))}
+                <div className="border border-gray-200 bg-gray-50 p-4 space-y-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <h3 className="text-sm font-black uppercase tracking-wider">Homepage Social Gallery</h3>
+                      <p className="mt-1 text-xs leading-5 text-gray-500">Show up to 6 real posts from one official provider. If the provider is unavailable, the section stays hidden.</p>
+                    </div>
+                    <button
+                      type="button"
+                      {...fieldProps("social_gallery_enabled")}
+                      onClick={() => toggle("social_gallery_enabled")}
+                      aria-label="Enable homepage social gallery"
+                      aria-pressed={settings.social_gallery_enabled === "true"}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2 ${settings.social_gallery_enabled === "true" ? "bg-brand-pink" : "bg-gray-300"}`}
+                    >
+                      <span className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${settings.social_gallery_enabled === "true" ? "translate-x-6" : "translate-x-1"}`} />
+                    </button>
+                  </div>
+                  <SettingsFieldError name="social_gallery_enabled" errors={fieldErrors} />
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="setting-social_gallery_source" className="block text-xs font-semibold mb-1">Gallery Source</label>
+                      <select
+                        {...fieldProps("social_gallery_source")}
+                        className="input-field"
+                        value={settings.social_gallery_source}
+                        onChange={(event) => setStr("social_gallery_source", event.target.value)}
+                      >
+                        <option value="instagram">Instagram</option>
+                        <option value="pinterest">Pinterest</option>
+                      </select>
+                      <SettingsFieldError name="social_gallery_source" errors={fieldErrors} />
+                    </div>
+                    <div>
+                      <label htmlFor="setting-social_gallery_account_label" className="block text-xs font-semibold mb-1">Public Account Label</label>
+                      <input
+                        type="text"
+                        {...fieldProps("social_gallery_account_label")}
+                        className="input-field"
+                        value={settings.social_gallery_account_label}
+                        onChange={(event) => setStr("social_gallery_account_label", event.target.value)}
+                        placeholder={settings.social_gallery_source === "pinterest" ? "LAMPSI on Pinterest" : "@lampsi.gh"}
+                        maxLength={80}
+                      />
+                      <SettingsFieldError name="social_gallery_account_label" errors={fieldErrors} />
+                    </div>
+                  </div>
+
+                  {settings.social_gallery_source === "instagram" && (
+                    <div>
+                      <label htmlFor="setting-social_gallery_instagram_user_id" className="block text-xs font-semibold mb-1">Instagram Professional Account ID</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        {...fieldProps("social_gallery_instagram_user_id")}
+                        className="input-field"
+                        value={settings.social_gallery_instagram_user_id}
+                        onChange={(event) => setStr("social_gallery_instagram_user_id", event.target.value)}
+                        placeholder="Numeric Instagram user ID"
+                      />
+                      <SettingsFieldError name="social_gallery_instagram_user_id" errors={fieldErrors} />
+                    </div>
+                  )}
+
+                  {settings.social_gallery_source === "pinterest" && (
+                    <div>
+                      <label htmlFor="setting-social_gallery_pinterest_board_id" className="block text-xs font-semibold mb-1">Pinterest Board ID</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        {...fieldProps("social_gallery_pinterest_board_id")}
+                        className="input-field"
+                        value={settings.social_gallery_pinterest_board_id}
+                        onChange={(event) => setStr("social_gallery_pinterest_board_id", event.target.value)}
+                        placeholder="Numeric board ID"
+                      />
+                      <SettingsFieldError name="social_gallery_pinterest_board_id" errors={fieldErrors} />
+                    </div>
+                  )}
+
+                  <div className={`border px-3 py-2 text-xs font-semibold ${galleryStatus?.ready ? "border-green-200 bg-green-50 text-green-800" : settings.social_gallery_enabled === "true" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-gray-200 bg-white text-gray-600"}`} role="status">
+                    {galleryStatus?.message ?? "Save Settings to check the provider configuration."}
+                  </div>
+                  <p className="text-xs leading-5 text-gray-500">
+                    Server-only environment variable: <code className="bg-white px-1 font-mono">{settings.social_gallery_source === "pinterest" ? "PINTEREST_GALLERY_ACCESS_TOKEN" : "INSTAGRAM_GALLERY_ACCESS_TOKEN"}</code>. Instagram also accepts an optional <code className="bg-white px-1 font-mono">INSTAGRAM_GALLERY_API_VERSION</code> override. Tokens are never saved in Site Settings or sent to the browser.
+                  </p>
+                </div>
                 <label className="flex items-center justify-between py-2 cursor-pointer">
                   <span className="text-sm">Enable WhatsApp marketing signup</span>
-                  <button type="button" onClick={() => toggle("marketing_whatsapp_enabled")} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${settings.marketing_whatsapp_enabled === "true" ? "bg-brand-pink" : "bg-gray-300"}`}>
+                  <button type="button" {...fieldProps("marketing_whatsapp_enabled")} onClick={() => toggle("marketing_whatsapp_enabled")} aria-label="Enable WhatsApp marketing signup" aria-pressed={settings.marketing_whatsapp_enabled === "true"} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2 ${settings.marketing_whatsapp_enabled === "true" ? "bg-brand-pink" : "bg-gray-300"}`}>
                     <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${settings.marketing_whatsapp_enabled === "true" ? "translate-x-6" : "translate-x-1"}`} />
                   </button>
                 </label>
+                <SettingsFieldError name="marketing_whatsapp_enabled" errors={fieldErrors} />
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Marketing Consent Copy</label>
-                  <textarea className="input-field h-20 resize-none" value={settings.marketing_whatsapp_copy} onChange={(e) => setStr("marketing_whatsapp_copy", e.target.value)} maxLength={300} />
+                  <label htmlFor="setting-marketing_whatsapp_copy" className="block text-xs font-semibold mb-1">Marketing Consent Copy</label>
+                  <textarea {...fieldProps("marketing_whatsapp_copy")} className="input-field h-20 resize-none" value={settings.marketing_whatsapp_copy} onChange={(e) => setStr("marketing_whatsapp_copy", e.target.value)} maxLength={300} />
                 </div>
               </div>
             </section>
@@ -578,35 +801,37 @@ export default function SettingsPage() {
                   { key: "free_delivery_threshold",  label: "Free Delivery Threshold (GH₵)", hint: "Cart value above which standard delivery is free" },
                 ] as const).map(({ key, label, hint }) => (
                   <div key={key} className={key === "free_delivery_threshold" ? "sm:col-span-2" : ""}>
-                    <label className="block text-xs font-semibold mb-1">{label}</label>
+                    <label htmlFor={`setting-${key}`} className="block text-xs font-semibold mb-1">{label}</label>
                     <input
                       type="number"
+                      {...fieldProps(key)}
                       min="0"
                       step="0.5"
                       className="input-field"
                       value={settings[key]}
                       onChange={(e) => setNum(key, e.target.value)}
                     />
+                    <SettingsFieldError name={key} errors={fieldErrors} />
                     <p className="text-xs text-gray-400 mt-0.5">{hint}</p>
                   </div>
                 ))}
               </div>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Standard Delivery Estimate</label>
-                  <input className="input-field" value={settings.delivery_standard_estimate} onChange={(e) => setStr("delivery_standard_estimate", e.target.value)} maxLength={160} />
+                  <label htmlFor="setting-delivery_standard_estimate" className="block text-xs font-semibold mb-1">Standard Delivery Estimate</label>
+                  <input {...fieldProps("delivery_standard_estimate")} className="input-field" value={settings.delivery_standard_estimate} onChange={(e) => setStr("delivery_standard_estimate", e.target.value)} maxLength={160} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Express Delivery Estimate</label>
-                  <input className="input-field" value={settings.delivery_express_estimate} onChange={(e) => setStr("delivery_express_estimate", e.target.value)} maxLength={160} />
+                  <label htmlFor="setting-delivery_express_estimate" className="block text-xs font-semibold mb-1">Express Delivery Estimate</label>
+                  <input {...fieldProps("delivery_express_estimate")} className="input-field" value={settings.delivery_express_estimate} onChange={(e) => setStr("delivery_express_estimate", e.target.value)} maxLength={160} />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold mb-1">Pickup Instructions</label>
-                  <input className="input-field" value={settings.pickup_instructions} onChange={(e) => setStr("pickup_instructions", e.target.value)} maxLength={300} />
+                  <label htmlFor="setting-pickup_instructions" className="block text-xs font-semibold mb-1">Pickup Instructions</label>
+                  <input {...fieldProps("pickup_instructions")} className="input-field" value={settings.pickup_instructions} onChange={(e) => setStr("pickup_instructions", e.target.value)} maxLength={300} />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold mb-1">Pay-on-delivery Instructions</label>
-                  <input className="input-field" value={settings.pay_on_delivery_instructions} onChange={(e) => setStr("pay_on_delivery_instructions", e.target.value)} maxLength={300} />
+                  <label htmlFor="setting-pay_on_delivery_instructions" className="block text-xs font-semibold mb-1">Pay-on-delivery Instructions</label>
+                  <input {...fieldProps("pay_on_delivery_instructions")} className="input-field" value={settings.pay_on_delivery_instructions} onChange={(e) => setStr("pay_on_delivery_instructions", e.target.value)} maxLength={300} />
                   <p className="mt-1 text-xs text-gray-400">Shown at checkout and in the storefront trust section. Enter only payment methods your delivery process actually accepts.</p>
                 </div>
               </div>
@@ -628,9 +853,10 @@ export default function SettingsPage() {
                   { key: "homepage_influencer_limit",   label: "Influencer Picks" },
                 ] as const).map(({ key, label }) => (
                   <div key={key}>
-                    <label className="block text-xs font-semibold mb-1">{label}</label>
+                    <label htmlFor={`setting-${key}`} className="block text-xs font-semibold mb-1">{label}</label>
                     <input
                       type="number"
+                      {...fieldProps(key)}
                       min="1"
                       max="20"
                       step="1"
@@ -638,6 +864,7 @@ export default function SettingsPage() {
                       value={settings[key]}
                       onChange={(e) => setNum(key, e.target.value)}
                     />
+                    <SettingsFieldError name={key} errors={fieldErrors} />
                   </div>
                 ))}
               </div>
@@ -654,28 +881,35 @@ export default function SettingsPage() {
                   { key: "support_whatsapp_enabled",  label: "Enable WhatsApp support" },
                   { key: "support_tawk_enabled",      label: "Enable Tawk.to live chat" },
                 ] as const).map(({ key, label }) => (
-                  <label key={key} className="flex items-center justify-between py-2 cursor-pointer">
-                    <span className="text-sm">{label}</span>
-                    <button
-                      type="button"
-                      onClick={() => toggle(key)}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                        settings[key] === "true" ? "bg-brand-pink" : "bg-gray-300"
-                      }`}
-                    >
-                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                        settings[key] === "true" ? "translate-x-6" : "translate-x-1"
-                      }`} />
-                    </button>
-                  </label>
+                  <div key={key}>
+                    <label className="flex items-center justify-between py-2 cursor-pointer">
+                      <span className="text-sm">{label}</span>
+                      <button
+                        type="button"
+                        {...fieldProps(key)}
+                        onClick={() => toggle(key)}
+                        aria-label={label}
+                        aria-pressed={settings[key] === "true"}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2 ${
+                          settings[key] === "true" ? "bg-brand-pink" : "bg-gray-300"
+                        }`}
+                      >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          settings[key] === "true" ? "translate-x-6" : "translate-x-1"
+                        }`} />
+                      </button>
+                    </label>
+                    <SettingsFieldError name={key} errors={fieldErrors} />
+                  </div>
                 ))}
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
+                  <label htmlFor="setting-support_welcome_message" className="block text-xs font-semibold uppercase tracking-wider mb-1">
                     Welcome Message
                   </label>
                   <input
                     type="text"
+                    {...fieldProps("support_welcome_message")}
                     className="input-field"
                     value={settings.support_welcome_message}
                     onChange={(e) => setStr("support_welcome_message", e.target.value)}
@@ -700,8 +934,11 @@ export default function SettingsPage() {
                     <span className="text-sm">{label}</span>
                     <button
                       type="button"
+                      {...fieldProps(key)}
                       onClick={() => toggle(key)}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                      aria-label={label}
+                      aria-pressed={settings[key] === "true"}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2 ${
                         settings[key] === "true" ? "bg-brand-pink" : "bg-gray-300"
                       }`}
                     >
@@ -738,16 +975,8 @@ export default function SettingsPage() {
 
             <div className="flex items-center gap-4 pb-10">
               <button type="submit" disabled={saving} className="btn-primary px-8 py-3">
-                {saving ? "Saving..." : saved ? "Saved!" : "Save Settings"}
+                {saving ? "Saving..." : "Save Settings"}
               </button>
-              {saved && (
-                <p className="flex items-center gap-1.5 text-green-600 text-sm font-semibold">
-                  <Check size={15} /> All settings saved.
-                </p>
-              )}
-              {saveError && (
-                <p role="alert" className="text-sm font-semibold text-red-600">{saveError}</p>
-              )}
             </div>
           </form>
         </div>

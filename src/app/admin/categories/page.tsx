@@ -8,6 +8,7 @@ import MuiSkeleton from "@mui/material/Skeleton";
 import AdminShell from "@/components/admin/AdminShell";
 import CategoryCoverField from "@/components/admin/CategoryCoverField";
 import StoreNavigationManager, { type StoreNavigationBootstrap } from "@/components/admin/StoreNavigationManager";
+import { useAdminNotifications } from "@/components/admin/AdminNotifications";
 import {
   buildCategoryMutation,
   collectUnavailableParentIds,
@@ -27,6 +28,7 @@ import {
 
 export default function AdminCategoriesPage() {
   const router = useRouter();
+  const notifications = useAdminNotifications();
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -36,7 +38,6 @@ export default function AdminCategoriesPage() {
   const [submitting, setSubmitting] = useState(false);
   const repairInFlight = useRef(false);
   const [repairingNavigation, setRepairingNavigation] = useState(false);
-  const [repairMessage, setRepairMessage] = useState("");
   const [error, setError] = useState("");
   const [pageError, setPageError] = useState("");
   const loadSequence = useRef(0);
@@ -45,7 +46,7 @@ export default function AdminCategoriesPage() {
     const sequence = ++loadSequence.current;
     setPageError("");
     try {
-      const res = await fetch("/api/admin/categories", { cache: "no-store" });
+      const res = await fetch("/api/admin/categories", { cache: "no-store", credentials: "same-origin" });
       if (res.status === 401) {
         router.replace("/admin/login");
         return;
@@ -61,12 +62,14 @@ export default function AdminCategoriesPage() {
       setNavigationData(data.navigation ?? null);
     } catch (caught) {
       if (sequence !== loadSequence.current) return;
-      setPageError(caught instanceof Error ? caught.message : "Unable to load categories.");
+      const message = caught instanceof Error ? caught.message : "Unable to load categories.";
+      setPageError(message);
+      notifications.error(message);
     } finally {
       if (sequence !== loadSequence.current) return;
       setLoading(false);
     }
-  }, [router]);
+  }, [notifications, router]);
 
   useEffect(() => {
     void load();
@@ -99,38 +102,65 @@ export default function AdminCategoriesPage() {
 
     const body = buildCategoryMutation(form, editTarget?.id);
 
-    const res = await fetch("/api/admin/categories", {
-      method: editTarget ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      setError(data.error?.formErrors?.[0] ?? data.error ?? "Something went wrong");
-    } else {
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: editTarget ? "PATCH" : "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error?.formErrors?.[0] ?? data.error ?? "Unable to save category.");
+      }
       setShowForm(false);
+      notifications.success(editTarget ? "Category changes saved." : "Category created.");
       await load();
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Unable to save category.";
+      setError(message);
+      notifications.error(message);
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
 
   async function toggleActive(cat: AdminCategory) {
-    await fetch("/api/admin/categories", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: cat.id, isActive: !cat.isActive }),
-    });
-    await load();
+    try {
+      const response = await fetch("/api/admin/categories", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cat.id, isActive: !cat.isActive }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || "Unable to update category status.");
+      }
+      notifications.success(`${cat.name} is now ${cat.isActive ? "hidden" : "active"}.`);
+      await load();
+    } catch (caught) {
+      notifications.error(caught instanceof Error ? caught.message : "Unable to update category status.");
+    }
   }
 
   async function toggleHomepage(cat: AdminCategory) {
-    await fetch("/api/admin/categories", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: cat.id, showOnHomepage: !cat.showOnHomepage }),
-    });
-    await load();
+    try {
+      const response = await fetch("/api/admin/categories", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cat.id, showOnHomepage: !cat.showOnHomepage }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || "Unable to update homepage visibility.");
+      }
+      notifications.success(`${cat.name} ${cat.showOnHomepage ? "removed from" : "added to"} the homepage.`);
+      await load();
+    } catch (caught) {
+      notifications.error(caught instanceof Error ? caught.message : "Unable to update homepage visibility.");
+    }
   }
 
   async function handleDelete(cat: AdminCategory) {
@@ -139,33 +169,39 @@ export default function AdminCategoriesPage() {
       : `Delete category "${cat.name}"? This cannot be undone.`;
     if (!window.confirm(label)) return;
 
-    const res = await fetch(`/api/admin/categories?id=${cat.id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || "Unable to delete category.");
-      return;
+    try {
+      const res = await fetch(`/api/admin/categories?id=${cat.id}`, { method: "DELETE", credentials: "same-origin" });
+      if (!res.ok) {
+        const errorPayload = await res.json().catch(() => ({}));
+        throw new Error(errorPayload.error || "Unable to delete category.");
+      }
+      const data = await res.json();
+      notifications.success(data.deactivated ? `"${cat.name}" was deactivated because it has products.` : `"${cat.name}" was deleted.`);
+      await load();
+    } catch (caught) {
+      notifications.error(caught instanceof Error ? caught.message : "Unable to delete category.");
     }
-    if (data.deactivated) alert(`"${cat.name}" was deactivated because it has products.`);
-    await load();
   }
 
   async function repairStorefrontNavigation() {
     if (repairInFlight.current) return;
     repairInFlight.current = true;
     setRepairingNavigation(true);
-    setRepairMessage("");
     try {
-      const response = await fetch("/api/admin/categories/storefront-navigation", { method: "POST" });
+      const response = await fetch("/api/admin/categories/storefront-navigation", { method: "POST", credentials: "same-origin" });
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({}));
+        throw new Error(errorPayload.error || "Unable to repair storefront navigation categories.");
+      }
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to repair storefront navigation categories.");
-      setRepairMessage(
+      notifications.success(
         data.created.length > 0
           ? `Created ${data.created.length} missing navigation categor${data.created.length === 1 ? "y" : "ies"}. Existing categories and products were preserved.`
           : "Store navigation categories are already complete. No changes were needed.",
       );
       await load();
     } catch (caught) {
-      setRepairMessage(caught instanceof Error ? caught.message : "Unable to repair storefront navigation categories.");
+      notifications.error(caught instanceof Error ? caught.message : "Unable to repair storefront navigation categories.");
     } finally {
       repairInFlight.current = false;
       setRepairingNavigation(false);
@@ -203,7 +239,6 @@ export default function AdminCategoriesPage() {
               </button>
             </div>
           </div>
-          {repairMessage && <p role="status" className="border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">{repairMessage}</p>}
         </div>
 
         <Dialog
