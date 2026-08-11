@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveActiveCategoryScope } from "@/lib/categoryData";
+import type { Prisma } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
       const products = await prisma.product.findMany({
         where: { id: { in: ids }, isActive: true },
         include: {
-          images: { orderBy: { position: "asc" } },
+          images: { orderBy: { position: "asc" }, take: 2 },
           variants: { where: { isActive: true } },
           category: { select: { name: true, slug: true } },
         },
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
     const size = searchParams.get("size") || "";
     const parsedLimit = Number.parseInt(searchParams.get("limit") || "20", 10);
     const parsedPage = Number.parseInt(searchParams.get("page") || "1", 10);
-    const limit = Number.isFinite(parsedLimit) ? Math.min(100, Math.max(1, parsedLimit)) : 20;
+    const limit = Number.isFinite(parsedLimit) ? Math.min(120, Math.max(1, parsedLimit)) : 24;
     const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
     const skip = (page - 1) * limit;
 
@@ -71,13 +72,15 @@ export async function GET(req: NextRequest) {
     // Size: filter by variant size availability
     if (size) where.variants = { some: { size, stock: { gt: 0 } } };
 
-    const orderBy: Record<string, string> =
+    const orderBy: Prisma.ProductOrderByWithRelationInput | Prisma.ProductOrderByWithRelationInput[] =
       sort === "price-asc"
         ? { price: "asc" }
         : sort === "price-desc"
         ? { price: "desc" }
         : sort === "trending"
-        ? { isTrending: "desc" }
+        ? [{ isTrending: "desc" }, { createdAt: "desc" }]
+        : sort === "featured"
+        ? [{ isFeatured: "desc" }, { isTrending: "desc" }, { createdAt: "desc" }]
         : { createdAt: "desc" };
 
     const [products, total] = await Promise.all([
@@ -87,7 +90,7 @@ export async function GET(req: NextRequest) {
         skip,
         take: limit,
         include: {
-          images: { orderBy: { position: "asc" } },
+          images: { orderBy: { position: "asc" }, take: 2 },
           variants: { where: { isActive: true } },
           category: { select: { name: true, slug: true } },
         },

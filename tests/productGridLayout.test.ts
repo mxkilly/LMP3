@@ -35,19 +35,25 @@ test("homepage rows delegate layout to ProductGrid without truncating Admin coun
 });
 
 test("all storefront collection and recommendation surfaces use the shared product grid", async () => {
-  const surfaces = await Promise.all([
+  const listingSurfaces = await Promise.all([
     source("src/app/(store)/category/[slug]/page.tsx"),
     source("src/app/(store)/shop/page.tsx"),
     source("src/app/(store)/search/page.tsx"),
+  ]);
+  for (const surface of listingSurfaces) assert.match(surface, /<CatalogListing/);
+
+  const directGridSurfaces = await Promise.all([
     source("src/app/(store)/wishlist/page.tsx"),
     source("src/app/(store)/product/[slug]/page.tsx"),
   ]);
-  for (const surface of surfaces) assert.match(surface, /<ProductGrid/);
+  for (const surface of directGridSurfaces) assert.match(surface, /<ProductGrid/);
 
-  const [card, styles] = await Promise.all([
+  const [listing, card, styles] = await Promise.all([
+    source("src/components/products/CatalogListing.tsx"),
     source("src/components/products/ProductCard.tsx"),
     source("src/app/globals.css"),
   ]);
+  assert.match(listing, /<ProductGrid/);
   assert.match(card, /max-h-\[64%\]/);
   assert.match(card, /object-contain/);
   assert.match(card, /sizes=\{imageSizes\}/);

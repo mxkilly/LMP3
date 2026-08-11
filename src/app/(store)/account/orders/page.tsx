@@ -92,7 +92,8 @@ function OrderCard({ order }: { order: Order }) {
                       src={item.imageUrl}
                       alt={item.name}
                       fill
-                      className="object-cover"
+                      quality={80}
+                      className="object-contain"
                       sizes="48px"
                     />
                   </div>

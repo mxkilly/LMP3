@@ -6,7 +6,9 @@ import {
   productCardImageSizes,
   productGridClassName,
   productGridColumnsForItemCount,
+  productGridColumnsForDensity,
   type ProductGridColumns,
+  type ProductGridDensity,
 } from "@/lib/productGridLayout";
 import type { Product } from "@/types";
 
@@ -15,6 +17,7 @@ interface ProductGridProps {
   loading?: boolean;
   emptyMessage?: string;
   columns?: ProductGridColumns;
+  density?: ProductGridDensity;
   priorityCount?: number;
 }
 
@@ -23,11 +26,14 @@ export default function ProductGrid({
   loading,
   emptyMessage = "No products found.",
   columns,
+  density,
   priorityCount = 4,
 }: ProductGridProps) {
-  const resolvedColumns = columns ?? (products.length > 0 ? productGridColumnsForItemCount(products.length) : 4);
+  const resolvedColumns = columns ?? (density
+    ? productGridColumnsForDensity(products.length || 4, density)
+    : products.length > 0 ? productGridColumnsForItemCount(products.length) : 4);
 
-  if (loading) return <ProductGridSkeleton columns={resolvedColumns} />;
+  if (loading) return <ProductGridSkeleton columns={resolvedColumns} density={density} />;
 
   if (products.length === 0) {
     return (
@@ -40,13 +46,13 @@ export default function ProductGrid({
   }
 
   return (
-    <ScrollReveal stagger className={productGridClassName(resolvedColumns)}>
+    <ScrollReveal stagger className={productGridClassName(resolvedColumns, density)}>
       {products.map((product, i) => (
         <ProductCard
           key={product.id}
           product={product}
           priority={i < priorityCount}
-          imageSizes={productCardImageSizes(resolvedColumns)}
+          imageSizes={productCardImageSizes(resolvedColumns, density)}
         />
       ))}
     </ScrollReveal>

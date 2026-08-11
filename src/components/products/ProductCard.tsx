@@ -14,6 +14,7 @@ import {
   uniqueVariantValues,
 } from "@/lib/productVariants";
 import { formatPrice, getDiscountPercent } from "@/lib/utils";
+import { productSwatchStyle } from "@/lib/productSwatches";
 import type { Product, ProductVariant } from "@/types";
 
 interface ProductCardProps {
@@ -87,7 +88,7 @@ function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariant
                 >
                   <span
                     className="h-6 w-6 rounded-full border border-black/25 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.45)]"
-                    style={{ backgroundColor: sample?.colorHex || "#ddd" }}
+                    style={productSwatchStyle(sample)}
                     aria-hidden="true"
                   />
                 </button>
@@ -184,6 +185,7 @@ export default function ProductCard({
               alt={primaryImage.alt || product.name}
               fill
               priority={priority}
+              quality={90}
               className={`object-contain transition-[opacity,transform] duration-300 ${hovered && alternateImage ? "scale-[1.02] opacity-0" : "scale-100 opacity-100"}`}
               sizes={imageSizes}
             />
@@ -193,6 +195,7 @@ export default function ProductCard({
               src={alternateImage.url}
               alt=""
               fill
+              quality={90}
               className={`object-contain transition-[opacity,transform] duration-300 ${hovered ? "scale-[1.02] opacity-100" : "scale-100 opacity-0"}`}
               sizes={imageSizes}
               aria-hidden="true"
@@ -251,7 +254,7 @@ export default function ProductCard({
           <div className="flex min-h-4 flex-wrap gap-1" aria-label={`${product.name} colors`}>
             {colorOptions.slice(0, 5).map((color) => {
               const sample = product.variants.find((variant) => variant.color === color.value);
-              return <span key={color.value} className="h-3 w-3 rounded-full border border-gray-300" style={{ backgroundColor: sample?.colorHex || "#ddd" }} title={color.value} />;
+              return <span key={color.value} className="h-3 w-3 rounded-full border border-gray-300" style={productSwatchStyle(sample)} title={color.value} />;
             })}
           </div>
         )}

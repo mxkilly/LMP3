@@ -207,7 +207,7 @@ export default function TrackOrderPage({ params, searchParams }: TrackPageProps)
                 <div key={item.id} className="flex gap-3 px-4 py-3">
                   {item.imageUrl && (
                     <div className="relative w-14 h-14 flex-shrink-0 bg-gray-100">
-                      <Image src={item.imageUrl} alt={item.name} fill className="object-cover" sizes="56px" unoptimized />
+                      <Image src={item.imageUrl} alt={item.name} fill className="object-contain" sizes="56px" unoptimized />
                     </div>
                   )}
                   <div className="flex-1 min-w-0">

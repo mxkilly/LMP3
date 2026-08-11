@@ -8,10 +8,16 @@ type Service = {
   id: string;
   name: string;
   configured: boolean;
+  ready?: boolean;
   required: boolean;
   intentionallyDisabled?: boolean;
   variables: string[];
   purpose: string;
+  readiness?: {
+    approvalCheck: string;
+    approvedTemplateCount: number;
+    templates: Array<{ variable: string; configured: boolean; approvalStatus: string }>;
+  };
 };
 
 export default function SystemStatusPage() {
@@ -44,7 +50,7 @@ export default function SystemStatusPage() {
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             {services.map((service) => {
               const disabledByDesign = service.intentionallyDisabled;
-              const ready = service.configured && !disabledByDesign;
+              const ready = (service.ready ?? service.configured) && !disabledByDesign;
               return (
                 <section key={service.id} className="border border-gray-200 bg-white p-5 shadow-sm">
                   <div className="flex items-start justify-between gap-4">
@@ -57,7 +63,7 @@ export default function SystemStatusPage() {
                     ) : ready ? (
                       <span className="flex items-center gap-1 text-xs font-bold text-green-700"><CheckCircle2 size={15} /> Ready</span>
                     ) : (
-                      <span className="flex items-center gap-1 text-xs font-bold text-red-700"><CircleAlert size={15} /> {service.required ? "Required" : "Not set"}</span>
+                      <span className="flex items-center gap-1 text-xs font-bold text-amber-700"><CircleAlert size={15} /> {service.configured ? "Check readiness" : service.required ? "Required" : "Not set"}</span>
                     )}
                   </div>
                   <div className="mt-4 border-t pt-3">
@@ -68,6 +74,17 @@ export default function SystemStatusPage() {
                       ))}
                     </div>
                   </div>
+                  {service.readiness && (
+                    <div className="mt-4 border-t pt-3 text-xs">
+                      <p className="font-bold text-gray-700">Template approval: {service.readiness.approvalCheck.replace(/_/g, " ").toLowerCase()}</p>
+                      <p className="mt-1 text-gray-500">{service.readiness.approvedTemplateCount} configured template{service.readiness.approvedTemplateCount === 1 ? " is" : "s are"} verified as approved by Meta.</p>
+                      <ul className="mt-3 space-y-1.5" aria-label="WhatsApp template readiness">
+                        {service.readiness.templates.map((template) => template.configured ? (
+                          <li key={template.variable} className="flex items-center justify-between gap-3"><code className="break-all text-[10px] text-gray-600">{template.variable}</code><span className={template.approvalStatus === "APPROVED" ? "font-bold text-green-700" : "font-bold text-amber-700"}>{template.approvalStatus.replace(/_/g, " ")}</span></li>
+                        ) : null)}
+                      </ul>
+                    </div>
+                  )}
                 </section>
               );
             })}

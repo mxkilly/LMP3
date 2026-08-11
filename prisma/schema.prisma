@@ -70,29 +70,32 @@ model Product {
 }
 
 model ProductImage {
-  id        String  @id @default(cuid())
-  url       String
-  alt       String?
-  position  Int     @default(0)
-  productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id                String  @id @default(cuid())
+  url               String
+  originalUrl       String?
+  backgroundRemoved Boolean @default(false)
+  alt               String?
+  position          Int     @default(0)
+  productId         String
+  product           Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model ProductVariant {
-  id        String      @id @default(cuid())
-  productId String
-  product   Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
-  size      String?
-  color     String?
-  colorHex  String?
-  optionKey String      @default("default")
-  isActive  Boolean     @default(true)
-  stock     Int         @default(0)
-  sku       String?     @unique
-  price     Float?
-  orderItems OrderItem[]
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id             String      @id @default(cuid())
+  productId      String
+  product        Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  size           String?
+  color          String?
+  colorHex       String?
+  swatchImageUrl String?
+  optionKey      String      @default("default")
+  isActive       Boolean     @default(true)
+  stock          Int         @default(0)
+  sku            String?     @unique
+  price          Float?
+  orderItems     OrderItem[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   @@unique([productId, optionKey])
   @@index([productId, isActive])
@@ -110,41 +113,42 @@ model Wishlist {
 }
 
 model Order {
-  id             String      @id @default(cuid())
-  orderNumber    String      @unique
-  userId         String?
-  user           User?       @relation(fields: [userId], references: [id])
-  name           String
-  email          String
-  phone          String
-  whatsappUpdatesOptIn Boolean @default(false)
-  address        String
-  city           String
-  region         String
-  items          OrderItem[]
-  subtotal       Float
-  discount       Float       @default(0)
-  deliveryFee    Float       @default(0)
-  total          Float
-  paymentMethod  String
-  paymentStatus  String      @default("PENDING")
+  id                   String                @id @default(cuid())
+  orderNumber          String                @unique
+  userId               String?
+  user                 User?                 @relation(fields: [userId], references: [id])
+  name                 String
+  email                String
+  phone                String
+  whatsappUpdatesOptIn Boolean               @default(false)
+  address              String
+  city                 String
+  region               String
+  items                OrderItem[]
+  subtotal             Float
+  discount             Float                 @default(0)
+  deliveryFee          Float                 @default(0)
+  total                Float
+  paymentMethod        String
+  paymentStatus        String                @default("PENDING")
   paystackRef    String?
-  deliveryMethod String
-  status         String      @default("PENDING")
-  trackingNumber String?
-  couponCode      String?
-  giftCardCode    String?
-  giftCardAmount  Float       @default(0)
-  notes           String?
-  adminNotes      String?
-  cancelledAt     DateTime?
-  cancelReason    String?
-  stockRestoredAt DateTime?
-  requests        OrderRequest[]
-  statusEvents    OrderStatusEvent[]
+  deliveryMethod       String
+  status               String                @default("PENDING")
+  trackingNumber       String?
+  couponCode           String?
+  giftCardCode         String?
+  giftCardAmount       Float                 @default(0)
+  notes                String?
+  adminNotes           String?
+  cancelledAt          DateTime?
+  cancelReason         String?
+  stockRestoredAt      DateTime?
+  requests             OrderRequest[]
+  statusEvents         OrderStatusEvent[]
+  whatsappDispatches   WhatsAppDispatch[]
   giftCardTransactions GiftCardTransaction[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 }
 
 model OrderItem {
@@ -220,18 +224,32 @@ model Announcement {
 }
 
 model Review {
-  id         String   @id @default(cuid())
-  productId  String
-  product    Product  @relation(fields: [productId], references: [id])
-  userId     String?
-  user       User?    @relation(fields: [userId], references: [id])
-  name       String
-  rating     Int
-  title      String?
-  body       String
-  isVerified Boolean  @default(false)
-  isApproved Boolean  @default(true)
-  createdAt  DateTime @default(now())
+  id           String              @id @default(cuid())
+  productId    String
+  product      Product             @relation(fields: [productId], references: [id])
+  userId       String?
+  user         User?               @relation(fields: [userId], references: [id])
+  name         String
+  rating       Int
+  title        String?
+  body         String
+  fit          String?
+  helpfulCount Int                 @default(0)
+  isVerified   Boolean             @default(false)
+  isApproved   Boolean             @default(true)
+  helpfulVotes ReviewHelpfulVote[]
+  createdAt    DateTime            @default(now())
+}
+
+model ReviewHelpfulVote {
+  id        String   @id @default(cuid())
+  reviewId  String
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  voterHash String
+  createdAt DateTime @default(now())
+
+  @@unique([reviewId, voterHash])
+  @@index([reviewId])
 }
 
 model SiteSetting {
@@ -242,15 +260,15 @@ model SiteSetting {
 }
 
 model PhoneSignup {
-  id             String    @id @default(cuid())
-  phone          String
-  normalizedPhone String   @unique
-  source         String    @default("newsletter")
-  whatsappOptIn  Boolean   @default(false)
-  consentAt      DateTime?
-  unsubscribedAt DateTime?
-  lastSentAt     DateTime?
-  createdAt      DateTime  @default(now())
+  id              String    @id @default(cuid())
+  phone           String
+  normalizedPhone String    @unique
+  source          String    @default("newsletter")
+  whatsappOptIn   Boolean   @default(false)
+  consentAt       DateTime?
+  unsubscribedAt  DateTime?
+  lastSentAt      DateTime?
+  createdAt       DateTime  @default(now())
 }
 
 model FooterLink {
@@ -319,16 +337,16 @@ model GiftCard {
 }
 
 model GiftCardTransaction {
-  id         String   @id @default(cuid())
-  giftCardId String
-  giftCard   GiftCard @relation(fields: [giftCardId], references: [id], onDelete: Cascade)
-  orderId    String?
-  order      Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  type       String
-  amount     Float
+  id           String   @id @default(cuid())
+  giftCardId   String
+  giftCard     GiftCard @relation(fields: [giftCardId], references: [id], onDelete: Cascade)
+  orderId      String?
+  order        Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  type         String
+  amount       Float
   balanceAfter Float
-  note       String?
-  createdAt  DateTime @default(now())
+  note         String?
+  createdAt    DateTime @default(now())
 
   @@index([giftCardId, createdAt])
   @@index([orderId])
@@ -361,6 +379,29 @@ model OrderStatusEvent {
   createdAt     DateTime @default(now())
 
   @@index([orderId, createdAt])
+}
+
+model WhatsAppDispatch {
+  id                String    @id @default(cuid())
+  orderId           String?
+  order             Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  event             String
+  dedupeKey         String    @unique
+  recipient         String
+  templateName      String
+  status            String    @default("PENDING")
+  attempts          Int       @default(0)
+  providerMessageId String?
+  errorCode         String?
+  errorMessage      String?
+  processingAt      DateTime?
+  nextRetryAt       DateTime?
+  sentAt            DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([orderId, event])
+  @@index([status, nextRetryAt])
 }
 
 model EmailSignup {

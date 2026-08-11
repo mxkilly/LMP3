@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
+import { getWhatsAppTemplateReadiness } from "@/lib/whatsapp";
 
 function all(...names: string[]): boolean {
   return names.every((name) => Boolean(process.env[name]?.trim()));
@@ -9,9 +10,32 @@ function one(...names: string[]): boolean {
   return names.some((name) => Boolean(process.env[name]?.trim()));
 }
 
+const WHATSAPP_TEMPLATE_VARIABLES = [
+  "WHATSAPP_OPT_IN_TEMPLATE_NAME",
+  "WHATSAPP_DROP_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_STATUS_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_PLACED_TEMPLATE_NAME",
+  "WHATSAPP_PAYMENT_CONFIRMED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_CONFIRMED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_PROCESSING_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_SHIPPED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_DELIVERED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_CANCELLED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_REFUNDED_TEMPLATE_NAME",
+] as const;
+
 export async function GET() {
   const auth = await requireAdmin();
   if (!auth.ok) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const whatsappReadiness = await getWhatsAppTemplateReadiness();
+  const approvalStatuses = new Map(whatsappReadiness.templates.map((template) => [template.name, template.status]));
+  const whatsappTemplates = WHATSAPP_TEMPLATE_VARIABLES.map((variable) => {
+    const configuredName = process.env[variable]?.trim();
+    return { variable, configured: Boolean(configuredName), approvalStatus: configuredName ? approvalStatuses.get(configuredName) || "UNVERIFIED" : "NOT_CONFIGURED" };
+  });
+  const approvedTemplateCount = whatsappTemplates.filter((template) => template.approvalStatus === "APPROVED").length;
+  const configuredWhatsAppTemplates = whatsappTemplates.filter((template) => template.configured);
 
   const services = [
     {
@@ -57,18 +81,23 @@ export async function GET() {
     {
       id: "whatsapp",
       name: "WhatsApp Cloud API",
-      configured: all("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_OPT_IN_TEMPLATE_NAME", "WHATSAPP_ORDER_STATUS_TEMPLATE_NAME", "WHATSAPP_DROP_TEMPLATE_NAME"),
+      configured: all("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"),
+      ready: whatsappReadiness.approvalCheck === "VERIFIED" && configuredWhatsAppTemplates.length > 0 && configuredWhatsAppTemplates.every((template) => template.approvalStatus === "APPROVED"),
       required: false,
       variables: [
         "WHATSAPP_ACCESS_TOKEN",
         "WHATSAPP_PHONE_NUMBER_ID",
+        "WHATSAPP_BUSINESS_ACCOUNT_ID",
         "WHATSAPP_GRAPH_API_VERSION",
         "WHATSAPP_TEMPLATE_LANGUAGE",
-        "WHATSAPP_OPT_IN_TEMPLATE_NAME",
-        "WHATSAPP_ORDER_STATUS_TEMPLATE_NAME",
-        "WHATSAPP_DROP_TEMPLATE_NAME",
+        ...WHATSAPP_TEMPLATE_VARIABLES,
       ],
-      purpose: "Approved-template drop alerts and order-status messages",
+      purpose: "Opt-in marketing templates and duplicate-safe transactional order updates",
+      readiness: {
+        approvalCheck: whatsappReadiness.approvalCheck,
+        approvedTemplateCount,
+        templates: whatsappTemplates,
+      },
     },
     {
       id: "tawk",
