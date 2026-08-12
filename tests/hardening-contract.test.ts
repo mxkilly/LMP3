@@ -18,7 +18,7 @@ test("checkout exposes only pay on delivery and records optional WhatsApp consen
   assert.match(page, /whatsappUpdatesOptIn/);
   assert.match(route, /paymentMethod: z\.literal\("cash"\)/);
   assert.match(route, /whatsappUpdatesOptIn: data\.whatsappUpdatesOptIn/);
-  assert.match(schema, /whatsappUpdatesOptIn Boolean @default\(false\)/);
+  assert.match(schema, /whatsappUpdatesOptIn\s+Boolean\s+@default\(false\)/);
   assert.match(migration, /ADD COLUMN "whatsappUpdatesOptIn" BOOLEAN NOT NULL DEFAULT false/);
 });
 
@@ -39,10 +39,14 @@ test("back-in-stock delivery claims prevent concurrent duplicate sends", async (
 });
 
 test("category pagination aborts stale requests and resets between categories", async () => {
-  const page = await source("src/app/(store)/category/[slug]/page.tsx");
-  assert.match(page, /new AbortController\(\)/);
-  assert.match(page, /setProducts\(\[\]\)/);
-  assert.match(page, /return \(\) => controller\.abort\(\)/);
+  const [page, listing] = await Promise.all([
+    source("src/app/(store)/category/[slug]/page.tsx"),
+    source("src/components/products/CatalogListing.tsx"),
+  ]);
+  assert.match(listing, /new AbortController\(\)/);
+  assert.match(listing, /setProducts\(\[\]\)/);
+  assert.match(listing, /return \(\) => controller\.abort\(\)/);
+  assert.match(page, /\[slug, subcategory\]/);
 });
 
 test("customer-facing contact pages use settings instead of legacy placeholder contacts", async () => {
@@ -70,7 +74,7 @@ test("category heroes use committed local assets and never expose image alt text
   const page = await source("src/app/(store)/category/[slug]/page.tsx");
   assert.match(page, /heroImg: "\/categories\/women\.svg"/);
   assert.match(page, /alt=""/);
-  assert.match(page, /onError=\{\(\) => setFailedHeroSlug\(slug\)\}/);
+  assert.match(page, /onError=\{\(\) => setHeroFailed\(true\)\}/);
 });
 
 test("admin settings prevent enabling integrations before their environment is configured", async () => {

@@ -54,7 +54,7 @@ export default function ProductGallery({ images, productName, discountPercent = 
         onTouchStart={(event) => beginSwipe(event.touches[0].clientX)}
         onTouchEnd={(event) => endSwipe(event.changedTouches[0].clientX)}
       >
-        <Image key={current.id} src={current.url} alt={current.alt || productName} fill priority className="animate-fade-in object-cover transition-transform duration-500 group-hover:scale-[1.02]" sizes="(max-width: 768px) 100vw, 50vw" />
+        <Image key={current.id} src={current.url} alt={current.alt || productName} fill priority quality={90} className="animate-fade-in object-contain transition-transform duration-500 group-hover:scale-[1.02]" sizes="(max-width: 768px) 100vw, 50vw" />
         {discountPercent > 0 && <span className="badge-sale absolute left-3 top-3 px-3 py-1 text-sm">-{discountPercent}% OFF</span>}
         <button type="button" onClick={() => setLightboxOpen(true)} className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-black" aria-label={`Open image ${safeIndex + 1} of ${images.length} in lightbox`}><Expand size={17} /></button>
         {images.length > 1 && (
@@ -70,7 +70,7 @@ export default function ProductGallery({ images, productName, discountPercent = 
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide" aria-label="Product images">
           {images.map((image, index) => (
             <button key={image.id} type="button" onClick={() => setSelected(index)} aria-current={safeIndex === index} aria-label={`Show image ${index + 1} of ${images.length}`} className="relative h-24 w-20 flex-shrink-0 overflow-hidden border-2 border-transparent transition-colors aria-current:border-brand-black">
-              <Image src={image.url} alt="" fill className="object-cover" sizes="80px" loading={index < 3 ? "eager" : "lazy"} />
+              <Image src={image.url} alt="" fill quality={80} className="object-contain" sizes="80px" loading={index < 3 ? "eager" : "lazy"} />
             </button>
           ))}
         </div>
@@ -83,7 +83,7 @@ export default function ProductGallery({ images, productName, discountPercent = 
             <Dialog.Title className="sr-only">{productName} image gallery</Dialog.Title>
             <Dialog.Description className="sr-only">Image {safeIndex + 1} of {images.length}. Use the left and right arrow keys to navigate.</Dialog.Description>
             <Dialog.Close className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Close image gallery"><X size={22} /></Dialog.Close>
-            <div className="relative h-[88vh] w-full max-w-4xl"><Image key={`lightbox-${current.id}`} src={current.url} alt={current.alt || productName} fill className="animate-fade-in object-contain" sizes="100vw" /></div>
+            <div className="relative h-[88vh] w-full max-w-4xl"><Image key={`lightbox-${current.id}`} src={current.url} alt={current.alt || productName} fill quality={90} className="animate-fade-in object-contain" sizes="100vw" /></div>
             {images.length > 1 && (
               <>
                 <button type="button" onClick={() => move(-1)} className="absolute left-2 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Previous product image"><ChevronLeft /></button>

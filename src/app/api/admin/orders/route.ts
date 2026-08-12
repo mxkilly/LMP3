@@ -12,7 +12,7 @@ import {
 } from "@/lib/commerceRules";
 import { restoreOrderInventoryAndGiftCard } from "@/lib/orderLifecycle";
 import { sendOrderStatusUpdate } from "@/lib/email";
-import { sendOrderWhatsAppUpdate } from "@/lib/whatsapp";
+import { dispatchOrderWhatsAppEvent, orderWhatsAppEventsForTransition } from "@/lib/whatsapp";
 import { sendVariantBackInStockNotifications } from "@/lib/stockNotifications";
 
 const patchSchema = z.object({
@@ -129,9 +129,15 @@ export async function PATCH(req: NextRequest) {
       after(async () => {
         const tasks: Promise<unknown>[] = [];
         if (data.status !== undefined || data.paymentStatus !== undefined || giftCardOnlyRefund || data.trackingNumber !== undefined) {
+          const whatsappEvents = orderWhatsAppEventsForTransition({
+            previousStatus: currentStatus,
+            nextStatus,
+            previousPaymentStatus: currentPayment,
+            nextPaymentStatus: nextPayment,
+          });
           tasks.push(
             result.order.email ? sendOrderStatusUpdate(result.order) : Promise.resolve(false),
-            sendOrderWhatsAppUpdate(result.order)
+            ...whatsappEvents.map((event) => dispatchOrderWhatsAppEvent(result.order, event))
           );
         }
         tasks.push(...result.restockedVariantIds.map((variantId) => sendVariantBackInStockNotifications(variantId)));

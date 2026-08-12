@@ -1,6 +1,8 @@
 export interface ProductImage {
   id: string;
   url: string;
+  originalUrl?: string | null;
+  backgroundRemoved?: boolean;
   alt?: string | null;
   position: number;
 }
@@ -10,6 +12,7 @@ export interface ProductVariant {
   size?: string | null;
   color?: string | null;
   colorHex?: string | null;
+  swatchImageUrl?: string | null;
   stock: number;
   sku?: string | null;
   price?: number | null;

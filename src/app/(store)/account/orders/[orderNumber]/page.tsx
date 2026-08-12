@@ -266,7 +266,8 @@ export default function OrderDetailPage({
                     src={item.imageUrl}
                     alt={item.name}
                     fill
-                    className="object-cover"
+                    quality={80}
+                    className="object-contain"
                     sizes="56px"
                   />
                 ) : (

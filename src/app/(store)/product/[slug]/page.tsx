@@ -22,12 +22,14 @@ import { formatPrice, getDiscountPercent } from "@/lib/utils";
 import ProductGrid from "@/components/products/ProductGrid";
 import ProductGallery from "@/components/products/ProductGallery";
 import ProductShare from "@/components/products/ProductShare";
+import ProductReviews from "@/components/products/ProductReviews";
 import SizeGuideModal from "@/components/ui/SizeGuideModal";
 import type { Product } from "@/types";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
 import { findExactVariant, uniqueVariantValues } from "@/lib/productVariants";
+import { productSwatchStyle } from "@/lib/productSwatches";
 
 const RECENTLY_VIEWED_KEY = "lampsi_recently_viewed";
 
@@ -55,12 +57,6 @@ function trackProductVisit(productId: string) {
   }
 }
 
-interface ReviewForm {
-  name: string;
-  rating: number;
-  body: string;
-}
-
 export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
   const [product, setProduct] = useState<Product | null>(null);
@@ -74,9 +70,6 @@ export default function ProductPage() {
   const [quantity, setQuantity] = useState(1);
   const [addedToCart, setAddedToCart] = useState(false);
   const [activeTab, setActiveTab] = useState<"details" | "reviews">("details");
-  const [reviewForm, setReviewForm] = useState<ReviewForm>({ name: "", rating: 5, body: "" });
-  const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const [reviewMsg, setReviewMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [notifyEmail, setNotifyEmail] = useState("");
   const [notifySent, setNotifySent] = useState(false);
   const [notifyErr, setNotifyErr] = useState("");
@@ -277,31 +270,6 @@ export default function ProductPage() {
         (product as Product & { reviews: { rating: number }[] }).reviews.length
       : 0;
 
-  async function handleSubmitReview(e: React.FormEvent) {
-    e.preventDefault();
-    if (!product) return;
-    setReviewSubmitting(true);
-    setReviewMsg(null);
-    try {
-      const res = await fetch("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...reviewForm, productId: product.id }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setReviewMsg({ ok: true, text: data.message ?? "Review submitted! It will appear after moderation." });
-        setReviewForm({ name: "", rating: 5, body: "" });
-      } else {
-        setReviewMsg({ ok: false, text: data.error ?? "Failed to submit review." });
-      }
-    } catch {
-      setReviewMsg({ ok: false, text: "Network error. Please try again." });
-    } finally {
-      setReviewSubmitting(false);
-    }
-  }
-
   function handleAddToCart() {
     if (!selectedVariant || selectedVariant.stock <= 0) return;
     addItem(
@@ -444,7 +412,7 @@ export default function ProductPage() {
                       aria-pressed={selectedColor === color.value}
                       className={`h-11 w-11 rounded-full border-2 p-1 transition-colors aria-pressed:border-brand-black disabled:cursor-not-allowed disabled:opacity-35 ${color.compatible ? "border-gray-300" : "border-dashed border-gray-300 opacity-55"}`}
                     >
-                      <span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: sample?.colorHex || "#ccc" }} />
+                      <span className="block h-full w-full rounded-full border border-black/10" style={productSwatchStyle(sample)} />
                     </button>
                   );
                 })}
@@ -654,87 +622,7 @@ export default function ProductPage() {
                   </details>
                 </div>
               ) : (
-                <div>
-                  {(product as Product & { reviews?: { id: string; name: string; rating: number; body: string; createdAt: string }[] }).reviews?.length ? (
-                    <div className="space-y-4">
-                      {(product as Product & { reviews: { id: string; name: string; rating: number; body: string; createdAt: string }[] }).reviews.map((r) => (
-                        <div key={r.id} className="border-b pb-4">
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className="flex">
-                              {Array.from({ length: 5 }).map((_, i) => (
-                                <Star
-                                  key={i}
-                                  size={12}
-                                  className={i < r.rating ? "text-brand-gold fill-brand-gold" : "text-gray-300"}
-                                />
-                              ))}
-                            </div>
-                            <span className="text-xs font-semibold">{r.name}</span>
-                          </div>
-                          <p className="text-xs text-gray-600">{r.body}</p>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-gray-400 italic">
-                      No reviews yet. Be the first!
-                    </p>
-                  )}
-
-                  {/* Submit review form */}
-                  <form onSubmit={handleSubmitReview} className="mt-6 border-t pt-5 space-y-3">
-                    <p className="font-bold text-xs uppercase tracking-widest">Write a Review</p>
-
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => setReviewForm((f) => ({ ...f, rating: n }))}
-                          aria-label={`Rate ${n} star${n !== 1 ? "s" : ""}`}
-                        >
-                          <Star
-                            size={20}
-                            className={n <= reviewForm.rating ? "text-brand-gold fill-brand-gold" : "text-gray-300"}
-                          />
-                        </button>
-                      ))}
-                    </div>
-
-                    <input
-                      type="text"
-                      required
-                      placeholder="Your name"
-                      className="input-field text-sm"
-                      value={reviewForm.name}
-                      onChange={(e) => setReviewForm((f) => ({ ...f, name: e.target.value }))}
-                      maxLength={80}
-                    />
-                    <textarea
-                      required
-                      placeholder="Share your experience with this item..."
-                      className="input-field text-sm resize-none"
-                      rows={3}
-                      value={reviewForm.body}
-                      onChange={(e) => setReviewForm((f) => ({ ...f, body: e.target.value }))}
-                      maxLength={1000}
-                    />
-
-                    {reviewMsg && (
-                      <p className={`text-xs font-medium ${reviewMsg.ok ? "text-green-600" : "text-brand-red"}`}>
-                        {reviewMsg.text}
-                      </p>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={reviewSubmitting}
-                      className="btn-primary text-xs px-6 py-2.5"
-                    >
-                      {reviewSubmitting ? "Submitting..." : "Submit Review"}
-                    </button>
-                  </form>
-                </div>
+                <ProductReviews productId={product.id} />
               )}
             </div>
           </div>

@@ -1,67 +1,43 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo } from "react";
 import { Search } from "lucide-react";
-import ProductGrid from "@/components/products/ProductGrid";
-import type { Product } from "@/types";
+import { useSearchParams } from "next/navigation";
+import CatalogListing from "@/components/products/CatalogListing";
 
 function SearchContent() {
   const searchParams = useSearchParams();
-  const q = searchParams.get("q") || "";
-  const [products, setProducts] = useState<Product[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const query = searchParams.get("q")?.trim() ?? "";
+  const baseParams = useMemo(() => ({ search: query }), [query]);
 
-  useEffect(() => {
-    if (!q) return;
-    setLoading(true);
-    fetch(`/api/products?search=${encodeURIComponent(q)}&limit=40`)
-      .then((r) => r.json())
-      .then(({ products, total }) => {
-        setProducts(products || []);
-        setTotal(total || 0);
-      })
-      .finally(() => setLoading(false));
-  }, [q]);
-
-  if (!q) {
+  if (!query) {
     return (
-      <div className="container-store py-20 text-center">
-        <Search size={48} className="mx-auto text-gray-200 mb-4" />
-        <p className="text-lg font-bold text-gray-700 mb-2">What are you looking for?</p>
-        <p className="text-sm text-gray-400">
-          Use the search bar above to find dresses, tops, jeans, and more.
-        </p>
-      </div>
+      <main className="container-catalog py-24 text-center">
+        <Search size={44} className="mx-auto mb-4 text-gray-200" aria-hidden="true" />
+        <h1 className="text-xl font-black uppercase tracking-tight">What are you looking for?</h1>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-gray-500">Use the search control in the header to find a product, fabric, colour, or style.</p>
+      </main>
     );
   }
 
   return (
-    <div className="container-store py-8">
-      <div className="mb-6">
-        <div className="flex items-center gap-2 text-gray-500 mb-2">
-          <Search size={16} />
-          <span className="text-sm">Search results for</span>
-        </div>
-        <h1 className="section-heading">&quot;{q}&quot;</h1>
-        {!loading && (
-          <p className="text-sm text-gray-500 mt-1">{total} result{total !== 1 ? "s" : ""}</p>
-        )}
-      </div>
-
-      <ProductGrid
-        products={products}
-        loading={loading}
-        emptyMessage={`No results for "${q}". Try a different search term.`}
+    <main className="container-catalog py-8 sm:py-10">
+      <header className="mb-7">
+        <div className="mb-2 flex items-center gap-2 text-gray-500"><Search size={15} aria-hidden="true" /><span className="text-xs font-bold uppercase tracking-[0.18em]">Search results</span></div>
+        <h1 className="section-heading">&ldquo;{query}&rdquo;</h1>
+      </header>
+      <CatalogListing
+        baseParams={baseParams}
+        showCategoryFilter
+        emptyMessage={`No results for “${query}”. Try a broader search or clear the filters.`}
       />
-    </div>
+    </main>
   );
 }
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="container-store py-8"><div className="h-8 bg-gray-100 shimmer w-64" /></div>}>
+    <Suspense fallback={<div className="container-catalog py-10"><div className="mb-8 h-9 w-64 bg-gray-100 shimmer" /><div className="h-96 bg-gray-50 shimmer" /></div>}>
       <SearchContent />
     </Suspense>
   );

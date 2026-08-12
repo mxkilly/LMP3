@@ -1,16 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
-import { MAX_PRODUCT_IMAGES } from "@/lib/productImages";
-import ProductImageManager, {
+import { ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
+import {
   countProductImages,
   createUploadedProductImage,
   hasUnresolvedProductImages,
+  MAX_IMAGE_SIZE_BYTES,
+  MAX_PRODUCT_IMAGES,
   serializeProductImages,
   type ProductImageRow,
-} from "@/components/admin/ProductImageManager";
+} from "@/lib/productImages";
+import ProductImageManager from "@/components/admin/ProductImageManager";
 import { useAdminNotifications } from "@/components/admin/AdminNotifications";
 
 interface Category {
@@ -25,7 +28,7 @@ interface Category {
 
 interface VariantRow {
   id?: string;
-  size: string; color: string; colorHex: string; stock: number; sku: string; price: string;
+  size: string; color: string; colorHex: string; swatchImageUrl: string; stock: number; sku: string; price: string;
 }
 
 interface ProductFormData {
@@ -35,13 +38,70 @@ interface ProductFormData {
   images: ProductImageRow[]; variants: VariantRow[];
 }
 
-const EMPTY_VARIANT: VariantRow = { size: "", color: "", colorHex: "", stock: 0, sku: "", price: "" };
+const EMPTY_VARIANT: VariantRow = { size: "", color: "", colorHex: "", swatchImageUrl: "", stock: 0, sku: "", price: "" };
 const EMPTY_FORM: ProductFormData = {
   name: "", description: "", price: "", comparePrice: "",
   categoryId: "", tags: "", fabric: "", careGuide: "",
   isNew: true, isFeatured: false, isTrending: false, isActive: true,
   images: [], variants: [{ ...EMPTY_VARIANT }],
 };
+
+function VariantSwatchField({
+  value,
+  label,
+  onChange,
+  onError,
+}: {
+  value: string;
+  label: string;
+  onChange: (value: string) => void;
+  onError: (message: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  async function upload(file: File) {
+    if (uploading) return;
+    if (!file.type.startsWith("image/") || file.size === 0 || file.size > MAX_IMAGE_SIZE_BYTES) {
+      onError("Swatch images must be a supported image no larger than 4 MiB.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/admin/upload", { method: "POST", body });
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({}));
+        throw new Error(errorPayload.error || "Swatch upload failed.");
+      }
+      const payload = await response.json();
+      onChange(payload.url);
+      onError("");
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Swatch upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="flex min-w-52 items-center gap-2">
+      <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden border border-gray-200 bg-gray-50">
+        {value ? <Image src={value} alt="" fill sizes="40px" className="object-cover" unoptimized /> : <ImagePlus size={15} className="absolute left-3 top-3 text-gray-300" aria-hidden="true" />}
+        {uploading && <span className="absolute inset-0 flex items-center justify-center bg-white/80"><Loader2 size={14} className="animate-spin" aria-hidden="true" /></span>}
+      </div>
+      <div className="min-w-0 flex-1">
+        <input value={value} onChange={(event) => onChange(event.target.value)} type="url" className="input-field h-9 w-full text-xs" placeholder="Image URL" aria-label={`${label} swatch image URL`} />
+        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); event.target.value = ""; }} />
+        <div className="mt-1 flex gap-2">
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className="text-[10px] font-bold uppercase tracking-wider text-gray-500 hover:text-brand-black disabled:opacity-50">Upload</button>
+          {value && <button type="button" onClick={() => onChange("")} className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider text-red-600"><X size={10} aria-hidden="true" /> Clear</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function ProductForm({ productId }: { productId?: string }) {
   const router = useRouter();
@@ -55,9 +115,17 @@ export default function ProductForm({ productId }: { productId?: string }) {
   const [loadingProduct, setLoadingProduct] = useState(isEdit);
 
   useEffect(() => {
-    fetch("/api/categories")
-      .then((r) => r.json())
-      .then((d) => setCategories(d.categories || d || []));
+    const controller = new AbortController();
+    fetch("/api/categories", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to load categories.");
+        return response.json();
+      })
+      .then((data) => setCategories(data.categories || data || []))
+      .catch((caught) => {
+        if (!(caught instanceof DOMException && caught.name === "AbortError")) setError("Unable to load categories.");
+      });
+    return () => controller.abort();
   }, []);
 
   const categoryOptions = (() => {
@@ -108,14 +176,14 @@ export default function ProductForm({ productId }: { productId?: string }) {
           isTrending: product.isTrending ?? false,
           isActive: product.isActive ?? true,
           images: product.images?.length
-            ? product.images.map((i: { id?: string; url: string; alt?: string }) =>
-                createUploadedProductImage(i.url, i.alt ?? "", i.id)
+            ? product.images.map((i: { id?: string; url: string; originalUrl?: string | null; backgroundRemoved?: boolean; alt?: string }) =>
+                createUploadedProductImage(i.url, i.alt ?? "", i.id, i)
               )
             : [],
           variants: product.variants?.length
-            ? product.variants.map((v: { id: string; size?: string; color?: string; colorHex?: string; stock: number; sku?: string; price?: number | null }) => ({
+            ? product.variants.map((v: { id: string; size?: string; color?: string; colorHex?: string; swatchImageUrl?: string; stock: number; sku?: string; price?: number | null }) => ({
                 id: v.id, size: v.size ?? "", color: v.color ?? "",
-                colorHex: v.colorHex ?? "", stock: v.stock ?? 0, sku: v.sku ?? "",
+                colorHex: v.colorHex ?? "", swatchImageUrl: v.swatchImageUrl ?? "", stock: v.stock ?? 0, sku: v.sku ?? "",
                 price: v.price == null ? "" : String(v.price),
               }))
             : [{ ...EMPTY_VARIANT }],
@@ -174,7 +242,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
         const nonEmpty = form.variants.filter((variant) =>
           Boolean(
             variant.id || variant.size.trim() || variant.color.trim() ||
-            variant.sku.trim() || variant.price.trim() || variant.stock > 0
+            variant.swatchImageUrl.trim() || variant.sku.trim() || variant.price.trim() || variant.stock > 0
           )
         );
         const rows = nonEmpty.length ? nonEmpty : [form.variants[0] ?? { ...EMPTY_VARIANT }];
@@ -183,6 +251,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
           size: variant.size.trim() || undefined,
           color: variant.color.trim() || undefined,
           colorHex: variant.colorHex || undefined,
+          swatchImageUrl: variant.swatchImageUrl.trim() || undefined,
           stock: Number(variant.stock),
           sku: variant.sku.trim() || undefined,
           price: variant.price.trim() ? Number(variant.price) : null,
@@ -323,12 +392,13 @@ export default function ProductForm({ productId }: { productId?: string }) {
           Variants — Sizes / Colors / Stock
         </h2>
         <div className="max-w-full overflow-x-auto overscroll-x-contain">
-          <table className="w-full min-w-[48rem] text-sm">
+          <table className="w-full min-w-[64rem] text-sm">
             <thead className="text-xs text-gray-500 uppercase">
               <tr>
                 <th className="text-left pb-2 pr-2 font-semibold">Size</th>
                 <th className="text-left pb-2 pr-2 font-semibold">Color</th>
                 <th className="text-left pb-2 pr-2 font-semibold">Hex</th>
+                <th className="text-left pb-2 pr-2 font-semibold">Picture swatch</th>
                 <th className="text-left pb-2 pr-2 font-semibold">Stock *</th>
                 <th className="text-left pb-2 pr-2 font-semibold">Variant price</th>
                 <th className="text-left pb-2 pr-2 font-semibold">SKU</th>
@@ -355,6 +425,14 @@ export default function ProductForm({ productId }: { productId?: string }) {
                         onChange={(e) => setVariant(i, "colorHex", e.target.value)}
                         placeholder="#111111" maxLength={7} />
                     </div>
+                  </td>
+                  <td className="pr-2 pb-2">
+                    <VariantSwatchField
+                      value={v.swatchImageUrl}
+                      label={`Variant ${i + 1}`}
+                      onChange={(value) => setVariant(i, "swatchImageUrl", value)}
+                      onError={(message) => { setError(message); if (message) notifications.error(message); }}
+                    />
                   </td>
                   <td className="pr-2 pb-2">
                     <input type="number" min="0" className="input-field w-20 text-sm"

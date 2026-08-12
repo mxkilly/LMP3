@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { productGridClassName, type ProductGridColumns } from "@/lib/productGridLayout";
+import { productGridClassName, type ProductGridColumns, type ProductGridDensity } from "@/lib/productGridLayout";
 
 interface SkeletonProps {
   className?: string;
@@ -33,9 +33,9 @@ export function ProductCardSkeleton() {
   );
 }
 
-export function ProductGridSkeleton({ count = 8, columns = 4 }: { count?: number; columns?: ProductGridColumns }) {
+export function ProductGridSkeleton({ count = 8, columns = 4, density }: { count?: number; columns?: ProductGridColumns; density?: ProductGridDensity }) {
   return (
-    <div className={productGridClassName(columns)} aria-busy="true" aria-label="Loading products">
+    <div className={productGridClassName(columns, density)} aria-busy="true" aria-label="Loading products">
       {Array.from({ length: count }).map((_, i) => (
         <ProductCardSkeleton key={i} />
       ))}

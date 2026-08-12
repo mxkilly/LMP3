@@ -183,7 +183,8 @@ export default function CartPage() {
                       src={image}
                       alt={product.name}
                       fill
-                      className="object-cover"
+                      quality={80}
+                      className="object-contain"
                       sizes="96px"
                     />
                   )}

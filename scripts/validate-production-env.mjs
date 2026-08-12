@@ -66,18 +66,33 @@ if (present("RESEND_API_KEY") || present("FROM_EMAIL") || present("ADMIN_EMAIL")
   warnings.push("Resend is not configured; password resets, receipts, status updates and stock notifications will not be delivered by email.");
 }
 
-const whatsappVariables = [
-  "WHATSAPP_ACCESS_TOKEN",
-  "WHATSAPP_PHONE_NUMBER_ID",
+const whatsappCredentials = ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"];
+const whatsappTemplates = [
   "WHATSAPP_OPT_IN_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_STATUS_TEMPLATE_NAME",
   "WHATSAPP_DROP_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_STATUS_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_PLACED_TEMPLATE_NAME",
+  "WHATSAPP_PAYMENT_CONFIRMED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_CONFIRMED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_PROCESSING_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_SHIPPED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_DELIVERED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_CANCELLED_TEMPLATE_NAME",
+  "WHATSAPP_ORDER_REFUNDED_TEMPLATE_NAME",
 ];
-const configuredWhatsAppVariables = whatsappVariables.filter(present);
-if (configuredWhatsAppVariables.length > 0 && configuredWhatsAppVariables.length !== whatsappVariables.length) {
-  errors.push(`WhatsApp Cloud API is partially configured. Provide all of: ${whatsappVariables.join(", ")}.`);
-} else if (configuredWhatsAppVariables.length === 0) {
+const configuredWhatsAppCredentials = whatsappCredentials.filter(present);
+const configuredWhatsAppTemplates = whatsappTemplates.filter(present);
+if (configuredWhatsAppCredentials.length === 1) {
+  errors.push(`WhatsApp Cloud API credentials are partial. Configure both: ${whatsappCredentials.join(", ")}.`);
+} else if (configuredWhatsAppCredentials.length === 0 && configuredWhatsAppTemplates.length > 0) {
+  errors.push(`WhatsApp template names are configured without ${whatsappCredentials.join(" and ")}.`);
+} else if (configuredWhatsAppCredentials.length === 0) {
   warnings.push("WhatsApp Cloud API is not configured; the support link can still work, but automated template messages and campaigns are disabled.");
+} else if (configuredWhatsAppTemplates.length === 0) {
+  warnings.push("WhatsApp Cloud API credentials are configured, but no template names are set; automated messages remain disabled.");
+}
+if (configuredWhatsAppCredentials.length === 2 && !present("WHATSAPP_BUSINESS_ACCOUNT_ID")) {
+  warnings.push("WHATSAPP_BUSINESS_ACCOUNT_ID is missing; Admin can show configured templates but cannot verify Meta approval status.");
 }
 
 if (present("NEXT_PUBLIC_WHATSAPP_NUMBER") && !/^\d{10,15}$/.test(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER.trim())) {

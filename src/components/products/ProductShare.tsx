@@ -19,17 +19,25 @@ export default function ProductShare({ slug, title }: { slug: string; title: str
   async function copyLink() {
     setCopyFailed(false);
     try {
-      await navigator.clipboard.writeText(url);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const input = document.createElement("textarea");
+        input.value = url;
+        input.setAttribute("readonly", "");
+        input.style.position = "fixed";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        const copiedWithFallback = document.execCommand("copy");
+        input.remove();
+        if (!copiedWithFallback) throw new Error("Copy is unavailable");
+      }
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopyFailed(true);
     }
-  }
-
-  async function nativeShare() {
-    if (!navigator.share) { setOpen(true); return; }
-    try { await navigator.share({ title, text: `${title} — LAMPSI`, url }); } catch {}
   }
 
   const options = [
@@ -40,21 +48,23 @@ export default function ProductShare({ slug, title }: { slug: string; title: str
   ];
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <div className="flex gap-2">
-        <button type="button" onClick={nativeShare} className="flex min-h-11 items-center gap-2 rounded-sm border border-gray-300 px-3 text-xs font-semibold hover:border-brand-black"><Share2 size={15} /> Share</button>
-        <Dialog.Trigger asChild><button type="button" className="flex min-h-11 items-center gap-2 rounded-sm border border-gray-300 px-3 text-xs font-semibold hover:border-brand-black"><Share2 size={15} /> Share options</button></Dialog.Trigger>
-      </div>
+    <Dialog.Root modal open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild>
+        <button type="button" className="flex min-h-11 items-center gap-2 rounded-sm border border-gray-300 px-3 text-xs font-semibold transition-colors hover:border-brand-black">
+          <Share2 size={15} aria-hidden="true" /> Share
+        </button>
+      </Dialog.Trigger>
+      <span className="sr-only" role="status" aria-live="polite">{copied ? "Canonical product link copied." : copyFailed ? "Could not copy the product link." : ""}</span>
       <Dialog.Portal>
-        <Dialog.Overlay className="store-dialog-overlay fixed inset-0 z-[210] bg-black/55" />
-        <Dialog.Content className="store-dialog-content fixed inset-x-0 bottom-0 z-[211] rounded-t-2xl bg-white p-5 shadow-2xl focus:outline-none sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[min(440px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg">
+        <Dialog.Overlay className="share-dialog-overlay fixed inset-0 z-[210] bg-black/55" />
+        <Dialog.Content className="share-dialog-content fixed inset-x-0 bottom-0 z-[211] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-t-2xl bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl focus:outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(440px,calc(100vw-2rem))] sm:rounded-lg sm:p-6">
           <Dialog.Title className="text-lg font-black uppercase tracking-tight">Share this style</Dialog.Title>
           <Dialog.Description className="mt-1 pr-10 text-sm text-gray-500">Send {title} to a friend.</Dialog.Description>
-          <Dialog.Close className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100" aria-label="Close share options"><X size={20} /></Dialog.Close>
+          <Dialog.Close className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100" aria-label="Close share dialog"><X size={20} aria-hidden="true" /></Dialog.Close>
           <div className="mt-5 grid grid-cols-2 gap-2">
-            {options.map(({ label, href, icon: Icon }) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-2 rounded-sm border border-gray-200 px-3 text-sm font-semibold transition-colors hover:border-brand-black"><Icon size={16} />{label}</a>)}
+            {options.map(({ label, href, icon: Icon }) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-2 rounded-sm border border-gray-200 px-3 text-sm font-semibold transition-colors hover:border-brand-black"><Icon size={16} aria-hidden="true" />{label}</a>)}
           </div>
-          <button type="button" onClick={copyLink} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-brand-black px-4 text-sm font-bold text-white hover:bg-brand-pink" aria-live="polite">{copied ? <><Check size={17} /> Link copied</> : copyFailed ? <><Copy size={17} /> Copy failed — try again</> : <><Copy size={17} /> Copy Link</>}</button>
+          <button type="button" onClick={copyLink} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-brand-black px-4 text-sm font-bold text-white hover:bg-brand-pink">{copied ? <><Check size={17} aria-hidden="true" /> Link copied</> : copyFailed ? <><Copy size={17} aria-hidden="true" /> Copy failed — try again</> : <><Copy size={17} aria-hidden="true" /> Copy Link</>}</button>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

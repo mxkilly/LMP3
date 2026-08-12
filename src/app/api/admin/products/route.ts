@@ -10,6 +10,7 @@ const variantSchema = z.object({
   size: z.string().trim().max(40).optional().nullable(),
   color: z.string().trim().max(80).optional().nullable(),
   colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional().nullable(),
+  swatchImageUrl: z.string().url().max(1000).optional().nullable(),
   stock: z.number().int().min(0).max(999_999),
   sku: z.string().trim().max(100).optional().nullable(),
   price: z.number().positive().max(1_000_000).optional().nullable(),
@@ -111,6 +112,8 @@ export async function POST(req: NextRequest) {
         images: {
           create: (data.images ?? []).map((image, position) => ({
             url: image.url,
+            originalUrl: image.originalUrl || null,
+            backgroundRemoved: image.backgroundRemoved ?? false,
             alt: image.alt ?? data.name,
             position,
           })),
@@ -120,6 +123,7 @@ export async function POST(req: NextRequest) {
             size: variant.size || null,
             color: variant.color || null,
             colorHex: variant.colorHex || null,
+            swatchImageUrl: variant.swatchImageUrl || null,
             optionKey: normalizeVariantOptionKey(variant.size, variant.color),
             stock: variant.stock,
             sku: variant.sku?.trim().toUpperCase() || null,

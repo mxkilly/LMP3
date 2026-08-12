@@ -968,7 +968,7 @@ export default function SettingsPage() {
                   <li>In product management, click &quot;Remove BG&quot; on any product image</li>
                 </ol>
                 <p className="text-xs text-gray-400">
-                  API endpoint: <code>POST /api/admin/image/remove-bg</code> — returns cleaned PNG as base64 data URL.
+                  API endpoint: <code>POST /api/admin/image/remove-bg</code> — stores a transparent WebP at the highest provider-supported resolution (up to 50 MP) and returns its public Blob URL.
                 </p>
               </div>
             </section>

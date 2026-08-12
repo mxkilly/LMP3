@@ -85,11 +85,15 @@ test("mobile category management exposes the required card details and actions",
 });
 
 test("category page forwards legacy subcategory URLs and resets stale results", async () => {
-  const page = await source("src/app/(store)/category/[slug]/page.tsx");
+  const [page, listing] = await Promise.all([
+    source("src/app/(store)/category/[slug]/page.tsx"),
+    source("src/components/products/CatalogListing.tsx"),
+  ]);
   assert.match(page, /searchParams\.get\("sub"\)/);
-  assert.match(page, /params\.set\("sub", subcategory\)/);
-  assert.match(page, /\[slug, subcategory, sort\]/);
+  assert.match(page, /subcategory \? \{ sub: subcategory \}/);
+  assert.match(page, /\[slug, subcategory\]/);
   assert.match(page, /category\?\.selected/);
+  assert.match(listing, /new URLSearchParams\(JSON\.parse\(baseParamsKey\)/);
 });
 
 test("all product write paths share the 30-image validation and CSV supports every image", async () => {

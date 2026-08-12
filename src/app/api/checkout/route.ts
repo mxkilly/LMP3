@@ -8,6 +8,7 @@ import { sendOrderConfirmation, sendAdminOrderAlert } from "@/lib/email";
 import { calculateDeliveryFee, calculateDiscount, roundMoney } from "@/lib/commerceRules";
 import { getSettingMap } from "@/lib/siteSettings.server";
 import { settingNumber } from "@/lib/publicSettings";
+import { dispatchOrderWhatsAppEvent } from "@/lib/whatsapp";
 import { z } from "zod";
 
 const DELIVERY_FEE_DEFAULTS = {
@@ -275,9 +276,11 @@ export async function POST(req: NextRequest) {
     });
 
     after(async () => {
-      const emailTasks: Promise<unknown>[] = [sendAdminOrderAlert(order)];
-      if (order.email) emailTasks.push(sendOrderConfirmation(order));
-      await Promise.allSettled(emailTasks);
+      const notificationTasks: Promise<unknown>[] = [sendAdminOrderAlert(order)];
+      if (order.email) notificationTasks.push(sendOrderConfirmation(order));
+      notificationTasks.push(dispatchOrderWhatsAppEvent(order, "ORDER_PLACED"));
+      if (order.paymentStatus === "PAID") notificationTasks.push(dispatchOrderWhatsAppEvent(order, "PAYMENT_CONFIRMED"));
+      await Promise.allSettled(notificationTasks);
     });
 
     return NextResponse.json({ order, accessToken }, { status: 201 });

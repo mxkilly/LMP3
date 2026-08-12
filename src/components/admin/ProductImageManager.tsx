@@ -4,22 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { GripVertical, Link2, Loader2, RotateCcw, Trash2, Upload, Wand2 } from "lucide-react";
 import {
+  countProductImages,
   MAX_IMAGE_SIZE_BYTES,
   MAX_IMAGE_SIZE_LABEL,
   MAX_PRODUCT_IMAGES,
+  type ProductImageRow,
+  type ProductImageStatus,
 } from "@/lib/productImages";
-
-export type ProductImageStatus = "pending" | "uploading" | "uploaded" | "failed";
-
-export interface ProductImageRow {
-  id: string;
-  url: string;
-  alt: string;
-  status: ProductImageStatus;
-  file?: File;
-  previewUrl?: string;
-  error?: string;
-}
 
 type ImageUpdater = React.Dispatch<React.SetStateAction<ProductImageRow[]>>;
 
@@ -29,24 +20,6 @@ function imageId(prefix = "image") {
 
 function fileAlt(file: File) {
   return file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
-}
-
-export function createUploadedProductImage(url: string, alt = "", id?: string): ProductImageRow {
-  return { id: id ?? imageId("uploaded"), url, alt, status: "uploaded" };
-}
-
-export function countProductImages(images: ProductImageRow[]) {
-  return images.filter((image) => Boolean(image.url.trim() || image.file)).length;
-}
-
-export function hasUnresolvedProductImages(images: ProductImageRow[]) {
-  return images.some((image) => Boolean(image.url.trim() || image.file) && image.status !== "uploaded");
-}
-
-export function serializeProductImages(images: ProductImageRow[]) {
-  return images
-    .filter((image) => image.status === "uploaded" && image.url.trim())
-    .map(({ url, alt }) => ({ url: url.trim(), alt: alt.trim() || undefined }));
 }
 
 const STATUS_STYLE: Record<ProductImageStatus, string> = {
@@ -114,6 +87,9 @@ function ImageRowEditor({
   onDragEnd,
   onDrop,
   onSelectFile,
+  onProcessed,
+  onKeepProcessed,
+  onRevertProcessed,
   onRetry,
   onUrlChange,
   onAltChange,
@@ -129,6 +105,9 @@ function ImageRowEditor({
   onDragEnd: () => void;
   onDrop: () => void;
   onSelectFile: (file: File) => void;
+  onProcessed: (url: string, originalUrl: string) => void;
+  onKeepProcessed: () => void;
+  onRevertProcessed: () => void;
   onRetry: () => void;
   onUrlChange: (url: string) => void;
   onAltChange: (alt: string) => void;
@@ -137,27 +116,35 @@ function ImageRowEditor({
   const inputRef = useRef<HTMLInputElement>(null);
   const [urlMode, setUrlMode] = useState(Boolean(image.url && !image.previewUrl));
   const [removingBackground, setRemovingBackground] = useState(false);
+  const removingBackgroundRef = useRef(false);
   const [backgroundError, setBackgroundError] = useState("");
   const previewSource = image.previewUrl || image.url;
 
   async function removeBackground() {
-    if (!image.url || image.status !== "uploaded") return;
+    if (removingBackgroundRef.current) return;
+    const sourceUrl = image.originalUrl || image.url;
+    if (!sourceUrl || image.status !== "uploaded") return;
     setBackgroundError("");
+    removingBackgroundRef.current = true;
     setRemovingBackground(true);
     try {
       const response = await fetch("/api/admin/image/remove-bg", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageUrl: image.url }),
+        body: JSON.stringify({ imageUrl: sourceUrl }),
       });
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({}));
+        throw new Error(errorPayload.error || "Background removal failed");
+      }
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Background removal failed");
-      const blob = await (await fetch(data.dataUrl)).blob();
-      onSelectFile(new File([blob], `bg-removed-${Date.now()}.png`, { type: "image/png" }));
+      if (!data.url) throw new Error("Background removal did not return an image");
+      onProcessed(data.url, image.originalUrl || image.url);
       setUrlMode(false);
     } catch (caught) {
       setBackgroundError(caught instanceof Error ? caught.message : "Background removal failed");
     } finally {
+      removingBackgroundRef.current = false;
       setRemovingBackground(false);
     }
   }
@@ -194,7 +181,7 @@ function ImageRowEditor({
       <div className="flex gap-3">
         <div className="relative h-24 w-20 flex-shrink-0 overflow-hidden border border-gray-200 bg-gray-100">
           {previewSource ? (
-            <Image src={previewSource} alt={image.alt || "Selected image preview"} fill sizes="80px" className="object-cover" unoptimized />
+            <Image src={previewSource} alt={image.alt || "Selected image preview"} fill sizes="80px" className="object-contain" unoptimized />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center text-gray-300"><Upload size={20} /></div>
           )}
@@ -238,10 +225,25 @@ function ImageRowEditor({
           )}
 
           {image.status === "uploaded" && image.url && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={removeBackground} disabled={removingBackground} className="inline-flex min-h-9 items-center gap-1.5 border border-purple-200 px-3 text-xs text-purple-700 hover:bg-purple-50 disabled:opacity-50">
-                {removingBackground ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />} Remove background
-              </button>
+            <div className="space-y-2">
+              {image.backgroundRemoved ? (
+                <div className="border border-purple-100 bg-purple-50 p-2.5">
+                  <p className="mb-2 text-xs font-semibold text-purple-900">
+                    {image.processedAccepted === false ? "Processed preview — choose Keep before saving." : "Processed image kept. The original remains available."}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {image.processedAccepted === false && <button type="button" onClick={onKeepProcessed} className="min-h-9 bg-brand-black px-3 text-xs font-bold text-white">Keep processed</button>}
+                    <button type="button" onClick={onRevertProcessed} className="min-h-9 border border-purple-200 bg-white px-3 text-xs font-bold text-purple-800">Revert to original</button>
+                    <button type="button" onClick={removeBackground} disabled={removingBackground} className="inline-flex min-h-9 items-center gap-1.5 border border-purple-200 bg-white px-3 text-xs font-bold text-purple-800 disabled:opacity-50">
+                      {removingBackground ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} Retry removal
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={removeBackground} disabled={removingBackground} className="inline-flex min-h-9 items-center gap-1.5 border border-purple-200 px-3 text-xs text-purple-700 hover:bg-purple-50 disabled:opacity-50">
+                  {removingBackground ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />} Remove background
+                </button>
+              )}
               {backgroundError && <p role="alert" className="text-xs text-red-600">{backgroundError}</p>}
             </div>
           )}
@@ -419,6 +421,25 @@ export default function ProductImageManager({
                 setDragOverIndex(null);
               }}
               onSelectFile={(file) => selectFileForRow(image.id, file)}
+              onProcessed={(url, originalUrl) => updateImage(image.id, (current) => ({
+                ...current,
+                url,
+                originalUrl,
+                backgroundRemoved: true,
+                processedAccepted: false,
+                file: undefined,
+                previewUrl: undefined,
+                status: "uploaded",
+                error: undefined,
+              }))}
+              onKeepProcessed={() => updateImage(image.id, (current) => ({ ...current, processedAccepted: true }))}
+              onRevertProcessed={() => updateImage(image.id, (current) => ({
+                ...current,
+                url: current.originalUrl || current.url,
+                originalUrl: undefined,
+                backgroundRemoved: false,
+                processedAccepted: true,
+              }))}
               onRetry={() => image.file && void uploadImage(image.id, image.file, image.previewUrl!)}
               onUrlChange={(url) => changeUrl(image, url)}
               onAltChange={(alt) => updateImage(image.id, (current) => ({ ...current, alt }))}
