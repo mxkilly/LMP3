@@ -201,6 +201,26 @@
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes drawer-in { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
+/* Product sharing uses Radix presence so both open and close motion can finish before unmount. */
+.share-dialog-overlay[data-state="open"] { animation: share-overlay-in 220ms ease-out both; }
+.share-dialog-overlay[data-state="closed"] { animation: share-overlay-out 180ms ease-in both; }
+.share-dialog-content {
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+.share-dialog-content[data-state="open"] { animation: share-dialog-in 220ms var(--ease-store) both; }
+.share-dialog-content[data-state="closed"] { animation: share-dialog-out 180ms ease-in both; }
+@keyframes share-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes share-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes share-dialog-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes share-dialog-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.985); }
+}
+
 /* Search overlay slide-down */
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-12px); }
@@ -210,6 +230,20 @@
 @media (min-width: 640px) {
   .store-dialog-content { animation-name: drawer-in-desktop; }
   @keyframes drawer-in-desktop { from { opacity: 0; transform: translate3d(18px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  .share-dialog-content {
+    transform: translate(-50%, -50%);
+    transform-origin: center;
+  }
+  .share-dialog-content[data-state="open"] { animation-name: share-dialog-in-desktop; }
+  .share-dialog-content[data-state="closed"] { animation-name: share-dialog-out-desktop; }
+  @keyframes share-dialog-in-desktop {
+    from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)) scale(0.985); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  @keyframes share-dialog-out-desktop {
+    from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    to { opacity: 0; transform: translate(-50%, calc(-50% + 4px)) scale(0.985); }
+  }
 }
 
 .quick-add-desktop { display: none; }
@@ -236,6 +270,8 @@
     transform: none !important;
   }
   .shimmer { background-position: 0 0; }
+  .share-dialog-overlay,
+  .share-dialog-content { animation: none !important; }
 }
 .search-overlay-enter { animation: slideDown 0.25s ease forwards; }
 

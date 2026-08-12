@@ -96,15 +96,26 @@ test("PostgreSQL upgrade migration is additive for historical rows and enforces 
 });
 
 test("share and reviews expose canonical, filtered, fit, zero-state, and helpful behavior", async () => {
-  const [share, reviews, reviewsRoute, helpfulRoute] = await Promise.all([
+  const [share, styles, reviews, reviewsRoute, helpfulRoute] = await Promise.all([
     source("src/components/products/ProductShare.tsx"),
+    source("src/app/globals.css"),
     source("src/components/products/ProductReviews.tsx"),
     source("src/app/api/reviews/route.ts"),
     source("src/app/api/reviews/[id]/helpful/route.ts"),
   ]);
-  assert.match(share, /navigator\.share/);
+  assert.equal((share.match(/<Dialog\.Trigger\b/g) ?? []).length, 1);
+  assert.equal((share.match(/<Share2 size=\{15\} aria-hidden="true" \/> Share/g) ?? []).length, 1);
+  assert.match(share, /<Dialog\.Root modal open=\{open\}/);
+  assert.match(share, /<Dialog\.Title[^>]*>Share this style<\/Dialog\.Title>/);
+  assert.match(share, /<Dialog\.Close/);
+  assert.doesNotMatch(share, /share options|nativeShare|navigator\.share/i);
+  assert.doesNotMatch(share, /onEscapeKeyDown|onInteractOutside/);
   assert.match(share, /copyLink/);
-  assert.match(share, /Share Options/);
+  assert.match(share, /navigator\.clipboard\.writeText\(url\)/);
+  for (const action of ["WhatsApp", "Facebook", "X", "Snapchat", "Copy Link"]) assert.match(share, new RegExp(action));
+  assert.match(styles, /\.share-dialog-overlay\[data-state="open"\]/);
+  assert.match(styles, /\.share-dialog-content\[data-state="closed"\]/);
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.share-dialog-overlay,[\s\S]*?\.share-dialog-content \{ animation: none !important; \}/);
   assert.match(reviews, /No reviews yet/);
   assert.match(reviews, /Load more reviews/);
   assert.match(reviews, /REVIEW_SORT_OPTIONS/);
@@ -116,4 +127,16 @@ test("share and reviews expose canonical, filtered, fit, zero-state, and helpful
   assert.equal(parseReviewSort("highest"), "highest");
   assert.equal(reviewPercentage(3, 4), 75);
   assert.equal(reviewPercentage(0, 0), 0);
+});
+
+test("release follow-ups keep WhatsApp operations and Prisma drift out of the current release", async () => {
+  const followUps = await source("RELEASE_FOLLOWUPS_2026-08-12.md");
+  assert.match(followUps, /Current release:[\s\S]*Preview QA[\s\S]*technical release A:[\s\S]*technical release B:/i);
+  assert.match(followUps, /WhatsApp retry\/maintenance worker/);
+  assert.match(followUps, /nextRetryAt/);
+  assert.match(followUps, /official Meta webhook status updates/);
+  assert.match(followUps, /NUMERIC\(12,2\)/);
+  assert.match(followUps, /OrderItem_orderId_fkey/);
+  assert.match(followUps, /StockNotification_variantId_delivery_idx/);
+  assert.match(followUps, /Do not change the current Prisma schema or migrations/i);
 });
