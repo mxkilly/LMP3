@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   });
   const settings = Object.fromEntries(rows.map((setting) => [setting.key, setting.value]));
   return NextResponse.json({
-    settings,
+    settings: mergePublicSettings(settings),
     socialGalleryStatus: getSocialGalleryAdminStatus(mergePublicSettings(settings)),
   });
 }
@@ -45,7 +45,19 @@ export async function POST(req: NextRequest) {
     )
   );
 
-  for (const path of ["/", "/contact", "/shipping", "/returns", "/privacy", "/terms", "/sitemap.xml", "/robots.txt"]) {
+  for (const path of [
+    "/",
+    "/contact",
+    "/terms",
+    "/delivery-policy",
+    "/refund-cancellation-policy",
+    "/privacy-policy",
+    "/shipping",
+    "/returns",
+    "/privacy",
+    "/sitemap.xml",
+    "/robots.txt",
+  ]) {
     revalidatePath(path);
   }
   return NextResponse.json({

@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import HeroBanner from "@/components/home/HeroBanner";
 import CategoryGrid from "@/components/home/CategoryGrid";
 import ProductRow from "@/components/home/ProductRow";
-import TrustBadges from "@/components/home/TrustBadges";
 import Newsletter from "@/components/home/Newsletter";
 import PromoBanner from "@/components/home/PromoBanner";
 import SocialGallery from "@/components/home/SocialGallery";
@@ -97,7 +96,6 @@ export default async function HomePage() {
   return (
     <>
       <HeroBanner />
-      <TrustBadges />
       <CategoryGrid categories={categories} />
 
       <ProductRow

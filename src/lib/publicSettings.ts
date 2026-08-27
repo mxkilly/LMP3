@@ -16,9 +16,12 @@ export const PUBLIC_SETTING_DEFAULTS = {
   contact_address: "",
   contact_hours: "Monday – Saturday, 8am – 8pm GMT",
   returns_address: "",
-  returns_window_days: "7",
-  refund_processing_time: "Timing is confirmed after the returned item is received and inspected.",
-  legal_last_updated: "2026-08-05",
+  privacy_contact_email: "",
+  legal_business_name: "",
+  legal_registration_details: "",
+  returns_window_days: "14",
+  refund_processing_time: "Approved refunds are initiated promptly after any required return is received or verified.",
+  legal_last_updated: "2026-08-25",
 
   support_widget_enabled: "true",
   support_whatsapp_enabled: "true",
@@ -68,7 +71,12 @@ export const PUBLIC_SETTING_KEYS = Object.keys(
 export function mergePublicSettings(
   values?: Partial<Record<PublicSettingKey, string>> | null
 ): PublicSettings {
-  return { ...PUBLIC_SETTING_DEFAULTS, ...(values ?? {}) };
+  const merged = { ...PUBLIC_SETTING_DEFAULTS, ...(values ?? {}) };
+  const returnWindow = Number(merged.returns_window_days);
+  merged.returns_window_days = String(
+    Number.isFinite(returnWindow) ? Math.max(14, Math.floor(returnWindow)) : 14
+  );
+  return merged;
 }
 
 export function settingBoolean(value: string | undefined, fallback = false): boolean {

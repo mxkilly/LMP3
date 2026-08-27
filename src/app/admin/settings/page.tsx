@@ -2,10 +2,22 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Upload, Loader2, ExternalLink, AlertTriangle } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import { useAdminNotifications } from "@/components/admin/AdminNotifications";
+
+const LEGAL_CONTACT_SETTING_KEYS = new Set([
+  "contact_email",
+  "privacy_contact_email",
+  "contact_phone",
+  "contact_whatsapp",
+  "contact_address",
+  "returns_address",
+  "legal_business_name",
+  "legal_registration_details",
+]);
 
 interface GalleryStatus {
   enabled: boolean;
@@ -174,6 +186,9 @@ interface Settings {
   contact_address:         string;
   contact_hours:           string;
   returns_address:         string;
+  privacy_contact_email:   string;
+  legal_business_name:     string;
+  legal_registration_details: string;
   returns_window_days:     string;
   refund_processing_time: string;
   legal_last_updated:      string;
@@ -230,9 +245,12 @@ const DEFAULTS: Settings = {
   contact_address:         "",
   contact_hours:           "Monday – Saturday, 8am – 8pm GMT",
   returns_address:         "",
-  returns_window_days:     "7",
-  refund_processing_time: "Timing is confirmed after the returned item is received and inspected.",
-  legal_last_updated:      "2026-08-05",
+  privacy_contact_email:   "",
+  legal_business_name:     "",
+  legal_registration_details: "",
+  returns_window_days:     "14",
+  refund_processing_time: "Approved refunds are initiated promptly after any required return is received or verified.",
+  legal_last_updated:      "2026-08-25",
   social_instagram_url:    "",
   social_tiktok_url:       "",
   social_facebook_url:     "",
@@ -348,7 +366,9 @@ export default function SettingsPage() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify(Object.fromEntries(
+          Object.entries(settings).filter(([key]) => !LEGAL_CONTACT_SETTING_KEYS.has(key))
+        )),
       });
       if (response.status === 401) {
         notifications.warning("Your Admin session expired. Sign in again to save changes.");
@@ -439,6 +459,11 @@ export default function SettingsPage() {
           <p className="text-gray-500 text-sm mb-6">
             Control site identity, SEO, delivery fees, homepage sections, support widget, and display settings.
           </p>
+
+          <Link href="/admin/settings/legal" className="mb-8 flex min-h-11 items-center justify-between gap-4 border border-brand-gold/40 bg-brand-gold/10 px-4 py-3 text-sm font-bold text-brand-black transition-colors hover:border-brand-gold">
+            <span><span className="block">Legal &amp; Policies</span><span className="mt-0.5 block text-xs font-normal text-gray-600">Edit Terms, Delivery, Refund &amp; Cancellation, Privacy, and their contact details.</span></span>
+            <ExternalLink size={16} className="shrink-0" aria-hidden="true" />
+          </Link>
 
           {/* ── Maintenance Mode — top-level, outside the form ────────── */}
           <div className={`border p-5 mb-8 ${maintenance ? "border-red-300 bg-red-50" : "border-gray-200 bg-white"}`}>
@@ -618,50 +643,25 @@ export default function SettingsPage() {
               <h2 className="text-sm font-bold uppercase tracking-widest mb-1 border-b pb-2">
                 Business Contact &amp; Legal
               </h2>
-              <p className="text-xs text-gray-400 mb-4">
-                These values replace placeholder contact details across the storefront, support widget, legal pages, and transactional links.
-              </p>
+              <p className="text-xs text-gray-400 mb-4">Support hours and the optional store return window remain here. Verified identity, addresses, and direct contact methods are managed with the public policies.</p>
               <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="setting-contact_email" className="block text-xs font-semibold mb-1">Customer Support Email</label>
-                  <input type="email" {...fieldProps("contact_email")} className="input-field" value={settings.contact_email} onChange={(e) => setStr("contact_email", e.target.value)} placeholder="support@yourdomain.com" />
-                  <SettingsFieldError name="contact_email" errors={fieldErrors} />
-                </div>
-                <div>
-                  <label htmlFor="setting-contact_phone" className="block text-xs font-semibold mb-1">Customer Support Phone</label>
-                  <input type="tel" {...fieldProps("contact_phone")} className="input-field" value={settings.contact_phone} onChange={(e) => setStr("contact_phone", e.target.value)} placeholder="+233 24 000 0000" />
-                </div>
-                <div>
-                  <label htmlFor="setting-contact_whatsapp" className="block text-xs font-semibold mb-1">WhatsApp Number</label>
-                  <input type="tel" {...fieldProps("contact_whatsapp")} className="input-field" value={settings.contact_whatsapp} onChange={(e) => setStr("contact_whatsapp", e.target.value)} placeholder="233240000000 (country code, no +)" />
-                  <SettingsFieldError name="contact_whatsapp" errors={fieldErrors} />
-                  <p className="text-xs text-gray-400 mt-1">This database setting takes precedence over NEXT_PUBLIC_WHATSAPP_NUMBER.</p>
-                </div>
                 <div>
                   <label htmlFor="setting-contact_hours" className="block text-xs font-semibold mb-1">Support Hours</label>
                   <input type="text" {...fieldProps("contact_hours")} className="input-field" value={settings.contact_hours} onChange={(e) => setStr("contact_hours", e.target.value)} />
                 </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="setting-contact_address" className="block text-xs font-semibold mb-1">Business / Pickup Address</label>
-                  <input type="text" {...fieldProps("contact_address")} className="input-field" value={settings.contact_address} onChange={(e) => setStr("contact_address", e.target.value)} placeholder="Your real business or pickup address" />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="setting-returns_address" className="block text-xs font-semibold mb-1">Returns Address / Instructions</label>
-                  <input type="text" {...fieldProps("returns_address")} className="input-field" value={settings.returns_address} onChange={(e) => setStr("returns_address", e.target.value)} placeholder="Address or instruction provided after return approval" />
-                </div>
                 <div>
                   <label htmlFor="setting-returns_window_days" className="block text-xs font-semibold mb-1">Return Request Window (days)</label>
-                  <input type="number" {...fieldProps("returns_window_days")} min="1" max="90" step="1" className="input-field" value={settings.returns_window_days} onChange={(e) => setNum("returns_window_days", e.target.value)} />
+                  <input type="number" {...fieldProps("returns_window_days")} min="14" max="90" step="1" className="input-field" value={settings.returns_window_days} onChange={(e) => setNum("returns_window_days", e.target.value)} />
                   <SettingsFieldError name="returns_window_days" errors={fieldErrors} />
                 </div>
-                <div>
-                  <label htmlFor="setting-legal_last_updated" className="block text-xs font-semibold mb-1">Legal Pages Last Reviewed</label>
-                  <input type="date" {...fieldProps("legal_last_updated")} className="input-field" value={settings.legal_last_updated} onChange={(e) => setStr("legal_last_updated", e.target.value)} />
-                  <SettingsFieldError name="legal_last_updated" errors={fieldErrors} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="setting-refund_processing_time" className="block text-xs font-semibold mb-1">Refund Processing Statement</label>
-                  <input type="text" {...fieldProps("refund_processing_time")} className="input-field" value={settings.refund_processing_time} onChange={(e) => setStr("refund_processing_time", e.target.value)} maxLength={200} />
+                <div className="sm:col-span-2 border border-gray-200 bg-gray-50 p-4">
+                  <p className="text-xs leading-5 text-gray-600">
+                    Verified identity, addresses, direct contact methods, and policy content are managed in{" "}
+                    <Link href="/admin/settings/legal" className="font-semibold text-gray-900 underline underline-offset-2">
+                      Legal &amp; Policies
+                    </Link>
+                    . Policy timestamps update automatically when relevant details are saved.
+                  </p>
                 </div>
               </div>
             </section>

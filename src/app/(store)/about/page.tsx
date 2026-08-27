@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getPublicSettings } from "@/lib/siteSettings.server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -39,8 +40,8 @@ export default async function AboutPage() {
           <li>Opt-in marketing with an unsubscribe option</li>
         </ul>
         <p>
-          Review our <a href="/shipping">shipping information</a>, <a href="/returns">returns policy</a>,
-          and <a href="/contact">contact page</a> before ordering.
+          Review our <Link href="/delivery-policy">Delivery Policy</Link>, <Link href="/refund-cancellation-policy">Refund &amp; Cancellation Policy</Link>,
+          and <Link href="/contact">contact page</Link> before ordering.
         </p>
         <div className="bg-brand-cream border-l-4 border-brand-gold p-4 mt-6">
           <p className="font-bold text-brand-black">Thank you for shopping with {name}.</p>

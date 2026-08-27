@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = getSiteUrl();
-  const staticPaths = ["", "/shop", "/about", "/contact", "/shipping", "/returns", "/privacy", "/terms"];
+  const staticPaths = ["", "/shop", "/about", "/contact", "/terms", "/delivery-policy", "/refund-cancellation-policy", "/privacy-policy"];
   const entries: MetadataRoute.Sitemap = staticPaths.map((path) => ({
     url: `${base}${path}`,
     lastModified: new Date(),
