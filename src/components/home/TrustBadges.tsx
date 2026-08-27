@@ -7,7 +7,7 @@ import { normalizeWhatsAppNumber, settingNumber } from "@/lib/publicSettings";
 
 export default function TrustBadges() {
   const settings = usePublicSettings();
-  const returnDays = settingNumber(settings.returns_window_days, 7, { min: 1, max: 90 });
+  const returnDays = settingNumber(settings.returns_window_days, 14, { min: 14, max: 90 });
   const hasWhatsApp = Boolean(normalizeWhatsAppNumber(settings.contact_whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER));
   const badges = [
     {
@@ -35,7 +35,7 @@ export default function TrustBadges() {
   ];
 
   return (
-    <section className="bg-brand-cream border-y border-brand-gold/20 py-8">
+    <section aria-label="Store service assurances" className="bg-brand-cream border-y border-brand-gold/20 py-8">
       <div className="container-store grid grid-cols-2 gap-6 sm:grid-cols-4">
         {badges.map(({ icon: Icon, title, desc }, index) => (
           <motion.div

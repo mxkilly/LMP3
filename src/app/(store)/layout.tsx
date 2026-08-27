@@ -1,16 +1,29 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import AnnouncementBar from "@/components/layout/AnnouncementBar";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import MobileNav from "@/components/layout/MobileNav";
 import SupportWidget from "@/components/layout/SupportWidget";
 import AdSection from "@/components/home/AdSection";
+import TrustBadges from "@/components/home/TrustBadges";
 import CartNotificationGlobal from "@/components/ui/CartNotificationGlobal";
 import { prisma } from "@/lib/prisma";
 import { getStorefrontNavigation } from "@/lib/categoryData";
 import { buildStorefrontNavigation } from "@/lib/storefrontNavigation";
 
+const MAINTENANCE_PUBLIC_PATHS = new Set([
+  "/terms",
+  "/delivery-policy",
+  "/refund-cancellation-policy",
+  "/privacy-policy",
+  "/shipping",
+  "/returns",
+  "/privacy",
+]);
+
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
+  const requestPath = ((await headers()).get("x-lampsi-pathname") || "").replace(/\/+$/, "") || "/";
   let maintenanceMode = false;
   let navigation = buildStorefrontNavigation([]);
 
@@ -25,7 +38,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
     // DB unavailable — allow through
   }
 
-  if (maintenanceMode) redirect("/maintenance");
+  if (maintenanceMode && !MAINTENANCE_PUBLIC_PATHS.has(requestPath)) redirect("/maintenance");
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -35,6 +48,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         {children}
       </main>
       <AdSection />
+      <TrustBadges />
       <Footer />
       <MobileNav />
       <SupportWidget />

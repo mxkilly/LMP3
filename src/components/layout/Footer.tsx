@@ -13,13 +13,18 @@ interface FooterLink { id: string; label: string; href: string; section: string;
 
 const FALLBACK_LINKS: FooterLink[] = [
   { id: "h1", label: "Contact Us", href: "/contact", section: "help" },
-  { id: "h2", label: "Shipping Info", href: "/shipping", section: "help" },
-  { id: "h3", label: "Returns & Refunds", href: "/returns", section: "help" },
   { id: "h4", label: "Track Order", href: "/track/search", section: "help" },
   { id: "c1", label: "About Us", href: "/about", section: "company" },
-  { id: "c2", label: "Privacy Policy", href: "/privacy", section: "company" },
-  { id: "c3", label: "Terms of Service", href: "/terms", section: "company" },
 ];
+
+const LEGAL_LINKS = [
+  { label: "Terms of Service", href: "/terms" },
+  { label: "Delivery Policy", href: "/delivery-policy" },
+  { label: "Refund & Cancellation", href: "/refund-cancellation-policy" },
+  { label: "Privacy Policy", href: "/privacy-policy" },
+] as const;
+
+const LEGAL_PATHS = new Set(["/terms", "/delivery-policy", "/refund-cancellation-policy", "/privacy-policy", "/shipping", "/returns", "/privacy"]);
 
 const SHOP_LINKS = [
   { label: "New Arrivals", href: "/shop?sort=newest" },
@@ -44,8 +49,8 @@ export default function Footer() {
       .catch(() => {});
   }, []);
 
-  const helpLinks = links.filter((link) => link.section === "help");
-  const companyLinks = links.filter((link) => link.section === "company");
+  const helpLinks = links.filter((link) => link.section === "help" && !LEGAL_PATHS.has(link.href));
+  const companyLinks = links.filter((link) => link.section === "company" && !LEGAL_PATHS.has(link.href));
   const showPayment = settingBoolean(settings.footer_show_payment_badges, false);
   const showSocial = settingBoolean(settings.footer_show_social, true);
   const logo = settings.logo_dark_url || settings.logo_url || "/brand/lampsi-logo.png";
@@ -72,6 +77,18 @@ export default function Footer() {
           <ChevronDown size={11} className={`transition-transform duration-300 ${showLinks ? "rotate-180" : ""}`} />
         </button>
       </div>
+
+      <nav className="border-y border-white/10" aria-label="Legal policies">
+        <ul className="container-store grid grid-cols-2 gap-x-4 gap-y-3 py-4 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-7">
+          {LEGAL_LINKS.map((link) => (
+            <li key={link.href}>
+              <Link href={link.href} className="text-[11px] font-semibold text-gray-300 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white hover:decoration-brand-gold">
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <div className="overflow-hidden transition-[max-height,opacity] duration-500 ease-in-out" style={{ maxHeight: showLinks ? 420 : 0, opacity: showLinks ? 1 : 0 }} aria-hidden={!showLinks}>
         <div className="container-store grid grid-cols-2 gap-x-6 gap-y-6 pb-8 md:grid-cols-3">

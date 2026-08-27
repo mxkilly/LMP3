@@ -66,6 +66,26 @@ test("storefront UX contracts keep one drawer, branded skeletons, and reduced mo
   assert.match(share, /navigator\.clipboard\.writeText/);
 });
 
+test("storefront layout renders content, benefits strip, then footer exactly once", async () => {
+  const [layout, homePage, adminLayout] = await Promise.all([
+    source("src/app/(store)/layout.tsx"),
+    source("src/app/(store)/page.tsx"),
+    source("src/app/admin/layout.tsx"),
+  ]);
+
+  const contentIndex = layout.indexOf("{children}");
+  const benefitsIndex = layout.indexOf("<TrustBadges />");
+  const footerIndex = layout.indexOf("<Footer />");
+
+  assert.ok(contentIndex >= 0, "storefront layout must render page content");
+  assert.ok(benefitsIndex > contentIndex, "benefits strip must render after page content");
+  assert.ok(footerIndex > benefitsIndex, "footer must render immediately after the benefits strip");
+  assert.match(layout, /<TrustBadges\s*\/>\s*<Footer\s*\/>/);
+  assert.equal((layout.match(/<TrustBadges \/>/g) ?? []).length, 1);
+  assert.doesNotMatch(homePage, /TrustBadges/);
+  assert.doesNotMatch(adminLayout, /TrustBadges/);
+});
+
 test("recommendations exclude the current product and inactive products", async () => {
   const route = await source("src/app/api/products/[slug]/route.ts");
   assert.match(route, /isActive:\s*true/);

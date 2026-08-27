@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCart } from "@/context/CartContext";
@@ -47,7 +48,7 @@ const DELIVERY_COPY_DEFAULTS = {
   delivery_express_estimate: "Same-day or next-business-day where available",
   pickup_instructions: "Pickup is available after the store confirms the order is ready.",
   pay_on_delivery_instructions: "Pay when your order arrives. The store will confirm the accepted payment options before delivery.",
-  returns_window_days: 7,
+  returns_window_days: 14,
 };
 
 const METHOD_FEE_KEY: Record<string, keyof DeliveryFees> = {
@@ -146,7 +147,7 @@ export default function CheckoutPage() {
             delivery_express_estimate: s.delivery_express_estimate || DELIVERY_COPY_DEFAULTS.delivery_express_estimate,
             pickup_instructions: s.pickup_instructions || DELIVERY_COPY_DEFAULTS.pickup_instructions,
             pay_on_delivery_instructions: s.pay_on_delivery_instructions || DELIVERY_COPY_DEFAULTS.pay_on_delivery_instructions,
-            returns_window_days: settingNumber(s.returns_window_days, DELIVERY_COPY_DEFAULTS.returns_window_days, { min: 1, max: 90 }),
+            returns_window_days: settingNumber(s.returns_window_days, DELIVERY_COPY_DEFAULTS.returns_window_days, { min: 14, max: 90 }),
           });
         }
         const meData  = meRes.status  === "fulfilled" ? meRes.value  : null;
@@ -711,7 +712,7 @@ export default function CheckoutPage() {
             </div>
             <div className="flex items-center gap-2 text-xs">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-              <span>Return requests accepted within {deliveryCopy.returns_window_days} days of delivery</span>
+              <span>{deliveryCopy.returns_window_days}-day online change-of-mind cancellation window</span>
             </div>
             <div className="flex items-center gap-2 text-xs">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 5v4h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
@@ -792,11 +793,8 @@ export default function CheckoutPage() {
               {submitting ? "Placing Order..." : `Place Order · ${formatPrice(total)}`}
             </button>
 
-            <p className="text-xs text-gray-400 text-center mt-2">
-              By placing your order you agree to our{" "}
-              <a href="/terms" className="underline">
-                Terms
-              </a>
+            <p className="mt-3 text-center text-xs leading-5 text-gray-500">
+              By placing your order, you agree to the <Link href="/terms" className="font-semibold underline underline-offset-2">Terms of Service</Link> and acknowledge the <Link href="/privacy-policy" className="font-semibold underline underline-offset-2">Privacy Policy</Link>. Delivery and returns are subject to our <Link href="/delivery-policy" className="font-semibold underline underline-offset-2">Delivery Policy</Link> and <Link href="/refund-cancellation-policy" className="font-semibold underline underline-offset-2">Refund &amp; Cancellation Policy</Link>.
             </p>
           </div>
         </div>

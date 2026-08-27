@@ -618,7 +618,7 @@ export default function ProductPage() {
                   )}
                   <details className="group py-1">
                     <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-bold text-gray-900 marker:content-none">Shipping &amp; Returns <span className="text-lg font-normal transition-transform group-open:rotate-45">+</span></summary>
-                    <div className="space-y-2 pb-4"><p>{settings.delivery_standard_estimate}</p><p>Returns are accepted within {settings.returns_window_days} days, subject to the returns policy.</p><Link href="/shipping" className="font-semibold underline underline-offset-4">Shipping information</Link>{" · "}<Link href="/returns" className="font-semibold underline underline-offset-4">Returns policy</Link></div>
+                    <div className="space-y-2 pb-4"><p>{settings.delivery_standard_estimate}</p><p>Returns are accepted within at least {settings.returns_window_days} days, subject to the refund and cancellation policy.</p><Link href="/delivery-policy" className="font-semibold underline underline-offset-4">Delivery Policy</Link>{" · "}<Link href="/refund-cancellation-policy" className="font-semibold underline underline-offset-4">Refund &amp; Cancellation Policy</Link></div>
                   </details>
                 </div>
               ) : (

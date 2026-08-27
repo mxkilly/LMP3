@@ -52,8 +52,10 @@ test("category pagination aborts stale requests and resets between categories", 
 test("customer-facing contact pages use settings instead of legacy placeholder contacts", async () => {
   const files = await Promise.all([
     source("src/app/(store)/contact/page.tsx"),
-    source("src/app/(store)/privacy/page.tsx"),
-    source("src/app/(store)/returns/page.tsx"),
+    source("src/app/(store)/privacy-policy/page.tsx"),
+    source("src/app/(store)/refund-cancellation-policy/page.tsx"),
+    source("src/components/legal/LegalPolicyPage.tsx"),
+    source("src/lib/legalPolicies.ts"),
     source("src/components/layout/SupportWidget.tsx"),
   ]);
   const combined = files.join("\n");

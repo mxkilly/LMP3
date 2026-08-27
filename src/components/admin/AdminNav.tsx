@@ -28,6 +28,7 @@ import {
   ServerCog,
   Menu,
   X,
+  Scale,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -48,6 +49,7 @@ const NAV_ITEMS = [
   { href: "/admin/footer-links", icon: Link2, label: "Footer Links" },
   { href: "/admin/phone-signups", icon: Phone, label: "Phone Signups" },
   { href: "/admin/email-signups", icon: Mail, label: "Email Subscribers" },
+  { href: "/admin/settings/legal", icon: Scale, label: "Legal & Policies" },
   { href: "/admin/settings", icon: Settings, label: "Settings" },
   { href: "/admin/system", icon: ServerCog, label: "System Status" },
 ];
@@ -65,7 +67,9 @@ function NavigationPanel({ pathname, onNavigate, onLogout }: {
       </div>
       <nav className="flex-1 py-4" aria-label="Admin navigation">
         {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
-          const active = pathname.startsWith(href);
+          const active = href === "/admin/settings"
+            ? pathname === href
+            : pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
               key={href}

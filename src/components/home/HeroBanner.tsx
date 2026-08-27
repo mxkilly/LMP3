@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
+import { shouldOptimizeHeroImage } from "@/lib/heroBanners";
 
 interface BannerSlide {
   id: string;
@@ -101,7 +102,15 @@ export default function HeroBanner() {
         const item = slides[index];
         return (
         <div key={item.id} className={`absolute inset-0 transition-opacity duration-700 ${index === active ? "opacity-100" : "opacity-0"}`} aria-hidden={index !== active}>
-          <Image src={item.imageUrl} alt="" fill priority={index === 0} className="object-cover object-top" sizes="100vw" />
+          <Image
+            src={item.imageUrl}
+            alt=""
+            fill
+            priority={index === 0}
+            unoptimized={!shouldOptimizeHeroImage(item.imageUrl)}
+            className="object-cover object-top"
+            sizes="100vw"
+          />
           <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />
           <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/70 to-transparent" />
         </div>

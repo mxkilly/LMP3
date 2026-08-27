@@ -7,7 +7,17 @@ import {
 import { getSocialGallerySource, isAllowedGalleryPermalink } from "@/lib/socialGallery";
 import { authorizeAdminSettingsWrite } from "@/lib/adminSettingsAccess";
 
-const ALLOWED_KEYS = new Set<string>(PUBLIC_SETTING_KEYS);
+const LEGAL_CONTACT_SETTING_KEYS = new Set<string>([
+  "contact_email",
+  "privacy_contact_email",
+  "contact_phone",
+  "contact_whatsapp",
+  "contact_address",
+  "returns_address",
+  "legal_business_name",
+  "legal_registration_details",
+]);
+const ALLOWED_KEYS = new Set<string>(PUBLIC_SETTING_KEYS.filter((key) => !LEGAL_CONTACT_SETTING_KEYS.has(key)));
 const BOOLEAN_KEYS = new Set([
   "marketing_whatsapp_enabled",
   "support_widget_enabled",
@@ -98,14 +108,15 @@ function validateSetting(key: string, raw: string): string | null {
   }
   if (LIMIT_KEYS.has(key)) {
     const parsed = Number(value);
+    const min = key === "returns_window_days" ? 14 : 1;
     const max = key === "returns_window_days" ? 90 : 20;
-    if (!Number.isInteger(parsed) || parsed < 1 || parsed > max) {
-      return `Enter a whole number from 1 to ${max}.`;
+    if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+      return `Enter a whole number from ${min} to ${max}.`;
     }
   }
   const urlError = validateHttpUrlOrPath(key, value);
   if (urlError) return urlError;
-  if (key === "contact_email" && value && !z.string().email().safeParse(value).success) {
+  if ((key === "contact_email" || key === "privacy_contact_email") && value && !z.string().email().safeParse(value).success) {
     return "Enter a valid contact email address.";
   }
   if (key === "contact_whatsapp" && value && !/^\d{10,15}$/.test(value.replace(/\D/g, ""))) {

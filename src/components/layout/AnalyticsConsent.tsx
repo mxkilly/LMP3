@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 
@@ -39,7 +40,7 @@ export default function AnalyticsConsent() {
       {consent === null && (
         <div className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-2xl border border-gray-200 bg-white p-4 shadow-2xl sm:flex sm:items-center sm:gap-4">
           <p className="flex-1 text-xs leading-relaxed text-gray-600">
-            We use optional analytics to understand site performance. Essential cart and login storage works without analytics. See our <a href="/privacy" className="font-semibold underline">Privacy Policy</a>.
+            We use optional analytics to understand site performance. Essential cart and login storage works without analytics. See our <Link href="/privacy-policy" className="font-semibold underline">Privacy Policy</Link>.
           </p>
           <div className="mt-3 flex gap-2 sm:mt-0">
             <button type="button" onClick={() => choose("denied")} className="btn-outline px-4 py-2 text-xs">Decline</button>

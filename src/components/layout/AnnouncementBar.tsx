@@ -9,7 +9,7 @@ interface Announcement { id: string; message: string; link: string; }
 
 const FALLBACK: Announcement[] = [
   { id: "drops", message: "Shop the latest collection", link: "/shop" },
-  { id: "payments", message: "Pay on delivery available", link: "/shipping" },
+  { id: "payments", message: "Pay on delivery available", link: "/delivery-policy" },
 ];
 
 export default function AnnouncementBar() {
