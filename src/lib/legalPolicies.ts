@@ -240,6 +240,12 @@ The methods currently available are shown at checkout. If a provider-hosted onli
 - public review names and approved review content, which are displayed on product pages;
 - email or WhatsApp subscription, consent and unsubscribe records.
 
+### AI Style Assistant
+
+When the optional LAMPSI AI Style Assistant is enabled and you use it, we process the messages you send, customer-visible assistant replies, explicit styling preferences stated in that conversation, products recommended or selected, limited usage information, and any contact details you choose to provide for a human handoff. Signed-in account identity or a pseudonymous guest-session identifier may be used to keep the conversation private. Secure order information is accessed only through the same authenticated or signed guest access controls used by the normal store and is not made available for unrestricted AI searching.
+
+If you upload a styling image, LAMPSI validates it and sends it transiently to the configured AI service provider for fashion-relevant analysis and live-catalog matching. LAMPSI does not automatically save the uploaded image in its product image library or conversation database. We may retain the resulting non-sensitive clothing description, chat text and catalog recommendations, but not the raw styling image. Do not upload information you do not want processed for this request.
+
 ### Device, storage, analytics and security information
 
 - IP address, browser or device information, request timing and security or rate-limit signals;
@@ -263,6 +269,7 @@ We use personal information where necessary and lawful to:
 - arrange delivery or collection and provide order updates;
 - reconcile payments, gift cards, refunds, disputes and fraud checks;
 - respond to support, return, cancellation and complaint requests;
+- provide requested AI styling, image-to-catalog matching, product support and secure read-only order assistance, and transfer a conversation to staff when requested;
 - moderate and display approved reviews and count helpful votes;
 - provide requested back-in-stock or subscription notices;
 - send marketing only with the required consent or another lawful basis;
@@ -285,6 +292,7 @@ We share only information reasonably necessary with providers that help operate 
 - delivery and courier providers;
 - hosting, database, image storage, security and rate-limiting providers;
 - email, WhatsApp and customer-support providers;
+- AI service providers when you choose to use the AI Style Assistant, subject to the provider configuration and applicable processing terms;
 - analytics providers where configured and permitted;
 - address-lookup providers when you request address suggestions;
 - professional advisers, courts, regulators or authorities where lawfully required.
@@ -297,7 +305,7 @@ Some hosting, storage, payment, communication, analytics and security providers 
 
 ## 8. Data minimisation and retention
 
-We aim to collect information that is necessary, relevant and not excessive for the stated purpose. Records are kept for periods reasonably connected to orders, accounting, tax, fraud prevention, disputes, security, consent and other legal or operational needs. Retention periods vary by record and obligation. We do not promise an unsupported automatic deletion schedule.
+We aim to collect information that is necessary, relevant and not excessive for the stated purpose. Records are kept for periods reasonably connected to orders, accounting, tax, fraud prevention, disputes, security, consent and other legal or operational needs. Retention periods vary by record and obligation. AI conversation text and operational metadata have the retention target disclosed in the assistant interface and configured by an administrator. An automated cleanup runs daily; a conversation with an unresolved human handoff is retained until staff resolve that handoff. Styling-image bytes are used only for the current transient request and are not written to LAMPSI's conversation or product-image storage. An AI provider may apply limited service, security or abuse-monitoring retention under its contract and service terms. Other records may need to be kept longer where required for an order, complaint, legal obligation or security investigation.
 
 ## 9. Security
 
@@ -312,6 +320,8 @@ Essential cookies support signed login sessions and security. Browser local stor
 Subject to the Data Protection Act, 2012 (Act 843) and other applicable law, you may have rights to be informed, request access, request correction of inaccurate data, object to certain processing, withdraw consent where processing relies on consent, object to direct marketing, and seek other remedies available under law. We may need to verify identity before acting on a request and may retain records where a lawful obligation or basis applies.
 
 Use the privacy contact displayed on this page to make a request. You may also have the right to complain to Ghana's Data Protection Commission.
+
+The AI Style Assistant does not autonomously purchase products, alter payments or order status, issue refunds, or make another decision intended to have a legal or similarly significant effect. You can request human support from the assistant where the feature is available.
 
 ## 12. Children's privacy
 

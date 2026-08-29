@@ -22,10 +22,7 @@ function distributedLimiter(limit: number, windowMs: number): Ratelimit | null {
   return limiter;
 }
 
-export async function rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
-  const remote = distributedLimiter(limit, windowMs);
-  if (remote) return (await remote.limit(key)).success;
-
+function localRateLimit(key: string, limit: number, windowMs: number): boolean {
   const now = Date.now();
   localOperations += 1;
   if (localOperations % 500 === 0 || localStore.size > 5_000) {
@@ -40,6 +37,18 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
   recent.push(now);
   localStore.set(key, recent);
   return true;
+}
+
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
+  const remote = distributedLimiter(limit, windowMs);
+  if (remote) {
+    try {
+      return (await remote.limit(key)).success;
+    } catch (error) {
+      console.warn("[rate-limit] Distributed limiter unavailable; using the bounded per-instance fallback.", error instanceof Error ? error.name : "UnknownError");
+    }
+  }
+  return localRateLimit(key, limit, windowMs);
 }
 
 export function getClientIp(req: { headers: { get: (key: string) => string | null } }): string {
@@ -58,5 +67,9 @@ export const LIMITS = {
   stockNotify: { limit: 5, windowMs: 60_000 },
   couponValidate: { limit: 20, windowMs: 60_000 },
   giftCardValidate: { limit: 20, windowMs: 60_000 },
+  aiChatIp: { limit: 12, windowMs: 60_000 },
+  aiChatPrincipal: { limit: 20, windowMs: 60_000 },
+  aiHandoff: { limit: 3, windowMs: 15 * 60_000 },
+  aiAction: { limit: 30, windowMs: 60_000 },
   write: { limit: 10, windowMs: 60_000 },
 } as const;

@@ -8,7 +8,9 @@ import SupportWidget from "@/components/layout/SupportWidget";
 import AdSection from "@/components/home/AdSection";
 import TrustBadges from "@/components/home/TrustBadges";
 import CartNotificationGlobal from "@/components/ui/CartNotificationGlobal";
+import AiAssistant from "@/components/ai/AiAssistant";
 import { prisma } from "@/lib/prisma";
+import { getAiPublicConfig } from "@/lib/ai/settings.server";
 import { getStorefrontNavigation } from "@/lib/categoryData";
 import { buildStorefrontNavigation } from "@/lib/storefrontNavigation";
 
@@ -26,14 +28,17 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const requestPath = ((await headers()).get("x-lampsi-pathname") || "").replace(/\/+$/, "") || "/";
   let maintenanceMode = false;
   let navigation = buildStorefrontNavigation([]);
+  let aiConfig: Awaited<ReturnType<typeof getAiPublicConfig>> | null = null;
 
   try {
-    const [row, storefrontNavigation] = await Promise.all([
+    const [row, storefrontNavigation, storefrontAiConfig] = await Promise.all([
       prisma.siteSetting.findUnique({ where: { key: "maintenance_mode" } }),
       getStorefrontNavigation(),
+      getAiPublicConfig(),
     ]);
     maintenanceMode = row?.value === "true";
     navigation = storefrontNavigation;
+    aiConfig = storefrontAiConfig;
   } catch {
     // DB unavailable — allow through
   }
@@ -52,6 +57,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <Footer />
       <MobileNav />
       <SupportWidget />
+      {aiConfig?.available && <AiAssistant config={aiConfig} />}
       <CartNotificationGlobal />
     </div>
   );
