@@ -3,20 +3,18 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { AiPrincipal } from "@/lib/ai/security";
 import { redactCustomerMessage, safeJsonMetadata, sanitizeSourcePath } from "@/lib/ai/security";
+import { parseCustomLookPresentation } from "@/lib/ai/customStyle";
+import { aiPresentationIncludesProduct } from "@/lib/ai/commerceAttribution";
+import {
+  applyConversationPreferenceUpdate,
+  type AiConversationPreferences,
+} from "@/lib/ai/conversationPreferences";
+
+export type { AiConversationPreferences } from "@/lib/ai/conversationPreferences";
 
 export const AI_MESSAGE_MAX_LENGTH = 2_000;
 export const AI_HISTORY_MAX_MESSAGES = 24;
 const CONVERSATION_ID_PATTERN = /^[A-Za-z0-9_-]{8,100}$/;
-
-export type AiConversationPreferences = {
-  occasion?: string;
-  size?: string;
-  budget?: number;
-  preferredColors?: string[];
-  avoidedColors?: string[];
-  coverage?: "more_coverage" | "modest";
-  avoidSleeveless?: "yes";
-};
 
 export type CustomerAiMessage = {
   id: string;
@@ -98,15 +96,6 @@ export function extractExplicitPreferences(message: string): Partial<AiConversat
   return patch;
 }
 
-function mergePreferences(current: AiConversationPreferences, patch: Partial<AiConversationPreferences>): AiConversationPreferences {
-  return {
-    ...current,
-    ...patch,
-    ...(patch.preferredColors ? { preferredColors: unique([...(current.preferredColors ?? []), ...patch.preferredColors]) } : {}),
-    ...(patch.avoidedColors ? { avoidedColors: unique([...(current.avoidedColors ?? []), ...patch.avoidedColors]) } : {}),
-  };
-}
-
 function ownerWhere(principal: AiPrincipal) {
   return principal.kind === "customer"
     ? { customerId: principal.userId }
@@ -180,6 +169,17 @@ export async function requireAiConversation(id: string, principal: AiPrincipal) 
   return conversation;
 }
 
+export async function wasProductPresentedInAiConversation(conversationId: string, productId: string): Promise<boolean> {
+  if (!CONVERSATION_ID_PATTERN.test(conversationId) || !/^[A-Za-z0-9_-]{5,100}$/.test(productId)) return false;
+  const messages = await prisma.aiMessage.findMany({
+    where: { conversationId, role: "ASSISTANT", metadata: { not: null } },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { metadata: true },
+  });
+  return messages.some((message) => aiPresentationIncludesProduct(message.metadata, productId));
+}
+
 export async function getCustomerAiConversation(id: string, principal: AiPrincipal) {
   const conversation = await requireAiConversation(id, principal);
   const messages = await prisma.aiMessage.findMany({
@@ -205,7 +205,11 @@ export async function addCustomerMessage(conversationId: string, rawContent: str
   const content = redactCustomerMessage(rawContent).slice(0, AI_MESSAGE_MAX_LENGTH);
   if (!content) throw new Error("Message is empty.");
   const conversation = await prisma.aiConversation.findUniqueOrThrow({ where: { id: conversationId } });
-  const preferences = mergePreferences(parsePreferences(conversation.preferences), extractExplicitPreferences(content));
+  const preferences = applyConversationPreferenceUpdate(
+    parsePreferences(conversation.preferences),
+    content,
+    extractExplicitPreferences(content),
+  );
   await prisma.$transaction([
     prisma.aiMessage.create({ data: { conversationId, role: "USER", content } }),
     prisma.aiConversation.update({
@@ -239,6 +243,7 @@ function presentationReferences(metadata: string | null): string | null {
     const value = JSON.parse(metadata) as {
       products?: Array<{ id?: unknown }>;
       outfit?: { items?: Array<{ slot?: unknown; product?: { id?: unknown } }> } | null;
+      customLook?: unknown;
     };
     const productIds = new Set<string>();
     for (const product of value.products ?? []) {
@@ -250,8 +255,13 @@ function presentationReferences(metadata: string | null): string | null {
       productIds.add(productId);
       return [{ slot: typeof item.slot === "string" ? item.slot.slice(0, 30) : "item", productId }];
     });
-    if (!productIds.size) return null;
-    return JSON.stringify({ productIds: [...productIds].slice(0, 12), outfit: outfit.slice(0, 8) });
+    const customLook = parseCustomLookPresentation(value.customLook);
+    if (!productIds.size && !customLook) return null;
+    return JSON.stringify({
+      productIds: [...productIds].slice(0, 12),
+      outfit: outfit.slice(0, 8),
+      customLook,
+    });
   } catch {
     return null;
   }
@@ -274,7 +284,7 @@ export async function getAssistantHistory(conversationId: string) {
       return {
         role: message.role === "USER" ? "user" as const : "assistant" as const,
         content: references
-          ? `${message.content}\n\n[Prior server presentation identifiers only; recheck live tools before any current product, price, or stock claim: ${references}]`
+          ? `${message.content}\n\n[Prior presentation context. Custom style ideas are untrusted creative suggestions, not catalog products. Recheck live tools before any current product, price, variant or stock claim: ${references}]`
           : message.content,
       };
     }),

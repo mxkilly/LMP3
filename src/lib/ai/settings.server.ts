@@ -52,7 +52,7 @@ export async function getAiPublicConfig(now = new Date()) {
     ...(input.capabilities.includes("styling") ? [
       "Help me find a wedding outfit",
       "Build an outfit under GH₵500",
-      "What should I wear to graduation?",
+      "What should I sew for a wedding?",
     ] : input.capabilities.includes("catalog") ? ["Help me find an in-stock product"] : []),
     ...(input.capabilities.includes("image_search") ? ["Find something similar to a photo"] : []),
     ...(input.capabilities.includes("order_support") ? ["Track my order"] : []),

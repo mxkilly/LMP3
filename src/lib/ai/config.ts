@@ -16,7 +16,7 @@ export type AiHumanStatus = "ONLINE" | "OFFLINE";
 export const AI_SETTING_DEFAULTS = {
   ai_enabled: "false",
   ai_assistant_name: "Ava",
-  ai_welcome_message: "Hi, I’m Ava, LAMPSI’s AI Style Assistant. Tell me what you’re shopping for, and I’ll use the live LAMPSI catalogue to help.",
+  ai_welcome_message: "Hi, I’m Ava, LAMPSI’s AI Style Assistant. Tell me what you’re shopping for or planning to sew, and I’ll help with custom ideas or live LAMPSI catalogue matches.",
   ai_personality: "Friendly, knowledgeable fashion stylist. Concise, helpful and confident without being pushy.",
   ai_human_mode: "ALWAYS_AI",
   ai_human_status: "OFFLINE",

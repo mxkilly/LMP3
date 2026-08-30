@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { isWhatsAppConfigured } from "@/lib/whatsappProtocol";
 import { getAiRuntimeSettings, getOpenAiModel, isAiHandoffRetryWorkerConfigured, isOpenAiConfigured } from "@/lib/ai/settings.server";
 import { parseAiAdminMessagePresentation } from "@/lib/ai/adminPresentation";
+import { buildAiCommerceFunnel } from "@/lib/ai/analytics";
 
 export const AI_CONVERSATION_STATUSES = ["OPEN", "HANDOFF", "CLOSED"] as const;
 export const AI_HANDOFF_STATUSES = ["OPEN", "ASSIGNED", "RESOLVED"] as const;
@@ -215,8 +216,7 @@ export async function getAiConversationDetail(id: string) {
   if (!conversation) return null;
 
   const usage = await prisma.aiUsage.aggregate({
-    where: { conversationId: id },
-    _count: { _all: true },
+    where: { conversationId: id, eventType: "RESPONSE" },
     _sum: { totalTokens: true, toolCallCount: true, recommendationCount: true, imageCount: true },
     _avg: { latencyMs: true },
   });
@@ -227,7 +227,7 @@ export async function getAiConversationDetail(id: string) {
       ...message,
       presentation: parseAiAdminMessagePresentation(metadata),
     })),
-    usage,
+    usage: { ...usage, _count: { _all: conversation._count.usage } },
   };
 }
 
@@ -388,6 +388,7 @@ export async function getAiAnalytics(days: 7 | 30 | 90) {
   await requireAiAdminPageAccess();
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1_000);
   const usageWhere: Prisma.AiUsageWhereInput = { createdAt: { gte: since } };
+  const responseWhere: Prisma.AiUsageWhereInput = { ...usageWhere, eventType: "RESPONSE" };
 
   const [
     totals,
@@ -400,9 +401,12 @@ export async function getAiAnalytics(days: 7 | 30 | 90) {
     handoffsRequested,
     handoffsResolved,
     productEvents,
+    funnelEvents,
+    recommendedConversationRows,
+    assistedOrders,
   ] = await Promise.all([
     prisma.aiUsage.aggregate({
-      where: usageWhere,
+      where: responseWhere,
       _count: { _all: true },
       _sum: {
         inputTokens: true,
@@ -416,17 +420,17 @@ export async function getAiAnalytics(days: 7 | 30 | 90) {
     }),
     prisma.aiUsage.groupBy({
       by: ["day"],
-      where: usageWhere,
+      where: responseWhere,
       orderBy: { day: "asc" },
       _count: { _all: true },
       _sum: { totalTokens: true, recommendationCount: true },
       _avg: { latencyMs: true },
     }),
     prisma.aiUsage.groupBy({ by: ["eventType"], where: usageWhere, _count: { _all: true } }),
-    prisma.aiUsage.groupBy({ by: ["status"], where: usageWhere, _count: { _all: true } }),
+    prisma.aiUsage.groupBy({ by: ["status"], where: responseWhere, _count: { _all: true } }),
     prisma.aiUsage.groupBy({
       by: ["intent"],
-      where: { ...usageWhere, intent: { not: null } },
+      where: { ...responseWhere, intent: { not: null } },
       _count: { _all: true },
     }),
     prisma.aiConversation.count({ where: { startedAt: { gte: since } } }),
@@ -440,6 +444,22 @@ export async function getAiAnalytics(days: 7 | 30 | 90) {
         eventType: { in: ["PRODUCT_CLICK", "ADD_TO_BAG"] },
       },
       select: { productId: true, eventType: true },
+    }),
+    prisma.aiUsage.findMany({
+      where: {
+        ...usageWhere,
+        eventType: { in: ["PRODUCT_CLICK", "ADD_TO_BAG", "CHECKOUT_STARTED", "ORDER_COMPLETED"] },
+      },
+      select: { conversationId: true, eventType: true },
+      distinct: ["conversationId", "eventType"],
+    }),
+    prisma.aiUsage.findMany({
+      where: { ...responseWhere, recommendationCount: { gt: 0 } },
+      select: { conversationId: true },
+      distinct: ["conversationId"],
+    }),
+    prisma.order.count({
+      where: { createdAt: { gte: since }, aiAssistedAt: { not: null } },
     }),
   ]);
 
@@ -468,6 +488,18 @@ export async function getAiAnalytics(days: 7 | 30 | 90) {
     return product && counts ? [{ ...product, ...counts }] : [];
   });
 
+  const conversationCount = (eventType: string) => funnelEvents
+    .filter((event) => event.eventType === eventType)
+    .length;
+  const funnel = buildAiCommerceFunnel({
+    recommendedConversations: recommendedConversationRows.length,
+    clickedConversations: conversationCount("PRODUCT_CLICK"),
+    addToBagConversations: conversationCount("ADD_TO_BAG"),
+    checkoutConversations: conversationCount("CHECKOUT_STARTED"),
+    completedOrderConversations: conversationCount("ORDER_COMPLETED"),
+    assistedOrders,
+  });
+
   return {
     days,
     since,
@@ -481,5 +513,6 @@ export async function getAiAnalytics(days: 7 | 30 | 90) {
     handoffsRequested,
     handoffsResolved,
     topProducts,
+    funnel,
   };
 }

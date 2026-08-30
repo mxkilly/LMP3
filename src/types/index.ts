@@ -129,4 +129,7 @@ export type LocalCartItem = {
   slug?: string;
   imageUrl?: string;
   unitPrice?: number;
+  /** Optional, server-validated commerce attribution. Never trusted by checkout. */
+  aiConversationId?: string;
+  aiAttributionSource?: "AI_DIRECT_ADD" | "AI_PRODUCT_CLICK";
 };

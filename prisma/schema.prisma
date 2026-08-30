@@ -23,6 +23,23 @@ model User {
   reviews            Review[]
   aiConversations    AiConversation[] @relation("AiConversationCustomer")
   assignedAiHandoffs AiHandoff[]      @relation("AiHandoffAssignee")
+  aiStyleProfile     AiStyleProfile?
+}
+
+model AiStyleProfile {
+  userId                  String   @id
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usualClothingSize       String?
+  shoeSize                String?
+  preferredColors         String   @default("[]")
+  colorsToAvoid           String   @default("[]")
+  preferredStyles         String   @default("[]")
+  coveragePreferences     String   @default("[]")
+  budgetMinGhs            Int?
+  budgetMaxGhs            Int?
+  favoriteCategories      String   @default("[]")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 }
 
 model Category {
@@ -151,8 +168,13 @@ model Order {
   whatsappDispatches   WhatsAppDispatch[]
   giftCardTransactions GiftCardTransaction[]
   aiHandoffs           AiHandoff[]
+  aiUsageEvents        AiUsage[]
+  aiAssistedAt         DateTime?
+  aiAttributionSource  String?
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
+
+  @@index([createdAt, aiAssistedAt])
 }
 
 model OrderItem {
@@ -489,6 +511,8 @@ model AiUsage {
   intent              String?
   productId           String?
   product             Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  orderId             String?
+  order               Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
   inputTokens         Int            @default(0)
   outputTokens        Int            @default(0)
   totalTokens         Int            @default(0)
@@ -505,6 +529,7 @@ model AiUsage {
   @@index([eventType, day])
   @@index([intent, day])
   @@index([productId, eventType, day])
+  @@index([orderId, eventType, day])
 }
 
 model EmailSignup {

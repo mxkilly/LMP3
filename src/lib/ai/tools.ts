@@ -6,8 +6,16 @@ import { AI_ORDER_TOOL_NAME, type AiOrderAuthorization } from "@/lib/ai/orderSup
 import { createAiOrderTools } from "@/lib/ai/orderTools";
 import { POLICY_AI_TOOLS, executePolicyTool } from "@/lib/ai/policyTools";
 import { authorizeAndParseToolArguments } from "@/lib/ai/toolGuard";
+import {
+  AI_CUSTOM_STYLE_TOOL_DEFINITION,
+  AI_CUSTOM_STYLE_TOOL_NAME,
+  customLookFromToolResult,
+  executeCustomStyleTool,
+} from "@/lib/ai/customStyle";
 import type { AiCapability } from "@/lib/ai/config";
-import type { AiCatalogProduct, AiOutfitResult } from "@/lib/ai/types";
+import type { AiCatalogProduct, AiCustomLookResult, AiOutfitResult } from "@/lib/ai/types";
+
+export { customLookFromToolResult };
 
 const ORDER_STATUS_TOOL: FunctionTool = {
   type: "function",
@@ -48,6 +56,7 @@ export function createAiToolRegistry(input: {
   }
   if (enabled.has("policies")) definitions.push(...POLICY_AI_TOOLS);
   if (enabled.has("order_support")) definitions.push(ORDER_STATUS_TOOL);
+  if (enabled.has("styling")) definitions.push(AI_CUSTOM_STYLE_TOOL_DEFINITION);
   const orderTools = createAiOrderTools(input.orderAuthorization);
   const allowedNames = new Set(definitions.map((definition) => definition.name));
 
@@ -57,6 +66,7 @@ export function createAiToolRegistry(input: {
       const authorized = authorizeAndParseToolArguments(allowedNames, name, rawArguments);
       if (!authorized.ok) return authorized.result;
       const parsed = authorized.arguments;
+      if (name === AI_CUSTOM_STYLE_TOOL_NAME) return executeCustomStyleTool(parsed);
       if (AI_CATALOG_TOOL_DEFINITIONS.some((definition) => definition.name === name)) return executeCatalogTool(name, parsed);
       const policy = await executePolicyTool(name, parsed);
       if (policy) return policy;
@@ -102,6 +112,10 @@ export function outfitFromToolResult(value: unknown): AiOutfitResult | null {
   return typeof outfit.title === "string" && Array.isArray(outfit.items) && typeof outfit.startingTotal === "number"
     ? outfit as AiOutfitResult
     : null;
+}
+
+export function customStyleFromToolResult(value: unknown): AiCustomLookResult | null {
+  return customLookFromToolResult(value);
 }
 
 export function serializeToolResult(value: unknown): string {

@@ -2,7 +2,9 @@ import Link from "next/link";
 import {
   BarChart3,
   Bot,
+  CircleCheckBig,
   Clock3,
+  CreditCard,
   MessageSquareText,
   MousePointerClick,
   PackagePlus,
@@ -64,8 +66,8 @@ export default async function AiAnalyticsPage({ searchParams }: { searchParams: 
       />
 
       <section aria-label="Usage summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <AiStatCard icon={Bot} label="AI responses" value={responseEvents.toLocaleString("en-GH")} detail={`${successRate}% successful events overall`} />
-        <AiStatCard icon={Clock3} label="Average latency" value={averageLatency ? `${averageLatency} ms` : "—"} detail="Across all recorded usage events" />
+        <AiStatCard icon={Bot} label="AI responses" value={responseEvents.toLocaleString("en-GH")} detail={`${successRate}% successful AI responses`} />
+        <AiStatCard icon={Clock3} label="Average latency" value={averageLatency ? `${averageLatency} ms` : "—"} detail="Across AI response attempts only" />
         <AiStatCard icon={Sparkles} label="Tokens" value={(analytics.totals._sum.totalTokens ?? 0).toLocaleString("en-GH")} detail={`${(analytics.totals._sum.toolCallCount ?? 0).toLocaleString("en-GH")} tool calls`} />
         <AiStatCard icon={UserRoundCheck} label="Handoffs" value={analytics.handoffsRequested.toLocaleString("en-GH")} detail={`${analytics.handoffsResolved.toLocaleString("en-GH")} resolved during the period`} />
       </section>
@@ -77,6 +79,37 @@ export default async function AiAnalyticsPage({ searchParams }: { searchParams: 
         <AiStatCard icon={Sparkles} label="Recommendations" value={(analytics.totals._sum.recommendationCount ?? 0).toLocaleString("en-GH")} detail={`${(analytics.totals._sum.imageCount ?? 0).toLocaleString("en-GH")} uploaded image inputs`} />
       </section>
 
+      <div>
+        <h2 className="text-sm font-black uppercase tracking-widest text-gray-800">Commerce funnel</h2>
+        <p className="mt-1 text-xs leading-5 text-gray-500">Approximate, privacy-conscious rates use distinct attributed conversations; completed orders use the durable order marker.</p>
+        <section aria-label="AI commerce conversion funnel" className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <AiStatCard
+            icon={MousePointerClick}
+            label="Recommendation click-through"
+            value={`${analytics.funnel.clickThroughRate}%`}
+            detail={`${analytics.funnel.clickedConversations.toLocaleString("en-GH")} of ${analytics.funnel.recommendedConversations.toLocaleString("en-GH")} recommended conversations`}
+          />
+          <AiStatCard
+            icon={PackagePlus}
+            label="Add-to-bag conversion"
+            value={`${analytics.funnel.addToBagRate}%`}
+            detail={`${analytics.funnel.addToBagConversations.toLocaleString("en-GH")} distinct conversations added an item`}
+          />
+          <AiStatCard
+            icon={CreditCard}
+            label="Checkout starts"
+            value={analytics.funnel.checkoutConversations.toLocaleString("en-GH")}
+            detail={`${analytics.funnel.checkoutStartRate}% of add-to-bag conversations`}
+          />
+          <AiStatCard
+            icon={CircleCheckBig}
+            label="AI-assisted orders"
+            value={analytics.funnel.assistedOrders.toLocaleString("en-GH")}
+            detail={`${analytics.funnel.completedOrderRate}% checkout-to-order conversion`}
+          />
+        </section>
+      </div>
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
         <section className="border border-gray-200 bg-white" aria-labelledby="daily-activity-heading">
           <div className="border-b border-gray-200 px-5 py-4">
@@ -86,7 +119,7 @@ export default async function AiAnalyticsPage({ searchParams }: { searchParams: 
             <div className="max-w-full overflow-x-auto">
               <table className="w-full min-w-[36rem] text-sm">
                 <thead className="bg-gray-50 text-xs uppercase tracking-widest text-gray-500">
-                  <tr><th scope="col" className="px-4 py-3 text-left">Date</th><th scope="col" className="px-4 py-3 text-right">Events</th><th scope="col" className="px-4 py-3 text-right">Tokens</th><th scope="col" className="px-4 py-3 text-right">Recommendations</th><th scope="col" className="px-4 py-3 text-right">Avg latency</th></tr>
+                  <tr><th scope="col" className="px-4 py-3 text-left">Date</th><th scope="col" className="px-4 py-3 text-right">Responses</th><th scope="col" className="px-4 py-3 text-right">Tokens</th><th scope="col" className="px-4 py-3 text-right">Recommendations</th><th scope="col" className="px-4 py-3 text-right">Avg latency</th></tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {analytics.daily.map((row) => (

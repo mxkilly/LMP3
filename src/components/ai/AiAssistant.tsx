@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import Link from "next/link";
 import {
   ChangeEvent,
   FormEvent,
@@ -9,10 +10,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { Bot, Headphones, ImagePlus, RotateCcw, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Bot, Headphones, ImagePlus, RotateCcw, Send, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
 import type { AiAssistantPresentation } from "@/lib/ai/assistant";
-import type { AiCatalogProduct, AiOutfitResult } from "@/lib/ai/types";
+import type { AiCatalogProduct, AiCustomLookResult, AiOutfitResult } from "@/lib/ai/types";
 import AiHandoffForm from "@/components/ai/AiHandoffForm";
+import AiCustomLookCard from "@/components/ai/AiCustomLookCard";
 import AiOutfitCard from "@/components/ai/AiOutfitCard";
 import AiProductCard from "@/components/ai/AiProductCard";
 
@@ -28,6 +30,7 @@ export type AiAssistantPublicConfig = {
   disclosure: string;
   imageDisclosure: string;
   starters: string[];
+  styleProfileManageUrl?: string | null;
 };
 
 type UiMessage = {
@@ -36,6 +39,8 @@ type UiMessage = {
   content: string;
   products: AiCatalogProduct[];
   outfit: AiOutfitResult | null;
+  customLook: AiCustomLookResult | null;
+  presentationReady: boolean;
 };
 
 type StreamPayload =
@@ -44,6 +49,7 @@ type StreamPayload =
   | { type: "delta"; delta: string }
   | { type: "products"; products: AiCatalogProduct[] }
   | { type: "outfit"; outfit: AiOutfitResult }
+  | { type: "custom_look"; customLook: AiCustomLookResult }
   | { type: "done"; conversationId: string }
   | { type: "error"; code: string; message: string };
 
@@ -54,21 +60,24 @@ function newId(): string {
 }
 
 function welcomeMessage(config: AiAssistantPublicConfig): UiMessage {
-  return { id: "welcome", role: "assistant", content: config.welcomeMessage, products: [], outfit: null };
+  return { id: "welcome", role: "assistant", content: config.welcomeMessage, products: [], outfit: null, customLook: null, presentationReady: true };
 }
 
 function isCatalogProduct(value: unknown): value is AiCatalogProduct {
   return Boolean(value && typeof value === "object" && "id" in value && "canonicalPath" in value && "inventory" in value);
 }
 
-function presentationFromMetadata(metadata: unknown): Pick<UiMessage, "products" | "outfit"> {
-  if (!metadata || typeof metadata !== "object") return { products: [], outfit: null };
+function presentationFromMetadata(metadata: unknown): Pick<UiMessage, "products" | "outfit" | "customLook"> {
+  if (!metadata || typeof metadata !== "object") return { products: [], outfit: null, customLook: null };
   const candidate = metadata as Partial<AiAssistantPresentation>;
   const products = Array.isArray(candidate.products) ? candidate.products.filter(isCatalogProduct).slice(0, 8) : [];
   const outfit = candidate.outfit && typeof candidate.outfit === "object" && Array.isArray(candidate.outfit.items)
     ? candidate.outfit
     : null;
-  return { products, outfit };
+  const customLook = candidate.customLook && candidate.customLook.kind === "CUSTOM_STYLE_IDEA" && Array.isArray(candidate.customLook.ideas)
+    ? candidate.customLook
+    : null;
+  return { products, outfit, customLook };
 }
 
 function mergeProducts(current: AiCatalogProduct[], incoming: AiCatalogProduct[]): AiCatalogProduct[] {
@@ -139,6 +148,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
           role: message.role === "USER" ? "user" : message.role === "EVENT" ? "event" : "assistant",
           content: message.content,
           ...presentationFromMetadata(message.metadata),
+          presentationReady: true,
         })));
         setVariantSelections({});
         completed = true;
@@ -178,10 +188,12 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
       content: trimmed || "Find LAMPSI products that work with this image.",
       products: [],
       outfit: null,
+      customLook: null,
+      presentationReady: true,
     };
     busyRef.current = true;
     try {
-      setMessages((current) => [...current, userMessage, { id: assistantMessageId, role: "assistant", content: "", products: [], outfit: null }]);
+      setMessages((current) => [...current, userMessage, { id: assistantMessageId, role: "assistant", content: "", products: [], outfit: null, customLook: null, presentationReady: false }]);
       setDraft("");
       setBusy(true);
       setAnnouncement(`${config.assistantName} is responding.`);
@@ -211,6 +223,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
       const decoder = new TextDecoder();
       let buffer = "";
       let streamError = "";
+      let streamCompleted = false;
 
       const handle = (payload: StreamPayload) => {
         if (payload.type === "conversation") {
@@ -226,9 +239,13 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
           updateAssistantMessage(assistantMessageId, (current) => ({ ...current, products: mergeProducts(current.products, payload.products) }));
         } else if (payload.type === "outfit") {
           updateAssistantMessage(assistantMessageId, (current) => ({ ...current, outfit: payload.outfit }));
+        } else if (payload.type === "custom_look") {
+          updateAssistantMessage(assistantMessageId, (current) => ({ ...current, customLook: payload.customLook }));
         } else if (payload.type === "error") {
           streamError = payload.message;
         } else if (payload.type === "done") {
+          streamCompleted = true;
+          updateAssistantMessage(assistantMessageId, (current) => ({ ...current, presentationReady: true }));
           failureCountRef.current = 0;
           setAnnouncement(`${config.assistantName} finished responding.`);
         }
@@ -244,11 +261,13 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
       }
       if (buffer.trim()) handle(JSON.parse(buffer) as StreamPayload);
       if (streamError) throw new Error(streamError);
+      if (!streamCompleted) throw new Error("The response ended before its recommendations were saved. Please try again.");
     } catch (error) {
       const messageText = error instanceof Error ? error.message : "The style assistant is temporarily unavailable.";
       updateAssistantMessage(assistantMessageId, (current) => ({
         ...current,
         content: current.content ? `${current.content}\n\nResponse interrupted: ${messageText}` : messageText,
+        presentationReady: false,
       }));
       setAnnouncement(messageText);
       failureCountRef.current += 1;
@@ -362,10 +381,11 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
                   >
                     {message.content || (busy && message === messages[messages.length - 1] ? <span className="inline-flex gap-1" aria-label={`${config.assistantName} is typing`}><span className="animate-pulse motion-reduce:animate-none">●</span><span className="animate-pulse [animation-delay:120ms] motion-reduce:animate-none">●</span><span className="animate-pulse [animation-delay:240ms] motion-reduce:animate-none">●</span></span> : null)}
                   </div>
-                  {message.outfit && <div className="mt-3"><AiOutfitCard outfit={message.outfit} conversationId={conversationId} assistantName={config.assistantName} selectedVariants={variantSelections} onPrompt={(prompt) => void sendMessage(prompt)} /></div>}
+                  {message.customLook && <div className="mt-3"><AiCustomLookCard customLook={message.customLook} onPrompt={(prompt) => void sendMessage(prompt)} interactionReady={!busy && message.presentationReady} /></div>}
+                  {message.outfit && <div className="mt-3"><AiOutfitCard outfit={message.outfit} conversationId={conversationId} assistantName={config.assistantName} selectedVariants={variantSelections} onPrompt={(prompt) => void sendMessage(prompt)} interactionReady={!busy && message.presentationReady} /></div>}
                   {message.products.length > 0 && (
                     <div className="mt-3 grid min-w-0 gap-3" aria-label="Recommended LAMPSI products">
-                      {message.products.map((product) => <AiProductCard key={product.id} product={product} conversationId={conversationId} onVariantSelect={(productId, variantId) => setVariantSelections((current) => ({ ...current, [productId]: variantId }))} />)}
+                      {message.products.map((product) => <AiProductCard key={product.id} product={product} conversationId={conversationId} interactionReady={!busy && message.presentationReady} onVariantSelect={(productId, variantId) => setVariantSelections((current) => ({ ...current, [productId]: variantId }))} />)}
                     </div>
                   )}
                 </div>
@@ -412,9 +432,16 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
               />
               <button type="submit" disabled={busy || historyLoading || (!draft.trim() && !image)} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-brand-pink text-white hover:bg-pink-600 disabled:cursor-not-allowed disabled:bg-neutral-300" aria-label="Send message"><Send size={17} aria-hidden="true" /></button>
             </form>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <p className="text-[9px] leading-tight text-neutral-500">{canUpload ? `JPG, PNG or WebP, 4 MiB max. ${config.imageDisclosure}` : `Chat retention target: ${config.retentionDays} days; unresolved human handoffs are retained until resolved.`}</p>
-              {canHandoff && conversationId && <button ref={handoffButtonRef} type="button" onClick={() => setHandoffOpen((value) => !value)} className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[10px] font-bold text-neutral-700 underline underline-offset-3 hover:text-brand-pink" aria-expanded={handoffOpen} aria-controls="ai-human-handoff-form"><Headphones size={13} aria-hidden="true" /> Human support</button>}
+            <div className="mt-2 flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+              <p className="min-w-0 text-[9px] leading-tight text-neutral-500">{canUpload ? `JPG, PNG or WebP, 4 MiB max. ${config.imageDisclosure}` : `Chat retention target: ${config.retentionDays} days; unresolved human handoffs are retained until resolved.`}</p>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+                {config.styleProfileManageUrl && (
+                  <Link href={config.styleProfileManageUrl} className="inline-flex min-h-11 items-center gap-1 text-[10px] font-bold text-neutral-700 underline underline-offset-3 hover:text-brand-pink">
+                    <SlidersHorizontal size={13} aria-hidden="true" /> Style preferences
+                  </Link>
+                )}
+                {canHandoff && conversationId && <button ref={handoffButtonRef} type="button" onClick={() => setHandoffOpen((value) => !value)} className="inline-flex min-h-11 items-center gap-1 text-[10px] font-bold text-neutral-700 underline underline-offset-3 hover:text-brand-pink" aria-expanded={handoffOpen} aria-controls="ai-human-handoff-form"><Headphones size={13} aria-hidden="true" /> Human support</button>}
+              </div>
             </div>
           </div>
         </Dialog.Content>

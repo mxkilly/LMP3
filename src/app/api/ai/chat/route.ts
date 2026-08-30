@@ -16,11 +16,14 @@ import {
   analyzeFashionImage,
   fashionImageProfileSummary,
   findCatalogMatchesForImage,
+  shouldSeedCatalogForImage,
 } from "@/lib/ai/imageAnalysis";
 import { getOpenAiModel, getAiRuntimeSettings, isOpenAiConfigured } from "@/lib/ai/settings.server";
 import { hashClientAddress, redactCustomerMessage, resolveAiPrincipal } from "@/lib/ai/security";
 import type { AiOrderAuthorization } from "@/lib/ai/orderSupport";
 import { beginAiUsage, finishAiUsage } from "@/lib/ai/usage";
+import { getAiStyleProfileForUser } from "@/lib/ai/styleProfile.server";
+import { shouldUseAiStyleProfile } from "@/lib/ai/styleProfile";
 import { getClientIp, LIMITS, rateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
@@ -164,6 +167,15 @@ export async function POST(request: NextRequest) {
       try {
         const added = await addCustomerMessage(conversation.id, userMessage);
         const history = await getAssistantHistory(conversation.id);
+        const recentCustomerContext = history.messages
+          .filter((message) => message.role === "user")
+          .slice(-4)
+          .map((message) => message.content)
+          .join("\n");
+        const savedStyleProfile = principal.kind === "customer"
+          && shouldUseAiStyleProfile(added.content, Boolean(validatedImage?.ok), recentCustomerContext)
+          ? await getAiStyleProfileForUser(principal.userId).catch(() => null)
+          : null;
         let imageDescription: string | null = null;
         let initialCatalogResult: unknown;
         if (validatedImage?.ok) {
@@ -179,13 +191,18 @@ export async function POST(request: NextRequest) {
           const profile = analysis.profile;
           imageUsage = analysis.usage;
           imageDescription = fashionImageProfileSummary(profile);
-          send({ type: "status", message: "Finding live LAMPSI matches..." });
-          initialCatalogResult = await findCatalogMatchesForImage(profile, runtimeSettings.input.recommendationCount);
+          if (shouldSeedCatalogForImage(profile)) {
+            send({ type: "status", message: "Finding live LAMPSI matches..." });
+            initialCatalogResult = await findCatalogMatchesForImage(profile, runtimeSettings.input.recommendationCount);
+          } else {
+            send({ type: "status", message: "Drafting custom style ideas from the visible details..." });
+          }
         }
 
         const result = await runAiAssistantTurn({
           settings: runtimeSettings.input,
           preferences: history.preferences,
+          savedStyleProfile,
           history: history.messages,
           principalHash: principal.principalHash,
           orderAuthorization: createOrderAuthorization(parsed, principal),

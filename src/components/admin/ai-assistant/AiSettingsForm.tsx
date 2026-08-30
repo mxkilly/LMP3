@@ -18,7 +18,7 @@ type FieldErrors = Record<string, string>;
 type ChangeSetting = <Key extends keyof AiSettingsInput>(key: Key, value: AiSettingsInput[Key]) => void;
 
 const CAPABILITY_LABELS: Record<AiCapability, { label: string; description: string }> = {
-  styling: { label: "Styling advice", description: "Build looks around occasions, budgets, fit, and preferences." },
+  styling: { label: "Styling advice", description: "Build catalog looks and clearly labelled custom sewing concepts around occasions and preferences." },
   catalog: { label: "Catalogue search", description: "Find live, purchasable LAMPSI products." },
   image_search: { label: "Photo search", description: "Use a customer image to guide similar-product discovery." },
   order_support: { label: "Order support", description: "Help authenticated customers with order questions." },

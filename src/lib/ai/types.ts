@@ -148,6 +148,36 @@ export interface AiOutfitResult {
   missingSlots: AiOutfitSlot[];
 }
 
+export const AI_CUSTOM_STYLE_KIND = "CUSTOM_STYLE_IDEA" as const;
+
+/**
+ * A creative sewing concept, not a LAMPSI catalog record. Product identifiers,
+ * prices, inventory and exact measurements are deliberately absent.
+ */
+export interface AiCustomLookIdea {
+  title: string;
+  occasion: string;
+  silhouette: string;
+  neckline: string;
+  sleeveStyle: string;
+  garmentLength: string;
+  generalFit: string;
+  fabricSuitability: string;
+  liningRecommendation: string | null;
+  colourCombinations: string[];
+  detailIdeas: string[];
+  modestyConsiderations: string | null;
+  shoeSuggestions: string[];
+  bagSuggestions: string[];
+  accessorySuggestions: string[];
+  tailorBrief: string;
+}
+
+export interface AiCustomLookResult {
+  kind: typeof AI_CUSTOM_STYLE_KIND;
+  ideas: AiCustomLookIdea[];
+}
+
 export interface CatalogSearchInput {
   query?: string | null;
   categorySlug?: string | null;

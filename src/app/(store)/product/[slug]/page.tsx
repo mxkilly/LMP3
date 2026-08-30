@@ -30,6 +30,7 @@ import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
 import { findExactVariant, uniqueVariantValues } from "@/lib/productVariants";
 import { productSwatchStyle } from "@/lib/productSwatches";
+import { getAiProductClickAttribution, recordAiClickThroughAddToBag } from "@/lib/ai/attribution.client";
 
 const RECENTLY_VIEWED_KEY = "lampsi_recently_viewed";
 
@@ -272,6 +273,7 @@ export default function ProductPage() {
 
   function handleAddToCart() {
     if (!selectedVariant || selectedVariant.stock <= 0) return;
+    const aiAttribution = getAiProductClickAttribution(product!.id);
     addItem(
       {
         productId: product!.id,
@@ -283,6 +285,7 @@ export default function ProductPage() {
         slug: product!.slug,
         imageUrl: product!.images[0]?.url,
         unitPrice: currentPrice,
+        ...(aiAttribution ?? {}),
       },
       {
         productId: product!.id,
@@ -296,6 +299,7 @@ export default function ProductPage() {
         quantity,
       }
     );
+    if (aiAttribution) recordAiClickThroughAddToBag(product!.id);
     setAddedToCart(true);
     setTimeout(() => setAddedToCart(false), 2000);
   }

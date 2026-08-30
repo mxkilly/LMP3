@@ -1,3 +1,5 @@
+import type { AiCustomLookResult } from "./types";
+
 export type AiAdminProductSummary = {
   id: string;
   name: string;
@@ -31,6 +33,7 @@ export type AiAdminMessagePresentation = {
     withinBudget: boolean | null;
     items: AiAdminOutfitItemSummary[];
   } | null;
+  customLook: AiCustomLookResult | null;
   tools: Array<{ label: string; ok: boolean }>;
 };
 
@@ -44,6 +47,7 @@ const TOOL_LABELS: Record<string, string> = {
   find_products_by_budget: "Searched within budget",
   find_matching_accessories: "Matched accessories",
   build_outfit: "Built an outfit",
+  present_custom_look: "Drafted a custom sewing brief",
   get_store_policy: "Checked a published store policy",
   get_store_information: "Checked store information",
   get_order_status: "Checked an authorized order status",
@@ -70,6 +74,52 @@ function safeStringList(value: unknown): string[] {
         return safe ? [safe] : [];
       }).slice(0, 12)
     : [];
+}
+
+function safeCustomStyleList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.flatMap((item) => {
+        const safe = safeString(item, 120);
+        return safe ? [safe] : [];
+      }).slice(0, 5)
+    : [];
+}
+
+function safeCustomLook(value: unknown): AiCustomLookResult | null {
+  const candidate = record(value);
+  if (candidate?.kind !== "CUSTOM_STYLE_IDEA" || !Array.isArray(candidate.ideas)) return null;
+  const ideas = candidate.ideas.flatMap((value) => {
+    const idea = record(value);
+    const title = safeString(idea?.title, 120);
+    const occasion = safeString(idea?.occasion, 100);
+    const silhouette = safeString(idea?.silhouette, 180);
+    const neckline = safeString(idea?.neckline, 160);
+    const sleeveStyle = safeString(idea?.sleeveStyle, 160);
+    const garmentLength = safeString(idea?.garmentLength, 120);
+    const generalFit = safeString(idea?.generalFit, 180);
+    const fabricSuitability = safeString(idea?.fabricSuitability, 320);
+    const tailorBrief = safeString(idea?.tailorBrief, 700);
+    if (!title || !occasion || !silhouette || !neckline || !sleeveStyle || !garmentLength || !generalFit || !fabricSuitability || !tailorBrief) return [];
+    return [{
+      title,
+      occasion,
+      silhouette,
+      neckline,
+      sleeveStyle,
+      garmentLength,
+      generalFit,
+      fabricSuitability,
+      liningRecommendation: safeString(idea?.liningRecommendation, 240),
+      colourCombinations: safeCustomStyleList(idea?.colourCombinations),
+      detailIdeas: safeCustomStyleList(idea?.detailIdeas),
+      modestyConsiderations: safeString(idea?.modestyConsiderations, 240),
+      shoeSuggestions: safeCustomStyleList(idea?.shoeSuggestions),
+      bagSuggestions: safeCustomStyleList(idea?.bagSuggestions),
+      accessorySuggestions: safeCustomStyleList(idea?.accessorySuggestions),
+      tailorBrief,
+    }];
+  }).slice(0, 3);
+  return ideas.length ? { kind: "CUSTOM_STYLE_IDEA", ideas } : null;
 }
 
 function safeProduct(value: unknown): AiAdminProductSummary | null {
@@ -162,9 +212,10 @@ export function parseAiAdminMessagePresentation(value: string | null): AiAdminMe
     const presentation = {
       products: safeProducts(candidate.products),
       outfit: safeOutfit(candidate.outfit),
+      customLook: safeCustomLook(candidate.customLook),
       tools: safeTools(candidate.tools),
     };
-    return presentation.products.length || presentation.outfit || presentation.tools.length ? presentation : null;
+    return presentation.products.length || presentation.outfit || presentation.customLook || presentation.tools.length ? presentation : null;
   } catch {
     return null;
   }

@@ -123,7 +123,7 @@ test("the Responses provider is server-only, stateless, bounded, and never expos
   assert.doesNotMatch(`${client}\n${settingsServer}`, /NEXT_PUBLIC_OPENAI_API_KEY/);
 });
 
-test("customer image processing validates bytes and dimensions, remains transient, and always reaches live catalog search", async () => {
+test("customer image processing validates bytes and dimensions, remains transient, and conditionally reaches live catalog search", async () => {
   const valid = inspectAiImage(pngHeader(640, 800), "image/png");
   assert.equal(valid.ok, true);
   if (valid.ok) assert.deepEqual(valid.image, { mimeType: "image/png", width: 640, height: 800 });
@@ -152,7 +152,10 @@ test("customer image processing validates bytes and dimensions, remains transien
   assert.match(images, /normalizeAiImageBytes/);
   assert.doesNotMatch(`${images}\n${inspection}\n${imageAnalysis}\n${chat}`, /@vercel\/blob|put\(|writeFile|createWriteStream|prisma\..*image/i);
   assert.ok(chat.indexOf("analyzeFashionImage") < chat.indexOf("findCatalogMatchesForImage"));
+  assert.match(chat, /shouldSeedCatalogForImage\(profile\)/);
   assert.match(imageAnalysis, /executeCatalogTool\("search_products"/);
+  assert.match(imageAnalysis, /requestMode/);
+  assert.match(imageAnalysis, /referenceKind/);
   assert.match(imageAnalysis, /size: null/);
   assert.match(imageAnalysis, /Do not infer or mention race, ethnicity, religion/);
 });
@@ -271,13 +274,29 @@ test("conversation persistence stores customer-visible content but not raw image
   assert.match(security, /now - issuedAt > AI_GUEST_MAX_AGE \* 1_000/);
 });
 
+test("streamed recommendation controls remain disabled until the server confirms persistence", async () => {
+  const [ui, customCard, outfitCard] = await Promise.all([
+    source("src/components/ai/AiAssistant.tsx"),
+    source("src/components/ai/AiCustomLookCard.tsx"),
+    source("src/components/ai/AiOutfitCard.tsx"),
+  ]);
+  assert.match(ui, /presentationReady: false/);
+  assert.match(ui, /payload\.type === "done"[\s\S]*presentationReady: true/);
+  assert.match(ui, /if \(!streamCompleted\) throw new Error/);
+  assert.match(ui, /Response interrupted:[\s\S]*presentationReady: false/);
+  assert.match(ui, /interactionReady=\{!busy && message\.presentationReady\}/);
+  assert.match(customCard, /interactionReady = true/);
+  assert.ok((customCard.match(/disabled=\{!interactionReady\}/g) ?? []).length >= 5);
+  assert.ok((outfitCard.match(/disabled=\{!interactionReady/g) ?? []).length >= 4);
+});
+
 test("the assistant is confined to the shared public store layout and ships accessible responsive controls", async () => {
   const [storeLayout, adminLayout, ui] = await Promise.all([
     source("src/app/(store)/layout.tsx"),
     source("src/app/admin/ai-assistant/layout.tsx"),
     source("src/components/ai/AiAssistant.tsx"),
   ]);
-  assert.match(storeLayout, /aiConfig\?\.available && <AiAssistant/);
+  assert.match(storeLayout, /aiConfig\?\.available && \([\s\S]*<AiAssistant/);
   assert.doesNotMatch(adminLayout, /<AiAssistant\s+config=/);
   assert.match(adminLayout, /requireAdmin\(\)/);
   assert.match(ui, /@radix-ui\/react-dialog/);

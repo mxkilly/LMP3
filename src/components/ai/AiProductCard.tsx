@@ -7,6 +7,7 @@ import { ArrowUpRight, ShoppingBag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import type { LocalCartItem } from "@/types";
 import type { AiCatalogProduct } from "@/lib/ai/types";
+import { rememberAiProductClick } from "@/lib/ai/attribution.client";
 
 const GHS_FORMATTER = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
@@ -23,10 +24,12 @@ export default function AiProductCard({
   product,
   conversationId,
   onVariantSelect,
+  interactionReady = true,
 }: {
   product: AiCatalogProduct;
   conversationId: string | null;
   onVariantSelect?: (productId: string, variantId: string) => void;
+  interactionReady?: boolean;
 }) {
   const { addItem } = useCart();
   const addingRef = useRef(false);
@@ -39,7 +42,7 @@ export default function AiProductCard({
   const price = product.price.isRange ? `From ${money(product.price.min)}` : money(product.price.min);
 
   async function addToBag() {
-    if (!conversationId || !selected || adding || addingRef.current) return;
+    if (!interactionReady || !conversationId || !selected || adding || addingRef.current) return;
     addingRef.current = true;
     setAdding(true);
     setFeedback("");
@@ -67,16 +70,18 @@ export default function AiProductCard({
 
   function recordClick() {
     if (!conversationId) return;
+    rememberAiProductClick(conversationId, product.id);
     void fetch("/api/ai/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ conversationId, productId: product.id, eventType: "PRODUCT_CLICK" }),
       keepalive: true,
-    });
+    }).catch(() => undefined);
   }
 
   return (
     <article className="min-w-0 overflow-hidden rounded-xl border border-black/10 bg-white shadow-[0_8px_28px_rgba(0,0,0,0.06)]">
+      <p className="border-b border-black/5 bg-neutral-50 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-brand-pink">LAMPSI product · Live catalogue</p>
       <div className="flex gap-3 p-3">
         <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-neutral-100">
           {product.images[0] ? (
@@ -97,7 +102,14 @@ export default function AiProductCard({
           <p className="mt-1 text-[11px] text-emerald-700">In stock · {product.inventory.availableSizes.length ? `${product.inventory.availableSizes.join(", ")} sizes` : "available"}</p>
           <Link
             href={product.canonicalPath}
-            onClick={recordClick}
+            onClick={(event) => {
+              if (!interactionReady) {
+                event.preventDefault();
+                return;
+              }
+              recordClick();
+            }}
+            aria-disabled={!interactionReady}
             className="mt-2 inline-flex min-h-8 items-center gap-1 text-[11px] font-bold uppercase tracking-[0.12em] text-neutral-800 underline decoration-neutral-300 underline-offset-4 hover:text-brand-pink"
             aria-label={`View ${product.name}`}
           >
@@ -128,7 +140,7 @@ export default function AiProductCard({
         <button
           type="button"
           onClick={addToBag}
-          disabled={!conversationId || !selected || adding}
+          disabled={!interactionReady || !conversationId || !selected || adding}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white transition-colors hover:bg-brand-pink disabled:cursor-not-allowed disabled:opacity-45"
           aria-label={`Add selected ${product.name} option to bag`}
         >

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkCatalogInventory, getCatalogProduct } from "@/lib/ai/catalog";
-import { AiConversationAccessError, requireAiConversation } from "@/lib/ai/conversations";
+import { AiConversationAccessError, requireAiConversation, wasProductPresentedInAiConversation } from "@/lib/ai/conversations";
 import { getAiRuntimeSettings } from "@/lib/ai/settings.server";
 import { resolveAiPrincipal } from "@/lib/ai/security";
 import { recordAiConversion } from "@/lib/ai/usage";
@@ -30,6 +30,9 @@ export async function POST(request: NextRequest) {
 
   try {
     await requireAiConversation(parsed.data.conversationId, principal);
+    if (!(await wasProductPresentedInAiConversation(parsed.data.conversationId, parsed.data.productId))) {
+      return NextResponse.json({ error: "That product is not part of this assistant recommendation." }, { status: 404 });
+    }
     const [product, inventory] = await Promise.all([
       getCatalogProduct(parsed.data.productId),
       checkCatalogInventory({
@@ -54,13 +57,23 @@ export async function POST(request: NextRequest) {
       imageUrl: product.images[0]?.url,
       unitPrice: variant.unitPrice,
     };
-    await recordAiConversion({
+    const attributionRecorded = await recordAiConversion({
       conversationId: parsed.data.conversationId,
       principalHash: principal.principalHash,
       productId: product.id,
       eventType: "ADD_TO_BAG",
     });
-    const response = NextResponse.json({ item });
+    const response = NextResponse.json({
+      item: {
+        ...item,
+        ...(attributionRecorded
+          ? {
+              aiConversationId: parsed.data.conversationId,
+              aiAttributionSource: "AI_DIRECT_ADD" as const,
+            }
+          : {}),
+      },
+    });
     if (cookie) response.headers.set("Set-Cookie", cookie);
     return response;
   } catch (error) {
@@ -68,4 +81,3 @@ export async function POST(request: NextRequest) {
     throw error;
   }
 }
-

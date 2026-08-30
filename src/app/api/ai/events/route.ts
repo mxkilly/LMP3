@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCatalogProduct } from "@/lib/ai/catalog";
-import { AiConversationAccessError, requireAiConversation } from "@/lib/ai/conversations";
+import { AiConversationAccessError, requireAiConversation, wasProductPresentedInAiConversation } from "@/lib/ai/conversations";
 import { getAiRuntimeSettings } from "@/lib/ai/settings.server";
 import { resolveAiPrincipal } from "@/lib/ai/security";
 import { recordAiConversion } from "@/lib/ai/usage";
@@ -10,7 +10,7 @@ import { LIMITS, rateLimit } from "@/lib/rateLimit";
 const requestSchema = z.object({
   conversationId: z.string().trim().min(8).max(100),
   productId: z.string().cuid(),
-  eventType: z.literal("PRODUCT_CLICK"),
+  eventType: z.enum(["PRODUCT_CLICK", "ADD_TO_BAG"]),
 }).strict();
 
 export async function POST(request: NextRequest) {
@@ -24,6 +24,9 @@ export async function POST(request: NextRequest) {
   }
   try {
     await requireAiConversation(parsed.data.conversationId, principal);
+    if (!(await wasProductPresentedInAiConversation(parsed.data.conversationId, parsed.data.productId))) {
+      return NextResponse.json({ error: "Recommendation not found." }, { status: 404 });
+    }
     if (!(await getCatalogProduct(parsed.data.productId))) return NextResponse.json({ error: "Product not found." }, { status: 404 });
     await recordAiConversion({ ...parsed.data, principalHash: principal.principalHash });
     const response = NextResponse.json({ ok: true });
@@ -34,4 +37,3 @@ export async function POST(request: NextRequest) {
     throw error;
   }
 }
-

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bot, CheckCircle2, CircleUserRound, MessageSquareMore, PackageSearch, Shirt, TriangleAlert, Wrench } from "lucide-react";
+import { Bot, CheckCircle2, CircleUserRound, MessageSquareMore, PackageSearch, Scissors, Shirt, TriangleAlert, Wrench } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import type { AiAdminMessagePresentation } from "@/lib/ai/adminPresentation";
 import { formatAiAdminDate } from "@/lib/ai/adminDisplay";
@@ -69,8 +69,25 @@ function ToolSummary({ tools }: { tools: AiAdminMessagePresentation["tools"] }) 
   );
 }
 
+function CustomLookSummary({ customLook }: { customLook: NonNullable<AiAdminMessagePresentation["customLook"]> }) {
+  return (
+    <section className="mt-4 border border-pink-200 bg-white p-4" aria-label="Custom sewing ideas in this response">
+      <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-brand-pink"><Scissors size={14} aria-hidden="true" /> Custom style idea · Not a LAMPSI product</h3>
+      <ul className="mt-3 space-y-3">
+        {customLook.ideas.map((idea, index) => (
+          <li key={`${idea.title}-${index}`} className="border-l-2 border-pink-200 pl-3">
+            <p className="text-sm font-bold text-gray-900">{idea.title}</p>
+            <p className="mt-1 text-xs text-gray-500">{idea.occasion} · {idea.silhouette} · {idea.garmentLength}</p>
+            <p className="mt-1 text-xs leading-5 text-gray-700"><span className="font-semibold">Tailor brief:</span> {idea.tailorBrief}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function MessagePresentation({ presentation }: { presentation: AiAdminMessagePresentation }) {
-  return <><ProductSummary presentation={presentation} />{presentation.outfit ? <OutfitSummary outfit={presentation.outfit} /> : null}<ToolSummary tools={presentation.tools} /></>;
+  return <><ProductSummary presentation={presentation} />{presentation.customLook ? <CustomLookSummary customLook={presentation.customLook} /> : null}{presentation.outfit ? <OutfitSummary outfit={presentation.outfit} /> : null}<ToolSummary tools={presentation.tools} /></>;
 }
 
 export default function AiTranscript({ messages }: { messages: TranscriptMessage[] }) {
