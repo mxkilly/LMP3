@@ -362,6 +362,27 @@ test("the assistant is confined to the shared public store layout and ships acce
   assert.match(supportDialog, /min-h-11 min-w-11/);
 });
 
+test("Human Support renders one mutually exclusive action in normal and unavailable states", async () => {
+  const ui = await source("src/components/ai/AiAssistant.tsx");
+
+  assert.match(ui, /function findLatestAssistantMessage\(messages: UiMessage\[\]\): UiMessage \| null[\s\S]*messages\[index\]\.role === "assistant"/);
+  assert.match(ui, /const latestAssistantMessage = findLatestAssistantMessage\(messages\)/);
+  assert.match(ui, /const unavailableSupportMessageId = config\.available && latestAssistantMessage\?\.unavailable[\s\S]*\? latestAssistantMessage\.id[\s\S]*: null/);
+  assert.match(ui, /const hasContextualSupportAction = !config\.available \|\| unavailableSupportMessageId !== null/);
+
+  const offlineCard = ui.slice(ui.indexOf("{!config.available ? ("), ui.indexOf("{messages.map"));
+  assert.match(offlineCard, /\{hasHumanSupport \? \([\s\S]*aria-label="Open Human Support"/);
+
+  const messageList = ui.slice(ui.indexOf("{messages.map"), ui.indexOf("{config.available && messages.length <= 1"));
+  assert.match(messageList, /\{message\.id === unavailableSupportMessageId && hasHumanSupport \? \([\s\S]*aria-label="Open Human Support"/);
+  assert.doesNotMatch(messageList, /message\.unavailable && hasHumanSupport/);
+
+  assert.match(ui, /\{hasHumanSupport && !hasContextualSupportAction \? \(\s*<button\s+ref=\{footerSupportTriggerRef\}/);
+  assert.equal((ui.match(/onClick=\{openHumanSupport\}/g) ?? []).length, 3);
+  assert.equal((ui.match(/aria-label="Open Human Support"/g) ?? []).length, 3);
+  assert.equal((ui.match(/<AiHumanSupportDialog\b/g) ?? []).length, 1);
+});
+
 test("Human Support stays usable during provider failure without opening another AI request", async () => {
   const [ui, supportDialog, handoffForm, handoffRoute, chat, settingsServer] = await Promise.all([
     source("src/components/ai/AiAssistant.tsx"),
@@ -375,7 +396,8 @@ test("Human Support stays usable during provider failure without opening another
   assert.match(ui, /if \(!config\.enabled\) return null/);
   assert.doesNotMatch(ui, /if \(!config\.enabled \|\| !config\.available\) return null/);
   assert.match(ui, /!config\.available[\s\S]*\{config\.offlineMessage\}[\s\S]*Human Support/);
-  assert.match(ui, /message\.unavailable && hasHumanSupport[\s\S]*Human Support/);
+  assert.match(ui, /message\.id === unavailableSupportMessageId && hasHumanSupport[\s\S]*Human Support/);
+  assert.match(ui, /hasHumanSupport && !hasContextualSupportAction[\s\S]*ref=\{footerSupportTriggerRef\}/);
   assert.match(ui, /disabled=\{!config\.available \|\| busy \|\| historyLoading\}/);
   assert.match(ui, /className="mt-2 flex min-w-0 flex-col gap-2"/);
   assert.ok((ui.match(/min-h-11 min-w-fit shrink-0[^"]*whitespace-nowrap/g) ?? []).length >= 3);

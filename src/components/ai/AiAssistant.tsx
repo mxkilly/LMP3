@@ -104,6 +104,13 @@ function mergeProducts(current: AiCatalogProduct[], incoming: AiCatalogProduct[]
   return [...byId.values()].slice(0, 8);
 }
 
+function findLatestAssistantMessage(messages: UiMessage[]): UiMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index].role === "assistant") return messages[index];
+  }
+  return null;
+}
+
 export default function AiAssistant({ config }: { config: AiAssistantPublicConfig }) {
   const [open, setOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -357,6 +364,11 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
   const canHandoff = config.capabilities.includes("human_handoff");
   const catalogGrounded = config.capabilities.includes("catalog");
   const hasHumanSupport = canHandoff || Boolean(config.support.email || config.support.phone || config.support.whatsapp || config.support.contactPageUrl);
+  const latestAssistantMessage = findLatestAssistantMessage(messages);
+  const unavailableSupportMessageId = config.available && latestAssistantMessage?.unavailable
+    ? latestAssistantMessage.id
+    : null;
+  const hasContextualSupportAction = !config.available || unavailableSupportMessageId !== null;
 
   function openHumanSupport(event: MouseEvent<HTMLButtonElement>) {
     supportTriggerRef.current = event.currentTarget;
@@ -435,7 +447,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
                   >
                     {message.content || (busy && message === messages[messages.length - 1] ? <span className="inline-flex gap-1" aria-label={`${config.assistantName} is typing`}><span className="animate-pulse motion-reduce:animate-none">●</span><span className="animate-pulse [animation-delay:120ms] motion-reduce:animate-none">●</span><span className="animate-pulse [animation-delay:240ms] motion-reduce:animate-none">●</span></span> : null)}
                   </div>
-                  {message.unavailable && hasHumanSupport ? (
+                  {message.id === unavailableSupportMessageId && hasHumanSupport ? (
                     <button
                       type="button"
                       onClick={openHumanSupport}
@@ -504,7 +516,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
                     <SlidersHorizontal size={13} aria-hidden="true" /> Style preferences
                   </Link>
                 )}
-                {hasHumanSupport ? (
+                {hasHumanSupport && !hasContextualSupportAction ? (
                   <button
                     ref={footerSupportTriggerRef}
                     type="button"
