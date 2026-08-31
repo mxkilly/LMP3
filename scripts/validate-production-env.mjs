@@ -1,3 +1,5 @@
+import { validateDatabaseConnectionEnvironment } from "./database-connection-env.mjs";
+
 const errors = [];
 const warnings = [];
 
@@ -11,12 +13,7 @@ function requirePair(first, second, purpose) {
   }
 }
 
-const databaseUrl = process.env.DATABASE_URL?.trim();
-if (!databaseUrl) {
-  errors.push("DATABASE_URL is missing. Connect a managed PostgreSQL database to the Vercel project.");
-} else if (!/^postgres(?:ql)?:\/\//i.test(databaseUrl)) {
-  errors.push("DATABASE_URL must begin with postgres:// or postgresql://.");
-}
+errors.push(...validateDatabaseConnectionEnvironment(process.env));
 
 const authSecret = (process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET)?.trim();
 if (!authSecret) errors.push("AUTH_SECRET is missing.");
@@ -55,6 +52,30 @@ if (present("ENABLE_UNSAFE_ONLINE_PAYMENTS")) {
 requirePair("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "distributed rate limiting");
 requirePair("NEXT_PUBLIC_TAWK_PROPERTY_ID", "NEXT_PUBLIC_TAWK_WIDGET_ID", "Tawk.to chat");
 
+if (present("NEXT_PUBLIC_OPENAI_API_KEY")) {
+  errors.push("Remove NEXT_PUBLIC_OPENAI_API_KEY. The AI provider key must be server-only as OPENAI_API_KEY.");
+}
+for (const publicModelVariable of ["NEXT_PUBLIC_OPENAI_ASSISTANT_MODEL", "NEXT_PUBLIC_OPENAI_ASSISTANT_FAST_MODEL"]) {
+  if (present(publicModelVariable)) errors.push(`Remove ${publicModelVariable}. AI model routing must remain server-only.`);
+}
+if (!present("OPENAI_API_KEY")) {
+  warnings.push("OPENAI_API_KEY is missing; keep the AI Assistant disabled in Admin until the server-side key is configured.");
+}
+if (present("OPENAI_ASSISTANT_MODEL") && !/^[a-z0-9][a-z0-9._-]{1,99}$/i.test(process.env.OPENAI_ASSISTANT_MODEL.trim())) {
+  errors.push("OPENAI_ASSISTANT_MODEL must be a valid model identifier without spaces.");
+}
+if (present("OPENAI_ASSISTANT_FAST_MODEL") && !/^[a-z0-9][a-z0-9._-]{1,99}$/i.test(process.env.OPENAI_ASSISTANT_FAST_MODEL.trim())) {
+  errors.push("OPENAI_ASSISTANT_FAST_MODEL must be a valid model identifier without spaces.");
+}
+if (present("AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED") && !/^(true|false)$/i.test(process.env.AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED.trim())) {
+  errors.push("AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED must be true or false.");
+}
+if (!present("CRON_SECRET")) {
+  warnings.push("CRON_SECRET is missing; keep the AI Assistant disabled until scheduled retention cleanup is secured.");
+} else if (process.env.CRON_SECRET.trim().length < 32) {
+  errors.push("CRON_SECRET must contain at least 32 characters.");
+}
+
 if (!present("BLOB_READ_WRITE_TOKEN")) warnings.push("BLOB_READ_WRITE_TOKEN is missing; persistent administrator image uploads will be unavailable.");
 if (!present("UPSTASH_REDIS_REST_URL") && !present("UPSTASH_REDIS_REST_TOKEN")) warnings.push("Upstash Redis is not configured; rate limits fall back to per-instance memory.");
 
@@ -79,6 +100,7 @@ const whatsappTemplates = [
   "WHATSAPP_ORDER_DELIVERED_TEMPLATE_NAME",
   "WHATSAPP_ORDER_CANCELLED_TEMPLATE_NAME",
   "WHATSAPP_ORDER_REFUNDED_TEMPLATE_NAME",
+  "WHATSAPP_AI_HANDOFF_TEMPLATE_NAME",
 ];
 const configuredWhatsAppCredentials = whatsappCredentials.filter(present);
 const configuredWhatsAppTemplates = whatsappTemplates.filter(present);
@@ -94,19 +116,22 @@ if (configuredWhatsAppCredentials.length === 1) {
 if (configuredWhatsAppCredentials.length === 2 && !present("WHATSAPP_BUSINESS_ACCOUNT_ID")) {
   warnings.push("WHATSAPP_BUSINESS_ACCOUNT_ID is missing; Admin can show configured templates but cannot verify Meta approval status.");
 }
+if (present("WHATSAPP_AI_HANDOFF_TEMPLATE_NAME") && process.env.AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED?.trim().toLowerCase() !== "true") {
+  warnings.push("AI handoff WhatsApp alerts remain disabled until a dedicated external retry scheduler is configured and AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED=true.");
+}
 
 if (present("NEXT_PUBLIC_WHATSAPP_NUMBER") && !/^\d{10,15}$/.test(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER.trim())) {
   errors.push("NEXT_PUBLIC_WHATSAPP_NUMBER must contain digits only, including country code, with no +, spaces, or punctuation.");
 }
 
 if (warnings.length) {
-  console.warn("\nProduction environment warnings:\n");
+  console.warn("\nDeployment environment warnings:\n");
   warnings.forEach((warning) => console.warn(`- ${warning}`));
 }
 if (errors.length) {
-  console.error("\nProduction environment validation failed:\n");
+  console.error("\nDeployment environment validation failed:\n");
   errors.forEach((error) => console.error(`- ${error}`));
-  console.error("\nConfigure the Vercel Production variables, then redeploy.\n");
+  console.error("\nConfigure the Vercel Preview or Production variables for this deployment target, then redeploy.\n");
   process.exit(1);
 }
-console.log("Production environment validation passed.");
+console.log("Deployment environment validation passed.");

@@ -9,6 +9,7 @@ import { calculateDeliveryFee, calculateDiscount, roundMoney } from "@/lib/comme
 import { getSettingMap } from "@/lib/siteSettings.server";
 import { settingNumber } from "@/lib/publicSettings";
 import { dispatchOrderWhatsAppEvent } from "@/lib/whatsapp";
+import { recordCompletedAiOrderAttribution, resolveAiCartAttributionWithinDeadline } from "@/lib/ai/attribution.server";
 import { z } from "zod";
 
 const DELIVERY_FEE_DEFAULTS = {
@@ -50,6 +51,9 @@ const checkoutSchema = z
           quantity: z.number().int().positive().max(20),
           size: z.string().optional(),
           color: z.string().optional(),
+          // Attribution is parsed independently and can never invalidate commerce.
+          aiConversationId: z.unknown().optional(),
+          aiAttributionSource: z.unknown().optional(),
         })
       )
       .min(1, "Cart cannot be empty"),
@@ -64,9 +68,10 @@ export async function POST(req: NextRequest) {
   try {
     const data = checkoutSchema.parse(await req.json());
 
-    const [session, settingMap] = await Promise.all([
+    const [session, settingMap, aiAttribution] = await Promise.all([
       getSession(),
       getSettingMap(Object.keys(DELIVERY_FEE_DEFAULTS)),
+      resolveAiCartAttributionWithinDeadline(req, data.items),
     ]);
 
     const deliverySettings = {
@@ -280,6 +285,9 @@ export async function POST(req: NextRequest) {
       if (order.email) notificationTasks.push(sendOrderConfirmation(order));
       notificationTasks.push(dispatchOrderWhatsAppEvent(order, "ORDER_PLACED"));
       if (order.paymentStatus === "PAID") notificationTasks.push(dispatchOrderWhatsAppEvent(order, "PAYMENT_CONFIRMED"));
+      if (aiAttribution.attributions.length) {
+        notificationTasks.push(recordCompletedAiOrderAttribution({ orderId: order.id, resolved: aiAttribution }));
+      }
       await Promise.allSettled(notificationTasks);
     });
 

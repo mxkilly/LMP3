@@ -167,6 +167,7 @@ export async function getWhatsAppTemplateReadiness() {
     process.env.WHATSAPP_OPT_IN_TEMPLATE_NAME,
     process.env.WHATSAPP_DROP_TEMPLATE_NAME,
     process.env.WHATSAPP_ORDER_STATUS_TEMPLATE_NAME,
+    process.env.WHATSAPP_AI_HANDOFF_TEMPLATE_NAME,
     ...ORDER_WHATSAPP_EVENTS.map((event) => process.env[EVENT_TEMPLATE_VARIABLES[event]]),
   ].map((value) => value?.trim()).filter((value): value is string => Boolean(value));
   const names = [...new Set(configuredTemplates)];

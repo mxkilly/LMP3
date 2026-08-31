@@ -17,10 +17,29 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  orders    Order[]
-  wishlist  Wishlist[]
-  addresses Address[]
-  reviews   Review[]
+  orders             Order[]
+  wishlist           Wishlist[]
+  addresses          Address[]
+  reviews            Review[]
+  aiConversations    AiConversation[] @relation("AiConversationCustomer")
+  assignedAiHandoffs AiHandoff[]      @relation("AiHandoffAssignee")
+  aiStyleProfile     AiStyleProfile?
+}
+
+model AiStyleProfile {
+  userId                  String   @id
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usualClothingSize       String?
+  shoeSize                String?
+  preferredColors         String   @default("[]")
+  colorsToAvoid           String   @default("[]")
+  preferredStyles         String   @default("[]")
+  coveragePreferences     String   @default("[]")
+  budgetMinGhs            Int?
+  budgetMaxGhs            Int?
+  favoriteCategories      String   @default("[]")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 }
 
 model Category {
@@ -58,6 +77,7 @@ model Product {
   productVisits ProductVisit[]
   wishlistItems Wishlist[]
   orderItems    OrderItem[]
+  aiUsageEvents AiUsage[]
   isActive      Boolean          @default(true)
   isFeatured    Boolean          @default(false)
   isNew         Boolean          @default(true)
@@ -131,7 +151,7 @@ model Order {
   total                Float
   paymentMethod        String
   paymentStatus        String                @default("PENDING")
-  paystackRef    String?
+  paystackRef          String?
   deliveryMethod       String
   status               String                @default("PENDING")
   trackingNumber       String?
@@ -147,8 +167,14 @@ model Order {
   statusEvents         OrderStatusEvent[]
   whatsappDispatches   WhatsAppDispatch[]
   giftCardTransactions GiftCardTransaction[]
+  aiHandoffs           AiHandoff[]
+  aiUsageEvents        AiUsage[]
+  aiAssistedAt         DateTime?
+  aiAttributionSource  String?
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
+
+  @@index([createdAt, aiAssistedAt])
 }
 
 model OrderItem {
@@ -382,26 +408,128 @@ model OrderStatusEvent {
 }
 
 model WhatsAppDispatch {
-  id                String    @id @default(cuid())
+  id                String     @id @default(cuid())
   orderId           String?
-  order             Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order             Order?     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  aiHandoffId       String?
+  aiHandoff         AiHandoff? @relation(fields: [aiHandoffId], references: [id], onDelete: Cascade)
   event             String
-  dedupeKey         String    @unique
+  dedupeKey         String     @unique
   recipient         String
   templateName      String
-  status            String    @default("PENDING")
-  attempts          Int       @default(0)
+  status            String     @default("PENDING")
+  attempts          Int        @default(0)
   providerMessageId String?
   errorCode         String?
   errorMessage      String?
   processingAt      DateTime?
   nextRetryAt       DateTime?
   sentAt            DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
 
   @@index([orderId, event])
+  @@index([aiHandoffId, event])
   @@index([status, nextRetryAt])
+}
+
+model AiConversation {
+  id                    String      @id @default(cuid())
+  customerId            String?
+  customer              User?       @relation("AiConversationCustomer", fields: [customerId], references: [id], onDelete: SetNull)
+  guestSessionHash      String?
+  assistantNameSnapshot String
+  status                String      @default("OPEN")
+  source                String      @default("STOREFRONT")
+  sourcePage            String?
+  preferences           String?
+  startedAt             DateTime    @default(now())
+  lastActivityAt        DateTime    @default(now())
+  closedAt              DateTime?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  messages              AiMessage[]
+  handoffs              AiHandoff[]
+  usage                 AiUsage[]
+
+  @@index([customerId, lastActivityAt])
+  @@index([guestSessionHash, lastActivityAt])
+  @@index([status, lastActivityAt])
+}
+
+model AiMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  kind           String         @default("TEXT")
+  content        String
+  metadata       String?
+  createdAt      DateTime       @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model AiHandoff {
+  id                 String             @id @default(cuid())
+  conversationId     String
+  conversation       AiConversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  orderId            String?
+  order              Order?             @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  assignedToId       String?
+  assignedTo         User?              @relation("AiHandoffAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  status             String             @default("OPEN")
+  topic              String?
+  reason             String
+  summary            String
+  contactName        String?
+  contactEmail       String?
+  contactPhone       String?
+  productIds         String?
+  requestedAt        DateTime           @default(now())
+  assignedAt         DateTime?
+  resolvedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  whatsappDispatches WhatsAppDispatch[]
+
+  @@index([conversationId, createdAt])
+  @@index([status, createdAt])
+  @@index([assignedToId, status])
+  @@index([orderId])
+}
+
+model AiUsage {
+  id                  String         @id @default(cuid())
+  conversationId      String
+  conversation        AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  requestKey          String?        @unique
+  principalHash       String
+  day                 DateTime
+  eventType           String         @default("RESPONSE")
+  model               String?
+  intent              String?
+  productId           String?
+  product             Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  orderId             String?
+  order               Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  inputTokens         Int            @default(0)
+  outputTokens        Int            @default(0)
+  totalTokens         Int            @default(0)
+  toolCallCount       Int            @default(0)
+  imageCount          Int            @default(0)
+  recommendationCount Int            @default(0)
+  latencyMs           Int            @default(0)
+  status              String         @default("SUCCESS")
+  errorCode           String?
+  createdAt           DateTime       @default(now())
+
+  @@index([principalHash, day])
+  @@index([conversationId, createdAt])
+  @@index([eventType, day])
+  @@index([intent, day])
+  @@index([productId, eventType, day])
+  @@index([orderId, eventType, day])
 }
 
 model EmailSignup {

@@ -29,6 +29,7 @@ import {
   Menu,
   X,
   Scale,
+  Bot,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -37,6 +38,7 @@ const NAV_ITEMS = [
   { href: "/admin/categories", icon: Grid, label: "Categories" },
   { href: "/admin/orders", icon: ShoppingCart, label: "Orders" },
   { href: "/admin/analytics", icon: TrendingUp, label: "Analytics" },
+  { href: "/admin/ai-assistant", icon: Bot, label: "AI Assistant" },
   { href: "/admin/customers", icon: Users, label: "Customers" },
   { href: "/admin/register", icon: UserPlus, label: "Administrators" },
   { href: "/admin/discounts", icon: Tag, label: "Discounts" },

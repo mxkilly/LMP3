@@ -112,6 +112,7 @@ export default function CheckoutPage() {
 
   const couponDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const giftCardDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const checkoutAttributionKeyRef = useRef("");
 
   // Fetch products, delivery fees, and user saved addresses on mount
   useEffect(() => {
@@ -170,6 +171,34 @@ export default function CheckoutPage() {
         }
       }).finally(() => setLoading(false));
   }, [items, router]);
+
+  useEffect(() => {
+    const attributedItems = items.flatMap((item) => (
+      item.aiConversationId && item.aiAttributionSource
+        ? [{
+            productId: item.productId,
+            variantId: item.variantId,
+            aiConversationId: item.aiConversationId,
+            aiAttributionSource: item.aiAttributionSource,
+          }]
+        : []
+    ));
+    if (!attributedItems.length) {
+      checkoutAttributionKeyRef.current = "";
+      return;
+    }
+    const attributionKey = JSON.stringify(attributedItems
+      .map((item) => [item.aiConversationId, item.productId, item.variantId, item.aiAttributionSource])
+      .sort());
+    if (checkoutAttributionKeyRef.current === attributionKey) return;
+    checkoutAttributionKeyRef.current = attributionKey;
+    void fetch("/api/ai/checkout-start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: attributedItems }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, [items]);
 
   function update(field: string, value: string | boolean) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -312,6 +341,8 @@ export default function CheckoutPage() {
           quantity:  i.quantity,
           size:      i.size,
           color:     i.color,
+          aiConversationId: i.aiConversationId,
+          aiAttributionSource: i.aiAttributionSource,
         })),
       };
 

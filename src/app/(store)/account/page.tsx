@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { User, Package, Heart, MapPin, LogOut, Pencil } from "lucide-react";
+import { User, Package, Heart, MapPin, LogOut, Pencil, Sparkles } from "lucide-react";
 
 interface UserProfile {
   id: string;
@@ -68,6 +68,7 @@ export default function AccountPage() {
     { href: "/account/orders", icon: Package, label: "My Orders", desc: "Track and view all orders" },
     { href: "/wishlist", icon: Heart, label: "Wishlist", desc: "Your saved items" },
     { href: "/account/addresses", icon: MapPin, label: "Addresses", desc: "Manage delivery addresses" },
+    { href: "/account/style-preferences", icon: Sparkles, label: "Style Preferences", desc: "Manage optional AI styling choices" },
     { href: "/account/profile", icon: Pencil, label: "Edit Profile", desc: "Update name, email, password" },
   ];
 

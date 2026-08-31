@@ -8,9 +8,12 @@ import SupportWidget from "@/components/layout/SupportWidget";
 import AdSection from "@/components/home/AdSection";
 import TrustBadges from "@/components/home/TrustBadges";
 import CartNotificationGlobal from "@/components/ui/CartNotificationGlobal";
+import AiAssistant from "@/components/ai/AiAssistant";
 import { prisma } from "@/lib/prisma";
+import { getAiPublicConfig } from "@/lib/ai/settings.server";
 import { getStorefrontNavigation } from "@/lib/categoryData";
 import { buildStorefrontNavigation } from "@/lib/storefrontNavigation";
+import { getSession } from "@/lib/auth";
 
 const MAINTENANCE_PUBLIC_PATHS = new Set([
   "/terms",
@@ -26,14 +29,20 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const requestPath = ((await headers()).get("x-lampsi-pathname") || "").replace(/\/+$/, "") || "/";
   let maintenanceMode = false;
   let navigation = buildStorefrontNavigation([]);
+  let aiConfig: Awaited<ReturnType<typeof getAiPublicConfig>> | null = null;
+  let signedInCustomer = false;
 
   try {
-    const [row, storefrontNavigation] = await Promise.all([
+    const [row, storefrontNavigation, storefrontAiConfig, session] = await Promise.all([
       prisma.siteSetting.findUnique({ where: { key: "maintenance_mode" } }),
       getStorefrontNavigation(),
+      getAiPublicConfig(),
+      getSession(),
     ]);
     maintenanceMode = row?.value === "true";
     navigation = storefrontNavigation;
+    aiConfig = storefrontAiConfig;
+    signedInCustomer = Boolean(session?.userId);
   } catch {
     // DB unavailable — allow through
   }
@@ -52,6 +61,14 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <Footer />
       <MobileNav />
       <SupportWidget />
+      {aiConfig?.enabled && (
+        <AiAssistant
+          config={{
+            ...aiConfig,
+            styleProfileManageUrl: signedInCustomer ? "/account/style-preferences" : null,
+          }}
+        />
+      )}
       <CartNotificationGlobal />
     </div>
   );
