@@ -1,3 +1,5 @@
+import { validateDatabaseConnectionEnvironment } from "./database-connection-env.mjs";
+
 const errors = [];
 const warnings = [];
 
@@ -11,12 +13,7 @@ function requirePair(first, second, purpose) {
   }
 }
 
-const databaseUrl = process.env.DATABASE_URL?.trim();
-if (!databaseUrl) {
-  errors.push("DATABASE_URL is missing. Connect a managed PostgreSQL database to the Vercel project.");
-} else if (!/^postgres(?:ql)?:\/\//i.test(databaseUrl)) {
-  errors.push("DATABASE_URL must begin with postgres:// or postgresql://.");
-}
+errors.push(...validateDatabaseConnectionEnvironment(process.env));
 
 const authSecret = (process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET)?.trim();
 if (!authSecret) errors.push("AUTH_SECRET is missing.");
@@ -128,13 +125,13 @@ if (present("NEXT_PUBLIC_WHATSAPP_NUMBER") && !/^\d{10,15}$/.test(process.env.NE
 }
 
 if (warnings.length) {
-  console.warn("\nProduction environment warnings:\n");
+  console.warn("\nDeployment environment warnings:\n");
   warnings.forEach((warning) => console.warn(`- ${warning}`));
 }
 if (errors.length) {
-  console.error("\nProduction environment validation failed:\n");
+  console.error("\nDeployment environment validation failed:\n");
   errors.forEach((error) => console.error(`- ${error}`));
-  console.error("\nConfigure the Vercel Production variables, then redeploy.\n");
+  console.error("\nConfigure the Vercel Preview or Production variables for this deployment target, then redeploy.\n");
   process.exit(1);
 }
-console.log("Production environment validation passed.");
+console.log("Deployment environment validation passed.");

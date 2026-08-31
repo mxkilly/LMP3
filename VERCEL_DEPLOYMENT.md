@@ -11,15 +11,18 @@ This release contains a PostgreSQL migration that converts money columns to exac
 3. Do not point a Vercel Preview deployment at the production database. The Vercel build runs `prisma migrate deploy`.
 4. Commit the full migration directory with the source update.
 
-## 2. Required Vercel Production variables
+## 2. Required Vercel Preview and Production variables
 
 ```text
 DATABASE_URL
+DIRECT_DATABASE_URL
 AUTH_SECRET
 ADMIN_SETUP_TOKEN
 NEXT_PUBLIC_SITE_URL
 NEXT_PUBLIC_PAYSTACK_ENABLED=false
 ```
+
+Set `DATABASE_URL` to Neon's pooled runtime hostname (normally containing `-pooler`). Set `DIRECT_DATABASE_URL` to the matching direct hostname for Prisma migrations. Both are server-only. Configure this same two-variable pattern independently in Vercel Preview and Production, and keep Preview connected to a non-production Neon branch.
 
 `NEXT_PUBLIC_SITE_URL` must be the exact canonical HTTPS origin with no trailing slash, for example `https://shop.example.com`.
 
