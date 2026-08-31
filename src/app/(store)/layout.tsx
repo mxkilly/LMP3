@@ -61,7 +61,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <Footer />
       <MobileNav />
       <SupportWidget />
-      {aiConfig?.available && (
+      {aiConfig?.enabled && (
         <AiAssistant
           config={{
             ...aiConfig,

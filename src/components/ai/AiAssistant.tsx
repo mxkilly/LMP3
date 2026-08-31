@@ -6,6 +6,7 @@ import {
   ChangeEvent,
   FormEvent,
   KeyboardEvent,
+  MouseEvent,
   useEffect,
   useRef,
   useState,
@@ -13,8 +14,8 @@ import {
 import { Bot, Headphones, ImagePlus, RotateCcw, Send, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
 import type { AiAssistantPresentation } from "@/lib/ai/assistant";
 import type { AiCatalogProduct, AiCustomLookResult, AiOutfitResult } from "@/lib/ai/types";
-import AiHandoffForm from "@/components/ai/AiHandoffForm";
 import AiCustomLookCard from "@/components/ai/AiCustomLookCard";
+import AiHumanSupportDialog, { type AiHumanSupportOptions } from "@/components/ai/AiHumanSupportDialog";
 import AiOutfitCard from "@/components/ai/AiOutfitCard";
 import AiProductCard from "@/components/ai/AiProductCard";
 
@@ -23,6 +24,7 @@ export type AiAssistantPublicConfig = {
   available: boolean;
   assistantName: string;
   welcomeMessage: string;
+  offlineMessage: string;
   humanOnline: boolean;
   humanMode: string;
   capabilities: string[];
@@ -30,6 +32,7 @@ export type AiAssistantPublicConfig = {
   disclosure: string;
   imageDisclosure: string;
   starters: string[];
+  support: AiHumanSupportOptions;
   styleProfileManageUrl?: string | null;
 };
 
@@ -41,6 +44,7 @@ type UiMessage = {
   outfit: AiOutfitResult | null;
   customLook: AiCustomLookResult | null;
   presentationReady: boolean;
+  unavailable?: boolean;
 };
 
 type StreamPayload =
@@ -54,6 +58,20 @@ type StreamPayload =
   | { type: "error"; code: string; message: string };
 
 const CONVERSATION_STORAGE_KEY = "lampsi_ai_conversation";
+
+class AiUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AiUnavailableError";
+  }
+}
+
+class AiCustomerVisibleError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AiCustomerVisibleError";
+  }
+}
 
 function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -94,7 +112,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
   const [image, setImage] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [restored, setRestored] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [announcement, setAnnouncement] = useState("");
@@ -102,10 +120,10 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
   const endRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const handoffButtonRef = useRef<HTMLButtonElement>(null);
+  const supportTriggerRef = useRef<HTMLButtonElement>(null);
+  const footerSupportTriggerRef = useRef<HTMLButtonElement>(null);
   const loadedConversationRef = useRef<string | null>(null);
   const autoScrollRef = useRef(true);
-  const failureCountRef = useRef(0);
   const busyRef = useRef(false);
 
   useEffect(() => {
@@ -171,7 +189,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
 
   useEffect(() => {
     if (open && autoScrollRef.current) endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, open, status, handoffOpen]);
+  }, [messages, open, status]);
 
   function updateAssistantMessage(id: string, updater: (message: UiMessage) => UiMessage) {
     setMessages((current) => current.map((message) => message.id === id ? updater(message) : message));
@@ -179,7 +197,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
 
   async function sendMessage(message: string) {
     const trimmed = message.trim();
-    if (busy || busyRef.current || historyLoading || (!trimmed && !image)) return;
+    if (!config.available || busy || busyRef.current || historyLoading || (!trimmed && !image)) return;
     autoScrollRef.current = true;
     const assistantMessageId = newId();
     const userMessage: UiMessage = {
@@ -198,7 +216,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
       setBusy(true);
       setAnnouncement(`${config.assistantName} is responding.`);
       setStatus(image ? "Preparing your image..." : `${config.assistantName} is thinking...`);
-      setHandoffOpen(false);
+      setSupportOpen(false);
 
       const form = new FormData();
       form.set("message", trimmed);
@@ -217,12 +235,14 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
       const response = await fetch("/api/ai/chat", { method: "POST", body: form });
       if (!response.ok || !response.body) {
         const payload = await response.json().catch(() => null) as { error?: string } | null;
-        throw new Error(payload?.error || "The style assistant is temporarily unavailable.");
+        const responseMessage = payload?.error || config.offlineMessage;
+        if (response.status >= 500 || !response.body || !payload?.error) throw new AiUnavailableError(responseMessage);
+        throw new AiCustomerVisibleError(responseMessage);
       }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      let streamError = "";
+      let streamError: Extract<StreamPayload, { type: "error" }> | null = null;
       let streamCompleted = false;
 
       const handle = (payload: StreamPayload) => {
@@ -242,11 +262,10 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
         } else if (payload.type === "custom_look") {
           updateAssistantMessage(assistantMessageId, (current) => ({ ...current, customLook: payload.customLook }));
         } else if (payload.type === "error") {
-          streamError = payload.message;
+          streamError = payload;
         } else if (payload.type === "done") {
           streamCompleted = true;
           updateAssistantMessage(assistantMessageId, (current) => ({ ...current, presentationReady: true }));
-          failureCountRef.current = 0;
           setAnnouncement(`${config.assistantName} finished responding.`);
         }
       };
@@ -260,18 +279,28 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
         if (done) break;
       }
       if (buffer.trim()) handle(JSON.parse(buffer) as StreamPayload);
-      if (streamError) throw new Error(streamError);
-      if (!streamCompleted) throw new Error("The response ended before its recommendations were saved. Please try again.");
+      if (streamError) {
+        const failure = streamError as Extract<StreamPayload, { type: "error" }>;
+        if (failure.code === "PROVIDER_UNAVAILABLE" || failure.code === "TIMEOUT") {
+          throw new AiUnavailableError(failure.message);
+        }
+        throw new AiCustomerVisibleError(failure.message);
+      }
+      if (!streamCompleted) throw new AiUnavailableError(config.offlineMessage);
     } catch (error) {
-      const messageText = error instanceof Error ? error.message : "The style assistant is temporarily unavailable.";
+      const unavailable = !(error instanceof AiCustomerVisibleError);
+      const messageText = error instanceof AiUnavailableError
+        ? error.message || config.offlineMessage
+        : error instanceof AiCustomerVisibleError
+          ? error.message
+          : config.offlineMessage;
       updateAssistantMessage(assistantMessageId, (current) => ({
         ...current,
         content: current.content ? `${current.content}\n\nResponse interrupted: ${messageText}` : messageText,
         presentationReady: false,
+        unavailable,
       }));
       setAnnouncement(messageText);
-      failureCountRef.current += 1;
-      if (failureCountRef.current >= 2 && canHandoff && conversationId) setHandoffOpen(true);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -312,10 +341,9 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
       loadedConversationRef.current = null;
       sessionStorage.removeItem(CONVERSATION_STORAGE_KEY);
       setMessages([welcomeMessage(config)]);
-      setHandoffOpen(false);
+      setSupportOpen(false);
       setHistoryLoading(false);
       setVariantSelections({});
-      failureCountRef.current = 0;
       setImage(null);
       if (current) await fetch(`/api/ai/conversations/${encodeURIComponent(current)}`, { method: "DELETE" }).catch(() => undefined);
     } finally {
@@ -324,18 +352,28 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
     }
   }
 
-  if (!config.enabled || !config.available) return null;
+  if (!config.enabled) return null;
   const canUpload = config.capabilities.includes("image_search");
   const canHandoff = config.capabilities.includes("human_handoff");
   const catalogGrounded = config.capabilities.includes("catalog");
+  const hasHumanSupport = canHandoff || Boolean(config.support.email || config.support.phone || config.support.whatsapp || config.support.contactPageUrl);
 
-  function closeHandoff() {
-    setHandoffOpen(false);
-    requestAnimationFrame(() => handoffButtonRef.current?.focus());
+  function openHumanSupport(event: MouseEvent<HTMLButtonElement>) {
+    supportTriggerRef.current = event.currentTarget;
+    setSupportOpen(true);
+  }
+
+  function rememberSupportConversation(nextConversationId: string) {
+    loadedConversationRef.current = nextConversationId;
+    setConversationId(nextConversationId);
+    sessionStorage.setItem(CONVERSATION_STORAGE_KEY, nextConversationId);
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root open={open} onOpenChange={(nextOpen) => {
+      setOpen(nextOpen);
+      if (!nextOpen) setSupportOpen(false);
+    }}>
       <Dialog.Trigger asChild>
         <button
           type="button"
@@ -353,7 +391,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-pink text-white shadow-[0_0_0_4px_rgba(233,30,140,0.18)]"><Bot size={20} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <Dialog.Title className="truncate text-base font-extrabold">{config.assistantName}</Dialog.Title>
-                <Dialog.Description className="text-[11px] text-white/60">LAMPSI AI Style Assistant · {catalogGrounded ? "Live catalog grounded" : "AI support"}</Dialog.Description>
+                <Dialog.Description className="text-[11px] text-white/60">LAMPSI AI Style Assistant · {config.available ? (catalogGrounded ? "Live catalog grounded" : "AI support") : "Human support available"}</Dialog.Description>
               </div>
               <button type="button" onClick={() => void newChat()} disabled={busy} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-40" aria-label="Start a new AI conversation"><RotateCcw size={17} aria-hidden="true" /></button>
               <Dialog.Close className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white" aria-label="Close AI Style Assistant"><X size={19} aria-hidden="true" /></Dialog.Close>
@@ -371,7 +409,23 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
             }}
           >
             <div className="space-y-4">
-              {messages.map((message) => message.role === "event" ? (
+              {!config.available ? (
+                <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-neutral-900 shadow-sm" role="status" aria-label="AI Assistant unavailable">
+                  <p className="whitespace-pre-wrap text-sm leading-6">{config.offlineMessage}</p>
+                  {hasHumanSupport ? (
+                    <button
+                      type="button"
+                      onClick={openHumanSupport}
+                      className="mt-4 inline-flex min-h-11 min-w-fit shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-neutral-950 px-4 text-xs font-extrabold text-white hover:bg-brand-pink"
+                      aria-label="Open Human Support"
+                      aria-haspopup="dialog"
+                    >
+                      <Headphones size={16} aria-hidden="true" /> Human Support
+                    </button>
+                  ) : null}
+                </section>
+              ) : null}
+              {messages.map((message) => !config.available && message.id === "welcome" ? null : message.role === "event" ? (
                 <p key={message.id} className="mx-auto w-fit rounded-full bg-neutral-200 px-3 py-1 text-center text-[10px] font-bold uppercase tracking-[0.1em] text-neutral-600">{message.content}</p>
               ) : (
                 <div key={message.id} className={message.role === "user" ? "ml-auto max-w-[86%]" : "mr-auto w-full min-w-0"}>
@@ -381,6 +435,17 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
                   >
                     {message.content || (busy && message === messages[messages.length - 1] ? <span className="inline-flex gap-1" aria-label={`${config.assistantName} is typing`}><span className="animate-pulse motion-reduce:animate-none">●</span><span className="animate-pulse [animation-delay:120ms] motion-reduce:animate-none">●</span><span className="animate-pulse [animation-delay:240ms] motion-reduce:animate-none">●</span></span> : null)}
                   </div>
+                  {message.unavailable && hasHumanSupport ? (
+                    <button
+                      type="button"
+                      onClick={openHumanSupport}
+                      className="mt-2 inline-flex min-h-11 min-w-fit shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-neutral-300 bg-white px-4 text-xs font-extrabold text-neutral-800 hover:border-brand-pink hover:text-brand-pink"
+                      aria-label="Open Human Support"
+                      aria-haspopup="dialog"
+                    >
+                      <Headphones size={16} aria-hidden="true" /> Human Support
+                    </button>
+                  ) : null}
                   {message.customLook && <div className="mt-3"><AiCustomLookCard customLook={message.customLook} onPrompt={(prompt) => void sendMessage(prompt)} interactionReady={!busy && message.presentationReady} /></div>}
                   {message.outfit && <div className="mt-3"><AiOutfitCard outfit={message.outfit} conversationId={conversationId} assistantName={config.assistantName} selectedVariants={variantSelections} onPrompt={(prompt) => void sendMessage(prompt)} interactionReady={!busy && message.presentationReady} /></div>}
                   {message.products.length > 0 && (
@@ -391,14 +456,13 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
                 </div>
               ))}
 
-              {messages.length <= 1 && (
+              {config.available && messages.length <= 1 && (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Suggested questions">
                   {config.starters.map((starter) => (
                     <button key={starter} type="button" onClick={() => void sendMessage(starter)} disabled={busy || historyLoading} className="min-h-11 rounded-xl border border-black/10 bg-white px-3 py-2 text-left text-[11px] font-bold leading-snug text-neutral-800 shadow-sm hover:border-brand-pink hover:text-brand-pink disabled:opacity-50">{starter}</button>
                   ))}
                 </div>
               )}
-              {handoffOpen && conversationId && <AiHandoffForm conversationId={conversationId} onClose={closeHandoff} />}
               <div ref={endRef} />
             </div>
           </div>
@@ -413,7 +477,7 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
               </div>
             )}
             <form onSubmit={submit} className="mt-2 flex min-w-0 items-end gap-2">
-              {canUpload && (
+              {canUpload && config.available && (
                 <>
                   <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} className="sr-only" id="ai-image-upload" />
                   <label htmlFor="ai-image-upload" className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-white text-neutral-700 hover:border-brand-pink hover:text-brand-pink" aria-label="Add a styling image" title="Add a styling image"><ImagePlus size={18} aria-hidden="true" /></label>
@@ -425,27 +489,49 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
                 onKeyDown={keyDown}
                 rows={1}
                 maxLength={2000}
-                disabled={busy || historyLoading}
-                placeholder={`Ask ${config.assistantName} a question...`}
+                disabled={!config.available || busy || historyLoading}
+                placeholder={config.available ? `Ask ${config.assistantName} a question...` : "AI currently unavailable — choose Human Support below."}
                 aria-label={`Message ${config.assistantName}`}
                 className="max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-neutral-300 bg-white px-3 py-3 text-sm text-neutral-900 placeholder:text-neutral-400 disabled:bg-neutral-100"
               />
-              <button type="submit" disabled={busy || historyLoading || (!draft.trim() && !image)} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-brand-pink text-white hover:bg-pink-600 disabled:cursor-not-allowed disabled:bg-neutral-300" aria-label="Send message"><Send size={17} aria-hidden="true" /></button>
+              <button type="submit" disabled={!config.available || busy || historyLoading || (!draft.trim() && !image)} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-brand-pink text-white hover:bg-pink-600 disabled:cursor-not-allowed disabled:bg-neutral-300" aria-label="Send message"><Send size={17} aria-hidden="true" /></button>
             </form>
-            <div className="mt-2 flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+            <div className="mt-2 flex min-w-0 flex-col gap-2">
               <p className="min-w-0 text-[9px] leading-tight text-neutral-500">{canUpload ? `JPG, PNG or WebP, 4 MiB max. ${config.imageDisclosure}` : `Chat retention target: ${config.retentionDays} days; unresolved human handoffs are retained until resolved.`}</p>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
                 {config.styleProfileManageUrl && (
-                  <Link href={config.styleProfileManageUrl} className="inline-flex min-h-11 items-center gap-1 text-[10px] font-bold text-neutral-700 underline underline-offset-3 hover:text-brand-pink">
+                  <Link href={config.styleProfileManageUrl} className="inline-flex min-h-11 min-w-fit shrink-0 items-center gap-1 whitespace-nowrap text-[10px] font-bold text-neutral-700 underline underline-offset-3 hover:text-brand-pink">
                     <SlidersHorizontal size={13} aria-hidden="true" /> Style preferences
                   </Link>
                 )}
-                {canHandoff && conversationId && <button ref={handoffButtonRef} type="button" onClick={() => setHandoffOpen((value) => !value)} className="inline-flex min-h-11 items-center gap-1 text-[10px] font-bold text-neutral-700 underline underline-offset-3 hover:text-brand-pink" aria-expanded={handoffOpen} aria-controls="ai-human-handoff-form"><Headphones size={13} aria-hidden="true" /> Human support</button>}
+                {hasHumanSupport ? (
+                  <button
+                    ref={footerSupportTriggerRef}
+                    type="button"
+                    onClick={openHumanSupport}
+                    className="inline-flex min-h-11 min-w-fit shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-neutral-300 bg-white px-4 text-xs font-extrabold text-neutral-800 hover:border-brand-pink hover:text-brand-pink"
+                    aria-label="Open Human Support"
+                    aria-haspopup="dialog"
+                    aria-expanded={supportOpen}
+                  >
+                    <Headphones size={15} aria-hidden="true" /> Human Support
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
+      <AiHumanSupportDialog
+        open={supportOpen}
+        onOpenChange={setSupportOpen}
+        conversationId={conversationId}
+        onConversationReady={rememberSupportConversation}
+        canRequestHandoff={canHandoff}
+        support={config.support}
+        returnFocusRef={supportTriggerRef}
+        fallbackFocusRef={footerSupportTriggerRef}
+      />
     </Dialog.Root>
   );
 }

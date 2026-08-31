@@ -1,5 +1,10 @@
 import { after, NextRequest, NextResponse } from "next/server";
-import { AiConversationAccessError, requireAiConversation } from "@/lib/ai/conversations";
+import {
+  AiConversationAccessError,
+  discardEmptyAiConversation,
+  openAiConversation,
+  requireAiConversation,
+} from "@/lib/ai/conversations";
 import { aiHandoffInputSchema, createAiHandoff, dispatchAiHandoffWhatsApp, enrichAiHandoffSummary } from "@/lib/ai/handoffs";
 import { getAiRuntimeSettings } from "@/lib/ai/settings.server";
 import { hashClientAddress, resolveAiPrincipal } from "@/lib/ai/security";
@@ -19,7 +24,7 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-  const conversationId = typeof body?.conversationId === "string" ? body.conversationId.trim() : "";
+  const requestedConversationId = typeof body?.conversationId === "string" ? body.conversationId.trim() : "";
   const parsed = aiHandoffInputSchema.safeParse(body ? {
     reason: body.reason,
     topic: body.topic,
@@ -27,7 +32,7 @@ export async function POST(request: NextRequest) {
     contactEmail: body.contactEmail,
     contactPhone: body.contactPhone,
   } : null);
-  if (!conversationId || conversationId.length > 100 || !parsed.success) {
+  if (requestedConversationId.length > 100 || !parsed.success) {
     return NextResponse.json({ error: "Add a brief reason and valid contact details." }, { status: 400 });
   }
 
@@ -41,15 +46,31 @@ export async function POST(request: NextRequest) {
     return withCookie(NextResponse.json({ error: "Too many support requests. Please wait before trying again." }, { status: 429 }), cookie);
   }
 
+  let conversationId = requestedConversationId;
+  let createdConversation = false;
   try {
-    await requireAiConversation(conversationId, principal);
+    if (conversationId) {
+      await requireAiConversation(conversationId, principal);
+    } else {
+      const opened = await openAiConversation({
+        principal,
+        assistantName: runtimeSettings.input.assistantName,
+        welcomeMessage: runtimeSettings.input.welcomeMessage,
+        sourcePage: body?.sourcePage,
+      });
+      conversationId = opened.conversation.id;
+      createdConversation = opened.created;
+    }
     const { handoff, created } = await createAiHandoff(conversationId, parsed.data);
     after(async () => {
       if (created) await enrichAiHandoffSummary(handoff.id).catch(() => undefined);
       await dispatchAiHandoffWhatsApp(handoff.id).catch(() => undefined);
     });
-    return withCookie(NextResponse.json({ id: handoff.id, status: handoff.status, created }), cookie);
+    return withCookie(NextResponse.json({ id: handoff.id, status: handoff.status, created, conversationId }), cookie);
   } catch (error) {
+    if (createdConversation && conversationId) {
+      await discardEmptyAiConversation(conversationId, principal).catch(() => undefined);
+    }
     if (error instanceof AiConversationAccessError) {
       return withCookie(NextResponse.json({ error: "Conversation not found." }, { status: 404 }), cookie);
     }

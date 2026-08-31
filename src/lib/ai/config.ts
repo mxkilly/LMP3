@@ -13,10 +13,27 @@ export type AiCapability = (typeof AI_CAPABILITIES)[number];
 export type AiHumanMode = "ALWAYS_AI" | "WHEN_HUMAN_OFFLINE" | "SCHEDULED";
 export type AiHumanStatus = "ONLINE" | "OFFLINE";
 
+export const DEFAULT_AI_OFFLINE_MESSAGE = "Our style assistant is temporarily unavailable. You can continue shopping or contact LAMPSI support.";
+export const AI_OFFLINE_MESSAGE_MAX_LENGTH = 500;
+const UNSAFE_OFFLINE_MESSAGE_TEXT = /[<>]|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+function isValidAiOfflineMessage(value: string): boolean {
+  return value.length >= 10
+    && value.length <= AI_OFFLINE_MESSAGE_MAX_LENGTH
+    && !UNSAFE_OFFLINE_MESSAGE_TEXT.test(value);
+}
+
+export function normalizeAiOfflineMessage(value: unknown): string {
+  if (typeof value !== "string") return DEFAULT_AI_OFFLINE_MESSAGE;
+  const normalized = value.trim();
+  return isValidAiOfflineMessage(normalized) ? normalized : DEFAULT_AI_OFFLINE_MESSAGE;
+}
+
 export const AI_SETTING_DEFAULTS = {
   ai_enabled: "false",
   ai_assistant_name: "Ava",
   ai_welcome_message: "Hi, I’m Ava, LAMPSI’s AI Style Assistant. Tell me what you’re shopping for or planning to sew, and I’ll help with custom ideas or live LAMPSI catalogue matches.",
+  ai_offline_message: DEFAULT_AI_OFFLINE_MESSAGE,
   ai_personality: "Friendly, knowledgeable fashion stylist. Concise, helpful and confident without being pushy.",
   ai_human_mode: "ALWAYS_AI",
   ai_human_status: "OFFLINE",
@@ -41,6 +58,11 @@ export const aiSettingsInputSchema = z.object({
   enabled: z.boolean(),
   assistantName: z.string().trim().min(2).max(40),
   welcomeMessage: z.string().trim().min(10).max(500),
+  offlineMessage: z.string()
+    .trim()
+    .min(10)
+    .max(AI_OFFLINE_MESSAGE_MAX_LENGTH)
+    .refine((value) => !UNSAFE_OFFLINE_MESSAGE_TEXT.test(value), "Use plain text without HTML, markup, or control characters."),
   personality: z.string().trim().min(10).max(800),
   humanMode: z.enum(["ALWAYS_AI", "WHEN_HUMAN_OFFLINE", "SCHEDULED"]),
   humanStatus: z.enum(["ONLINE", "OFFLINE"]),
@@ -90,6 +112,7 @@ export function aiSettingsToInput(settings: AiSettings): AiSettingsInput {
     enabled: settings.ai_enabled === "true",
     assistantName: settings.ai_assistant_name,
     welcomeMessage: settings.ai_welcome_message,
+    offlineMessage: normalizeAiOfflineMessage(settings.ai_offline_message),
     personality: settings.ai_personality,
     humanMode: (["ALWAYS_AI", "WHEN_HUMAN_OFFLINE", "SCHEDULED"].includes(settings.ai_human_mode)
       ? settings.ai_human_mode
@@ -114,6 +137,7 @@ export function aiInputToEntries(input: AiSettingsInput): ReadonlyArray<readonly
     ["ai_enabled", String(input.enabled)],
     ["ai_assistant_name", input.assistantName],
     ["ai_welcome_message", input.welcomeMessage],
+    ["ai_offline_message", input.offlineMessage],
     ["ai_personality", input.personality],
     ["ai_human_mode", input.humanMode],
     ["ai_human_status", input.humanStatus],

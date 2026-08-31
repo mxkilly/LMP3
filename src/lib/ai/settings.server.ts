@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { normalizeWhatsAppNumber } from "@/lib/phone";
+import { settingBoolean } from "@/lib/publicSettings";
+import { getPublicSettings } from "@/lib/siteSettings.server";
 import {
   AI_SETTING_KEYS,
   aiInputToEntries,
@@ -47,7 +49,16 @@ export async function getAiRuntimeSettings(now = new Date()) {
 }
 
 export async function getAiPublicConfig(now = new Date()) {
-  const { input, aiAvailable, humanOnline } = await getAiRuntimeSettings(now);
+  const [{ input, aiAvailable, humanOnline }, publicSettings] = await Promise.all([
+    getAiRuntimeSettings(now),
+    getPublicSettings(),
+  ]);
+  const contactEmail = publicSettings.contact_email.trim();
+  const supportEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail) ? contactEmail : null;
+  const supportPhone = normalizeWhatsAppNumber(publicSettings.contact_phone);
+  const supportWhatsApp = settingBoolean(publicSettings.support_whatsapp_enabled, true)
+    ? normalizeWhatsAppNumber(publicSettings.contact_whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "")
+    : null;
   const starters = [
     ...(input.capabilities.includes("styling") ? [
       "Help me find a wedding outfit",
@@ -64,6 +75,7 @@ export async function getAiPublicConfig(now = new Date()) {
     available: aiAvailable && isOpenAiConfigured(),
     assistantName: input.assistantName,
     welcomeMessage: input.welcomeMessage,
+    offlineMessage: input.offlineMessage,
     humanOnline,
     humanMode: input.humanMode,
     capabilities: input.capabilities,
@@ -71,6 +83,13 @@ export async function getAiPublicConfig(now = new Date()) {
     disclosure: `${input.assistantName} is LAMPSI’s AI Style Assistant. Product, policy and order answers are checked against LAMPSI systems, but a team member can take over when needed.`,
     imageDisclosure: `Styling images are processed transiently and are not saved by LAMPSI. Customer-visible chat text has a ${input.retentionDays}-day retention target with daily cleanup; unresolved human handoffs are retained until staff resolve them.`,
     starters: starters.length ? starters : ["How can LAMPSI help me today?"],
+    support: {
+      email: supportEmail,
+      phone: supportPhone,
+      whatsapp: supportWhatsApp,
+      hours: publicSettings.contact_hours.trim().slice(0, 160) || null,
+      contactPageUrl: "/contact",
+    },
   };
 }
 

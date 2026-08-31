@@ -1,9 +1,17 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Headphones, X } from "lucide-react";
+import { CheckCircle2, Headphones } from "lucide-react";
 
-export default function AiHandoffForm({ conversationId, onClose }: { conversationId: string; onClose: () => void }) {
+export default function AiHandoffForm({
+  conversationId,
+  onClose,
+  onConversationReady,
+}: {
+  conversationId: string | null;
+  onClose: () => void;
+  onConversationReady: (conversationId: string) => void;
+}) {
   const [submitting, setSubmitting] = useState(false);
   const [complete, setComplete] = useState(false);
   const [error, setError] = useState("");
@@ -23,12 +31,17 @@ export default function AiHandoffForm({ conversationId, onClose }: { conversatio
       const response = await fetch("/api/ai/handoff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId, ...body }),
+        body: JSON.stringify({
+          ...(conversationId ? { conversationId } : {}),
+          sourcePage: window.location.pathname,
+          ...body,
+        }),
       });
+      const payload = await response.json().catch(() => null) as { error?: string; conversationId?: string } | null;
       if (!response.ok) {
-        const payload = await response.json().catch(() => null) as { error?: string } | null;
         throw new Error(payload?.error || "Support could not be requested.");
       }
+      if (payload?.conversationId) onConversationReady(payload.conversationId);
       setComplete(true);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Support could not be requested.");
@@ -39,7 +52,7 @@ export default function AiHandoffForm({ conversationId, onClose }: { conversatio
 
   if (complete) {
     return (
-      <div className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950" role="status">
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950" role="status">
         <CheckCircle2 size={22} aria-hidden="true" />
         <p className="mt-2 text-sm font-extrabold">Your handoff is saved.</p>
         <p className="mt-1 text-xs leading-relaxed">A LAMPSI team member can review the conversation, so you should not need to repeat everything.</p>
@@ -49,13 +62,10 @@ export default function AiHandoffForm({ conversationId, onClose }: { conversatio
   }
 
   return (
-    <form id="ai-human-handoff-form" onSubmit={submit} className="m-3 space-y-3 rounded-xl border border-black/10 bg-amber-50 p-4" aria-label="Request human support">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-extrabold text-neutral-950"><Headphones size={17} aria-hidden="true" /> Request human support</p>
-          <p className="mt-1 text-xs leading-relaxed text-neutral-600">We’ll pass along this conversation. Add only the contact details you want staff to use.</p>
-        </div>
-        <button type="button" onClick={onClose} className="flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-black/5" aria-label="Close human support form"><X size={17} aria-hidden="true" /></button>
+    <form id="ai-human-handoff-form" onSubmit={submit} className="space-y-3 rounded-xl border border-black/10 bg-amber-50 p-4" aria-label="Request human support">
+      <div>
+        <p className="flex items-center gap-2 text-sm font-extrabold text-neutral-950"><Headphones size={17} aria-hidden="true" /> Request human support</p>
+        <p className="mt-1 text-xs leading-relaxed text-neutral-600">We’ll pass along the available conversation details. Add only the contact information you want staff to use.</p>
       </div>
       <label className="block text-xs font-bold text-neutral-800">
         What needs staff attention? <span aria-hidden="true">*</span>

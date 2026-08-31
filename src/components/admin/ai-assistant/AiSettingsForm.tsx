@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Bot, CheckCircle2, Save, ShieldCheck } from "lucide-react";
 import { useAdminNotifications } from "@/components/admin/AdminNotifications";
-import type { AiCapability, AiSettingsInput } from "@/lib/ai/config";
+import { AI_OFFLINE_MESSAGE_MAX_LENGTH, type AiCapability, type AiSettingsInput } from "@/lib/ai/config";
 
 type SettingsPayload = {
   settings: AiSettingsInput;
@@ -91,6 +91,23 @@ function IdentitySection({ settings, errors, change }: { settings: AiSettingsInp
           Welcome message
           <textarea value={settings.welcomeMessage} onChange={(event) => change("welcomeMessage", event.target.value)} maxLength={500} rows={3} className="input-field mt-2 resize-y" aria-invalid={Boolean(errors.welcomeMessage)} aria-describedby={errors.welcomeMessage ? "welcomeMessage-error" : undefined} />
           <FieldError name="welcomeMessage" errors={errors} />
+        </label>
+        <label className="block text-sm font-semibold lg:col-span-2">
+          Offline / unavailable message
+          <textarea
+            value={settings.offlineMessage}
+            onChange={(event) => change("offlineMessage", event.target.value)}
+            maxLength={AI_OFFLINE_MESSAGE_MAX_LENGTH}
+            rows={3}
+            className="input-field mt-2 resize-y"
+            aria-invalid={Boolean(errors.offlineMessage)}
+            aria-describedby={`offlineMessage-help offlineMessage-count${errors.offlineMessage ? " offlineMessage-error" : ""}`}
+          />
+          <span className="mt-1 flex flex-col gap-1 text-xs leading-5 font-normal text-gray-500 sm:flex-row sm:items-start sm:justify-between">
+            <span id="offlineMessage-help">Shown when the AI provider cannot respond. Plain text only; HTML and markup are rejected.</span>
+            <span id="offlineMessage-count" className="shrink-0 tabular-nums">{settings.offlineMessage.length}/{AI_OFFLINE_MESSAGE_MAX_LENGTH}</span>
+          </span>
+          <FieldError name="offlineMessage" errors={errors} />
         </label>
         <label className="block text-sm font-semibold lg:col-span-2">
           Response style

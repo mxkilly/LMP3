@@ -3,12 +3,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import {
+  AI_OFFLINE_MESSAGE_MAX_LENGTH,
   AI_SETTING_DEFAULTS,
+  DEFAULT_AI_OFFLINE_MESSAGE,
   aiSettingsInputSchema,
   aiInputToEntries,
   aiSettingsToInput,
   computeAiAvailability,
   mergeAiSettings,
+  normalizeAiOfflineMessage,
 } from "../src/lib/ai/config.ts";
 import { inspectAiImage } from "../src/lib/ai/imageInspection.ts";
 import { normalizeAiImageBytes } from "../src/lib/ai/imageNormalization.ts";
@@ -45,13 +48,35 @@ test("AI persistence and outbound summaries redact payment grants, credentials, 
 
 test("AI settings default off and round-trip the Admin-configurable identity", () => {
   assert.equal(AI_SETTING_DEFAULTS.ai_enabled, "false");
-  const configured = settings({ enabled: true, assistantName: "Naa", welcomeMessage: "Hello from Naa, your LAMPSI AI stylist." });
+  const configured = settings({
+    enabled: true,
+    assistantName: "Naa",
+    welcomeMessage: "Hello from Naa, your LAMPSI AI stylist.",
+    offlineMessage: "Naa is taking a short break. Human support is still available.",
+  });
   const entries = Object.fromEntries(aiInputToEntries(configured));
   assert.equal(entries.ai_enabled, "true");
   assert.equal(entries.ai_assistant_name, "Naa");
   assert.equal(entries.ai_welcome_message, configured.welcomeMessage);
+  assert.equal(entries.ai_offline_message, configured.offlineMessage);
   assert.equal(aiSettingsToInput(mergeAiSettings(entries)).assistantName, "Naa");
+  assert.equal(aiSettingsToInput(mergeAiSettings(entries)).offlineMessage, configured.offlineMessage);
   assert.equal(aiSettingsInputSchema.safeParse({ ...configured, capabilities: ["styling"] }).success, false);
+});
+
+test("offline message defaults and invalid stored values fail back to safe plain text", () => {
+  assert.equal(AI_SETTING_DEFAULTS.ai_offline_message, DEFAULT_AI_OFFLINE_MESSAGE);
+  assert.equal(normalizeAiOfflineMessage(undefined), DEFAULT_AI_OFFLINE_MESSAGE);
+  assert.equal(normalizeAiOfflineMessage("   "), DEFAULT_AI_OFFLINE_MESSAGE);
+  assert.equal(normalizeAiOfflineMessage("<script>alert('x')</script>"), DEFAULT_AI_OFFLINE_MESSAGE);
+  assert.equal(normalizeAiOfflineMessage("x".repeat(AI_OFFLINE_MESSAGE_MAX_LENGTH + 1)), DEFAULT_AI_OFFLINE_MESSAGE);
+  assert.equal(aiSettingsToInput(mergeAiSettings({ ai_offline_message: "" })).offlineMessage, DEFAULT_AI_OFFLINE_MESSAGE);
+  assert.equal(aiSettingsToInput(mergeAiSettings({ ai_offline_message: "<b>Call us</b>" })).offlineMessage, DEFAULT_AI_OFFLINE_MESSAGE);
+
+  const valid = settings({ offlineMessage: "The AI stylist is offline right now. Human Support can still help." });
+  assert.equal(aiSettingsInputSchema.safeParse(valid).success, true);
+  assert.equal(aiSettingsInputSchema.safeParse({ ...valid, offlineMessage: "<img src=x onerror=alert(1)>" }).success, false);
+  assert.equal(aiSettingsInputSchema.safeParse({ ...valid, offlineMessage: "x".repeat(AI_OFFLINE_MESSAGE_MAX_LENGTH + 1) }).success, false);
 });
 
 test("human availability modes use explicit status and the configured business schedule", () => {
@@ -72,6 +97,27 @@ test("human availability modes use explicit status and the configured business s
   assert.equal(computeAiAvailability({ ...scheduled, enabled: false }).aiAvailable, false);
   const overnight = { ...scheduled, scheduleDays: [6], scheduleStart: "20:00", scheduleEnd: "04:00" };
   assert.deepEqual(computeAiAvailability(overnight, new Date("2026-08-30T02:00:00Z")), { aiAvailable: false, humanOnline: true });
+});
+
+test("Admin offline copy is persisted once and returned as escaped customer-visible text", async () => {
+  const [config, settingsServer, chat, adminUi, customerUi] = await Promise.all([
+    source("src/lib/ai/config.ts"),
+    source("src/lib/ai/settings.server.ts"),
+    source("src/app/api/ai/chat/route.ts"),
+    source("src/components/admin/ai-assistant/AiSettingsForm.tsx"),
+    source("src/components/ai/AiAssistant.tsx"),
+  ]);
+  assert.equal((config.match(/Our style assistant is temporarily unavailable\. You can continue shopping or contact LAMPSI support\./g) ?? []).length, 1);
+  assert.match(config, /ai_offline_message: DEFAULT_AI_OFFLINE_MESSAGE/);
+  assert.match(settingsServer, /offlineMessage: input\.offlineMessage/);
+  assert.equal((chat.match(/runtimeSettings\.input\.offlineMessage/g) ?? []).length, 2);
+  assert.match(adminUi, /Offline \/ unavailable message/);
+  assert.match(adminUi, /AI_OFFLINE_MESSAGE_MAX_LENGTH/);
+  assert.match(adminUi, /Plain text only; HTML and markup are rejected/);
+  assert.match(customerUi, /\{config\.offlineMessage\}/);
+  assert.match(customerUi, /error instanceof AiUnavailableError[\s\S]*error\.message \|\| config\.offlineMessage/);
+  assert.doesNotMatch(customerUi, /dangerouslySetInnerHTML|\.innerHTML\s*=/);
+  assert.doesNotMatch(chat, /Our style assistant is temporarily unavailable/);
 });
 
 test("disabled customer AI endpoints fail closed and enabling requires server provider and retention secrets", async () => {
@@ -253,7 +299,9 @@ test("handoff persistence is durable and one WhatsApp alert is requested without
   assert.match(route, /after\(async \(\) =>/);
   assert.match(route, /if \(created\) await enrichAiHandoffSummary/);
   assert.ok(route.indexOf("enrichAiHandoffSummary") < route.lastIndexOf("dispatchAiHandoffWhatsApp"));
-  assert.match(route, /NextResponse\.json\(\{ id: handoff\.id, status: handoff\.status, created \}\)/);
+  assert.match(route, /NextResponse\.json\(\{ id: handoff\.id, status: handoff\.status, created, conversationId \}\)/);
+  assert.match(route, /openAiConversation\([\s\S]*welcomeMessage: runtimeSettings\.input\.welcomeMessage/);
+  assert.ok(route.lastIndexOf("createAiHandoff") < route.indexOf("after(async () =>"));
   assert.match(migration, /AiHandoff_one_active_per_conversation_key[\s\S]*WHERE "status" IN \('OPEN', 'ASSIGNED'\)/);
 });
 
@@ -282,7 +330,7 @@ test("streamed recommendation controls remain disabled until the server confirms
   ]);
   assert.match(ui, /presentationReady: false/);
   assert.match(ui, /payload\.type === "done"[\s\S]*presentationReady: true/);
-  assert.match(ui, /if \(!streamCompleted\) throw new Error/);
+  assert.match(ui, /if \(!streamCompleted\) throw new AiUnavailableError/);
   assert.match(ui, /Response interrupted:[\s\S]*presentationReady: false/);
   assert.match(ui, /interactionReady=\{!busy && message\.presentationReady\}/);
   assert.match(customCard, /interactionReady = true/);
@@ -291,12 +339,13 @@ test("streamed recommendation controls remain disabled until the server confirms
 });
 
 test("the assistant is confined to the shared public store layout and ships accessible responsive controls", async () => {
-  const [storeLayout, adminLayout, ui] = await Promise.all([
+  const [storeLayout, adminLayout, ui, supportDialog] = await Promise.all([
     source("src/app/(store)/layout.tsx"),
     source("src/app/admin/ai-assistant/layout.tsx"),
     source("src/components/ai/AiAssistant.tsx"),
+    source("src/components/ai/AiHumanSupportDialog.tsx"),
   ]);
-  assert.match(storeLayout, /aiConfig\?\.available && \([\s\S]*<AiAssistant/);
+  assert.match(storeLayout, /aiConfig\?\.enabled && \([\s\S]*<AiAssistant/);
   assert.doesNotMatch(adminLayout, /<AiAssistant\s+config=/);
   assert.match(adminLayout, /requireAdmin\(\)/);
   assert.match(ui, /@radix-ui\/react-dialog/);
@@ -304,6 +353,65 @@ test("the assistant is confined to the shared public store layout and ships acce
   assert.match(ui, /aria-live="polite"/);
   assert.match(ui, /motion-reduce:animate-none/);
   assert.match(ui, /aria-label={`Ask \$\{config\.assistantName\}/);
+  assert.match(supportDialog, /@radix-ui\/react-dialog/);
+  assert.match(supportDialog, /<Dialog\.Title/);
+  assert.match(supportDialog, /<Dialog\.Description/);
+  assert.match(supportDialog, /onCloseAutoFocus/);
+  assert.match(supportDialog, /requestedTarget\?\.isConnected/);
+  assert.match(supportDialog, /fallbackFocusRef\.current/);
+  assert.match(supportDialog, /min-h-11 min-w-11/);
+});
+
+test("Human Support stays usable during provider failure without opening another AI request", async () => {
+  const [ui, supportDialog, handoffForm, handoffRoute, chat, settingsServer] = await Promise.all([
+    source("src/components/ai/AiAssistant.tsx"),
+    source("src/components/ai/AiHumanSupportDialog.tsx"),
+    source("src/components/ai/AiHandoffForm.tsx"),
+    source("src/app/api/ai/handoff/route.ts"),
+    source("src/app/api/ai/chat/route.ts"),
+    source("src/lib/ai/settings.server.ts"),
+  ]);
+
+  assert.match(ui, /if \(!config\.enabled\) return null/);
+  assert.doesNotMatch(ui, /if \(!config\.enabled \|\| !config\.available\) return null/);
+  assert.match(ui, /!config\.available[\s\S]*\{config\.offlineMessage\}[\s\S]*Human Support/);
+  assert.match(ui, /message\.unavailable && hasHumanSupport[\s\S]*Human Support/);
+  assert.match(ui, /disabled=\{!config\.available \|\| busy \|\| historyLoading\}/);
+  assert.match(ui, /className="mt-2 flex min-w-0 flex-col gap-2"/);
+  assert.ok((ui.match(/min-h-11 min-w-fit shrink-0[^"]*whitespace-nowrap/g) ?? []).length >= 3);
+  assert.match(ui, /aria-label="Open Human Support"/);
+  assert.match(ui, /ref=\{footerSupportTriggerRef\}/);
+
+  const openStart = ui.indexOf("function openHumanSupport");
+  const openEnd = ui.indexOf("function rememberSupportConversation");
+  const openHandler = ui.slice(openStart, openEnd);
+  assert.match(openHandler, /setSupportOpen\(true\)/);
+  assert.doesNotMatch(openHandler, /fetch\(|sendMessage|\/api\/ai\/chat|\/api\/ai\/handoff/);
+
+  assert.match(supportDialog, /<AiHandoffForm/);
+  assert.match(supportDialog, /conversationId=\{conversationId\}/);
+  assert.match(supportDialog, /contactPageUrl/);
+  assert.doesNotMatch(supportDialog, /WHATSAPP_PHONE_NUMBER_ID|ai_handoff_whatsapp_recipient/);
+  assert.match(handoffForm, /fetch\("\/api\/ai\/handoff"/);
+  assert.doesNotMatch(handoffForm, /\/api\/ai\/chat|runAiAssistantTurn/);
+  assert.match(handoffRoute, /openAiConversation/);
+  assert.match(handoffRoute, /createAiHandoff/);
+  assert.doesNotMatch(handoffRoute, /runAiAssistantTurn|isOpenAiConfigured/);
+
+  const publicConfig = settingsServer.slice(
+    settingsServer.indexOf("export async function getAiPublicConfig"),
+    settingsServer.indexOf("export type AiSettingsValidationResult"),
+  );
+  assert.match(publicConfig, /contact_email/);
+  assert.match(publicConfig, /contact_phone/);
+  assert.match(publicConfig, /contact_whatsapp/);
+  assert.doesNotMatch(publicConfig, /WHATSAPP_PHONE_NUMBER_ID|ai_handoff_whatsapp_recipient/);
+
+  const runTurn = chat.indexOf("const result = await runAiAssistantTurn");
+  const saveReply = chat.indexOf("await addAssistantMessage", runTurn);
+  const finishUsage = chat.indexOf("await finishAiUsage", saveReply);
+  const finishStream = chat.indexOf('send({ type: "done"', finishUsage);
+  assert.ok(runTurn > -1 && runTurn < saveReply && saveReply < finishUsage && finishUsage < finishStream);
 });
 
 test("rate/cost controls and privacy disclosures match actual behavior", async () => {

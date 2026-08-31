@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
   const runtimeSettings = await getAiRuntimeSettings();
   if (!runtimeSettings.input.enabled) return jsonError("Not found.", 404);
   if (!runtimeSettings.aiAvailable || !isOpenAiConfigured()) {
-    return jsonError("Our style assistant is temporarily unavailable. You can continue shopping or contact LAMPSI support.", 503);
+    return jsonError(runtimeSettings.input.offlineMessage, 503);
   }
 
   const principal = await resolveAiPrincipal(request);
@@ -239,7 +239,7 @@ export async function POST(request: NextRequest) {
           code,
           message: code === "CONVERSATION_NOT_FOUND"
             ? "That conversation is no longer available. Start a new chat."
-            : "Our style assistant is temporarily unavailable. You can continue shopping or contact LAMPSI support.",
+            : runtimeSettings.input.offlineMessage,
         });
       } finally {
         clearTimeout(turnTimeout);
