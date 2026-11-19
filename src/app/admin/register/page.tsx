@@ -60,8 +60,7 @@ export default function AdminRegistrationPage() {
       if (!response.ok) throw new Error(data.error || "Unable to create administrator.");
 
       if (data.isFirstAdmin) {
-        router.push("/admin/dashboard");
-        router.refresh();
+        window.location.replace("/admin/dashboard");
         return;
       }
 

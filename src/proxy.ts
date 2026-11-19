@@ -13,7 +13,16 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-lampsi-pathname", request.nextUrl.pathname);
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const adminPath = request.nextUrl.pathname.replace(/\/+$/, "") || "/admin";
+  if (
+    (adminPath === "/admin" || adminPath.startsWith("/admin/")) &&
+    adminPath !== "/admin/login" &&
+    adminPath !== "/admin/register"
+  ) {
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  }
+  return response;
 }
 
 export const config = {

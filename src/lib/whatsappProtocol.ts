@@ -49,6 +49,96 @@ export function isWhatsAppConfigured(environment: NodeJS.ProcessEnv = process.en
   return Boolean(config.accessToken && config.phoneNumberId);
 }
 
+export function buildOrderTemplateParameters(input: {
+  customerName: string;
+  orderNumber: string;
+  trackingReference: string;
+}): WhatsAppTemplateParameter[] {
+  return [
+    { type: "text", text: input.customerName.slice(0, 100) },
+    { type: "text", text: input.orderNumber.slice(0, 100) },
+    { type: "text", text: input.trackingReference.slice(0, 300) },
+  ];
+}
+
+export function buildAiHandoffTemplateParameters(input: {
+  topic?: string | null;
+  orderReference?: string | null;
+  summary: string;
+  adminUrl: string;
+}): WhatsAppTemplateParameter[] {
+  return [
+    { type: "text", text: (input.topic || "Customer support").slice(0, 100) },
+    { type: "text", text: (input.orderReference || "Not supplied").slice(0, 100) },
+    { type: "text", text: input.summary.slice(0, 500) },
+    { type: "text", text: input.adminUrl.slice(0, 300) },
+  ];
+}
+
+export function getWhatsAppEnvironmentReadiness(
+  environment: NodeJS.ProcessEnv = process.env
+) {
+  const config = getWhatsAppConfig(environment);
+  const orderTemplates = ORDER_WHATSAPP_EVENTS.map((event) => {
+    const variable = EVENT_TEMPLATE_VARIABLES[event];
+    const configuredName = environment[variable]?.trim() || null;
+    return { event, variable, configured: Boolean(configuredName), configuredName };
+  });
+  const aiHandoffName = environment.WHATSAPP_AI_HANDOFF_TEMPLATE_NAME?.trim() || null;
+  const webhookVerifyTokenConfigured = Boolean(environment.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim());
+  const appSecretConfigured = Boolean(environment.WHATSAPP_APP_SECRET?.trim());
+
+  return {
+    accessTokenConfigured: Boolean(config.accessToken),
+    phoneNumberIdConfigured: Boolean(config.phoneNumberId),
+    senderCredentialsConfigured: Boolean(config.accessToken && config.phoneNumberId),
+    businessAccountIdConfigured: Boolean(config.businessAccountId),
+    graphApiVersion: config.apiVersion,
+    language: config.language,
+    orderTemplates,
+    allDedicatedOrderTemplatesConfigured: orderTemplates.every((template) => template.configured),
+    legacyOrderTemplateConfigured: Boolean(environment.WHATSAPP_ORDER_STATUS_TEMPLATE_NAME?.trim()),
+    aiHandoff: {
+      configured: Boolean(aiHandoffName),
+      configuredName: aiHandoffName,
+    },
+    retryWorkerEnabled:
+      environment.AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED?.trim().toLowerCase() === "true",
+    webhook: {
+      verifyTokenConfigured: webhookVerifyTokenConfigured,
+      appSecretConfigured,
+      ready: webhookVerifyTokenConfigured && appSecretConfigured,
+    },
+  };
+}
+
+export function getAiHandoffWhatsAppReadiness(input: {
+  environment?: NodeJS.ProcessEnv;
+  recipientConfigured: boolean;
+  templateApprovalStatus: string;
+}) {
+  const environment = input.environment ?? process.env;
+  const readiness = getWhatsAppEnvironmentReadiness(environment);
+  const issues: string[] = [];
+
+  if (!readiness.senderCredentialsConfigured) {
+    issues.push("Configure the WhatsApp access token and phone number ID.");
+  }
+  if (!readiness.aiHandoff.configured) {
+    issues.push("Configure WHATSAPP_AI_HANDOFF_TEMPLATE_NAME.");
+  } else if (input.templateApprovalStatus !== "APPROVED") {
+    issues.push(`The AI handoff template is not approved by Meta (${input.templateApprovalStatus}).`);
+  }
+  if (!input.recipientConfigured) {
+    issues.push("Add a valid Admin WhatsApp recipient.");
+  }
+  if (!readiness.retryWorkerEnabled) {
+    issues.push("Configure the external retry scheduler before enabling the retry worker.");
+  }
+
+  return { ready: issues.length === 0, issues };
+}
+
 export function templateNameForOrderEvent(event: OrderWhatsAppEvent, environment: NodeJS.ProcessEnv = process.env) {
   return environment[EVENT_TEMPLATE_VARIABLES[event]]?.trim()
     || environment.WHATSAPP_ORDER_STATUS_TEMPLATE_NAME?.trim()

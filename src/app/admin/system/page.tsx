@@ -16,7 +16,15 @@ type Service = {
   readiness?: {
     approvalCheck: string;
     approvedTemplateCount: number;
-    templates: Array<{ variable: string; configured: boolean; approvalStatus: string }>;
+    templates: Array<{ variable: string; configured: boolean; configuredName: string | null; approvalStatus: string }>;
+    senderCredentialsConfigured: boolean;
+    businessAccountIdConfigured: boolean;
+    graphApiVersion: string;
+    language: string;
+    allDedicatedOrderTemplatesConfigured: boolean;
+    retryWorkerEnabled: boolean;
+    webhook: { verifyTokenConfigured: boolean; appSecretConfigured: boolean; ready: boolean };
+    legacyOrderTemplateConfigured: boolean;
   };
 };
 
@@ -76,12 +84,34 @@ export default function SystemStatusPage() {
                   </div>
                   {service.readiness && (
                     <div className="mt-4 border-t pt-3 text-xs">
+                      <dl className="grid gap-2 sm:grid-cols-2">
+                        {[
+                          ["Sender credentials", service.readiness.senderCredentialsConfigured],
+                          ["WhatsApp Business Account ID", service.readiness.businessAccountIdConfigured],
+                          ["All 8 order templates", service.readiness.allDedicatedOrderTemplatesConfigured],
+                          ["AI retry worker", service.readiness.retryWorkerEnabled],
+                          ["Webhook verification", service.readiness.webhook.ready],
+                        ].map(([label, configured]) => (
+                          <div key={String(label)} className="flex items-center justify-between gap-3 rounded bg-gray-50 px-2 py-1.5">
+                            <dt className="text-gray-600">{label}</dt>
+                            <dd className={configured ? "font-bold text-green-700" : "font-bold text-amber-700"}>{configured ? "Configured" : "Not configured"}</dd>
+                          </div>
+                        ))}
+                        <div className="flex items-center justify-between gap-3 rounded bg-gray-50 px-2 py-1.5"><dt className="text-gray-600">Language</dt><dd className="font-mono font-semibold">{service.readiness.language}</dd></div>
+                        <div className="flex items-center justify-between gap-3 rounded bg-gray-50 px-2 py-1.5"><dt className="text-gray-600">Graph API</dt><dd className="font-mono font-semibold">{service.readiness.graphApiVersion}</dd></div>
+                      </dl>
+                      {service.readiness.legacyOrderTemplateConfigured && (
+                        <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-2 font-semibold text-amber-800">Legacy order-status fallback is configured. Fresh Production setup must remove it and use all 8 dedicated templates.</p>
+                      )}
                       <p className="font-bold text-gray-700">Template approval: {service.readiness.approvalCheck.replace(/_/g, " ").toLowerCase()}</p>
                       <p className="mt-1 text-gray-500">{service.readiness.approvedTemplateCount} configured template{service.readiness.approvedTemplateCount === 1 ? " is" : "s are"} verified as approved by Meta.</p>
                       <ul className="mt-3 space-y-1.5" aria-label="WhatsApp template readiness">
-                        {service.readiness.templates.map((template) => template.configured ? (
-                          <li key={template.variable} className="flex items-center justify-between gap-3"><code className="break-all text-[10px] text-gray-600">{template.variable}</code><span className={template.approvalStatus === "APPROVED" ? "font-bold text-green-700" : "font-bold text-amber-700"}>{template.approvalStatus.replace(/_/g, " ")}</span></li>
-                        ) : null)}
+                        {service.readiness.templates.map((template) => (
+                          <li key={template.variable} className="grid gap-1 rounded border border-gray-100 p-2 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-3">
+                            <span><code className="block break-all text-[10px] text-gray-600">{template.variable}</code><span className="mt-0.5 block break-all text-[10px] text-gray-500">{template.configuredName || "No template name configured"}</span></span>
+                            <span className={template.approvalStatus === "APPROVED" ? "font-bold text-green-700" : "font-bold text-amber-700"}>{template.approvalStatus.replace(/_/g, " ")}</span>
+                          </li>
+                        ))}
                       </ul>
                     </div>
                   )}

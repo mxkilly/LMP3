@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { isSafeAdminReturnPath } from "@/lib/adminRouteAccess";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,7 +26,9 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.push("/admin/dashboard");
+      const nextPath = new URL(window.location.href).searchParams.get("next");
+      if (isSafeAdminReturnPath(nextPath)) window.location.replace(nextPath);
+      else window.location.replace("/admin/dashboard");
     } catch {
       setError("Network error");
     } finally {
@@ -47,24 +48,28 @@ export default function AdminLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
+            <label htmlFor="admin-login-email" className="block text-xs font-semibold uppercase tracking-wider mb-1">
               Email
             </label>
             <input
+              id="admin-login-email"
               type="email"
               required
+              autoComplete="email"
               className="input-field"
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
+            <label htmlFor="admin-login-password" className="block text-xs font-semibold uppercase tracking-wider mb-1">
               Password
             </label>
             <input
+              id="admin-login-password"
               type="password"
               required
+              autoComplete="current-password"
               className="input-field"
               value={form.password}
               onChange={(e) =>
@@ -73,7 +78,7 @@ export default function AdminLoginPage() {
             />
           </div>
 
-          {error && <p className="text-brand-red text-sm">{error}</p>}
+          {error && <p role="alert" className="text-brand-red text-sm">{error}</p>}
 
           <button
             type="submit"

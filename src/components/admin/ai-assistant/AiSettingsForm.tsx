@@ -9,7 +9,16 @@ import { AI_OFFLINE_MESSAGE_MAX_LENGTH, type AiCapability, type AiSettingsInput 
 type SettingsPayload = {
   settings: AiSettingsInput;
   provider: { model: string; configured: boolean };
-  whatsapp: { configured: boolean; handoffTemplateConfigured: boolean; retryWorkerConfigured: boolean };
+  whatsapp: {
+    configured: boolean;
+    handoffTemplateConfigured: boolean;
+    templateApprovalStatus: string;
+    handoffTemplateApproved: boolean;
+    retryWorkerConfigured: boolean;
+    recipientConfigured: boolean;
+    ready: boolean;
+    readinessIssues: string[];
+  };
   retentionCleanupConfigured: boolean;
   rateLimitBackend: string;
 };
@@ -61,7 +70,8 @@ function ReadinessPanel({ payload }: { payload: SettingsPayload }) {
   const rows = [
     { label: "OpenAI provider", ready: payload.provider.configured, detail: payload.provider.configured ? `Model: ${payload.provider.model}` : "Server key is not configured" },
     { label: "WhatsApp service", ready: payload.whatsapp.configured, detail: "Optional handoff alerts" },
-    { label: "Handoff template", ready: payload.whatsapp.handoffTemplateConfigured, detail: "Required for WhatsApp handoff alerts" },
+    { label: "Handoff template", ready: payload.whatsapp.handoffTemplateApproved, detail: payload.whatsapp.handoffTemplateConfigured ? `Meta status: ${payload.whatsapp.templateApprovalStatus}` : "Template name is not configured" },
+    { label: "Admin recipient", ready: payload.whatsapp.recipientConfigured, detail: payload.whatsapp.recipientConfigured ? "A valid recipient is saved" : "Add an Admin WhatsApp recipient" },
     { label: "Handoff retry worker", ready: payload.whatsapp.retryWorkerConfigured, detail: payload.whatsapp.retryWorkerConfigured ? "Dedicated urgent-alert retries enabled" : "External scheduler is required" },
     { label: "Retention cleanup", ready: payload.retentionCleanupConfigured, detail: payload.retentionCleanupConfigured ? "Secured daily schedule" : "CRON_SECRET is required before enabling" },
     { label: "Rate limiting", ready: payload.rateLimitBackend === "Upstash Redis", detail: payload.rateLimitBackend },
@@ -215,7 +225,7 @@ function ControlsSection({ settings, errors, change, capabilities }: { settings:
   );
 }
 
-function HandoffSection({ settings, errors, change, whatsappReady }: { settings: AiSettingsInput; errors: FieldErrors; change: ChangeSetting; whatsappReady: boolean }) {
+function HandoffSection({ settings, errors, change, whatsappReady, readinessIssues }: { settings: AiSettingsInput; errors: FieldErrors; change: ChangeSetting; whatsappReady: boolean; readinessIssues: string[] }) {
   return (
     <SettingsSection title="WhatsApp handoff alerts" description="Optionally notify one administrator through the existing WhatsApp Business integration when a customer asks for a person.">
       <label className="flex cursor-pointer items-start justify-between gap-4 border border-gray-200 bg-gray-50 p-4">
@@ -223,7 +233,12 @@ function HandoffSection({ settings, errors, change, whatsappReady }: { settings:
         <input type="checkbox" checked={settings.handoffWhatsAppEnabled} onChange={(event) => change("handoffWhatsAppEnabled", event.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-brand-black" />
       </label>
       <FieldError name="handoffWhatsAppEnabled" errors={errors} />
-      {!whatsappReady ? <p className="mt-3 flex items-start gap-2 text-xs font-semibold text-amber-800"><AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> WhatsApp delivery is not fully configured on the server.</p> : null}
+      {!whatsappReady ? (
+        <div className="mt-3 flex items-start gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div><p className="font-bold">WhatsApp handoff alerts are not ready:</p><ul className="mt-1 list-disc space-y-1 pl-4">{readinessIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>
+        </div>
+      ) : null}
       <label className="mt-5 block max-w-lg text-sm font-semibold">
         Admin WhatsApp recipient
         <input type="tel" inputMode="tel" autoComplete="tel" value={settings.handoffWhatsAppRecipient} onChange={(event) => change("handoffWhatsAppRecipient", event.target.value)} maxLength={30} className="input-field mt-2" placeholder="233XXXXXXXXX" aria-describedby="handoff-recipient-help" />
@@ -332,7 +347,7 @@ export default function AiSettingsForm({ capabilities }: { capabilities: AiCapab
         <IdentitySection settings={payload.settings} errors={fieldErrors} change={change} />
         <AvailabilitySection settings={payload.settings} errors={fieldErrors} change={change} />
         <ControlsSection settings={payload.settings} errors={fieldErrors} change={change} capabilities={capabilities} />
-        <HandoffSection settings={payload.settings} errors={fieldErrors} change={change} whatsappReady={payload.whatsapp.configured && payload.whatsapp.handoffTemplateConfigured && payload.whatsapp.retryWorkerConfigured} />
+        <HandoffSection settings={payload.settings} errors={fieldErrors} change={change} whatsappReady={payload.whatsapp.ready} readinessIssues={payload.whatsapp.readinessIssues} />
       </fieldset>
       <div className="sticky bottom-3 z-10 flex flex-col gap-3 border border-gray-300 bg-white/95 p-4 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-2 text-xs leading-5 text-gray-500"><ShieldCheck size={16} className="shrink-0" aria-hidden="true" /> Secret keys and protected model instructions remain server-side.</p>

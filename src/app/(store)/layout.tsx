@@ -5,6 +5,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import MobileNav from "@/components/layout/MobileNav";
 import SupportWidget from "@/components/layout/SupportWidget";
+import BackToTop from "@/components/layout/BackToTop";
 import AdSection from "@/components/home/AdSection";
 import TrustBadges from "@/components/home/TrustBadges";
 import CartNotificationGlobal from "@/components/ui/CartNotificationGlobal";
@@ -69,6 +70,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           }}
         />
       )}
+      <BackToTop />
       <CartNotificationGlobal />
     </div>
   );

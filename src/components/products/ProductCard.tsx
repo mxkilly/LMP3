@@ -150,6 +150,10 @@ export default function ProductCard({
   const primaryImage = product.images[0];
   const alternateImage = product.images[1];
   const hasStock = product.variants.some((variant) => variant.stock > 0);
+  const directVariant = useMemo(
+    () => resolveDirectQuickAddVariant(product.variants),
+    [product.variants]
+  );
 
   function addExactVariant(variant: ProductVariant) {
     if (addingVariantId || variant.stock <= 0) return;
@@ -224,29 +228,42 @@ export default function ProductCard({
           <QuickAddPanel product={product} selectedColor={selectedColor} setSelectedColor={setSelectedColor} addingVariantId={addingVariantId} onAdd={addExactVariant} />
         </div>
 
-        <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-          <Dialog.Trigger asChild>
-            <button
-              type="button"
-              disabled={!hasStock}
-              className="quick-add-touch absolute inset-x-2 bottom-2 z-10 min-h-11 rounded-sm bg-white/95 px-3 text-[10px] font-black uppercase tracking-[0.16em] text-brand-black shadow-sm disabled:text-gray-400"
-            >
-              {hasStock ? "Quick Add" : "Out of Stock"}
-            </button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="store-dialog-overlay fixed inset-0 z-[210] bg-black/55" />
-            <Dialog.Content className="store-dialog-content fixed inset-x-0 bottom-0 z-[211] max-h-[82vh] overflow-y-auto rounded-t-2xl bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl focus:outline-none">
-              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-300" aria-hidden="true" />
-              <Dialog.Title className="pr-12 text-lg font-black uppercase tracking-tight">Add to Bag</Dialog.Title>
-              <Dialog.Description className="mb-5 mt-1 text-sm text-gray-500">{product.name}</Dialog.Description>
-              <Dialog.Close className="absolute right-3 top-4 flex h-11 w-11 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100" aria-label="Close quick add">
-                <X size={20} />
-              </Dialog.Close>
-              <QuickAddPanel product={product} selectedColor={selectedColor} setSelectedColor={setSelectedColor} addingVariantId={addingVariantId} onAdd={addExactVariant} />
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+        {directVariant ? (
+          <button
+            type="button"
+            onClick={() => addExactVariant(directVariant)}
+            disabled={addingVariantId !== null}
+            aria-label={`Add ${product.name} to bag`}
+            className="quick-add-touch absolute bottom-2 right-2 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-brand-black shadow-sm transition-[transform,box-shadow] active:scale-95 disabled:cursor-wait disabled:text-gray-400"
+          >
+            <ShoppingBag size={17} aria-hidden="true" />
+          </button>
+        ) : (
+          <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+            <Dialog.Trigger asChild>
+              <button
+                type="button"
+                disabled={!hasStock}
+                aria-label={hasStock ? `Choose options for ${product.name}` : `${product.name} is out of stock`}
+                className="quick-add-touch absolute bottom-2 right-2 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-brand-black shadow-sm transition-[transform,box-shadow] active:scale-95 disabled:cursor-not-allowed disabled:text-gray-400"
+              >
+                <ShoppingBag size={17} aria-hidden="true" />
+              </button>
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay className="store-dialog-overlay fixed inset-0 z-[210] bg-black/55" />
+              <Dialog.Content className="store-dialog-content fixed inset-x-0 bottom-0 z-[211] max-h-[82vh] overflow-y-auto rounded-t-2xl bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl focus:outline-none">
+                <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-300" aria-hidden="true" />
+                <Dialog.Title className="pr-12 text-lg font-black uppercase tracking-tight">Add to Bag</Dialog.Title>
+                <Dialog.Description className="mb-5 mt-1 text-sm text-gray-500">{product.name}</Dialog.Description>
+                <Dialog.Close className="absolute right-3 top-4 flex h-11 w-11 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100" aria-label="Close quick add">
+                  <X size={20} />
+                </Dialog.Close>
+                <QuickAddPanel product={product} selectedColor={selectedColor} setSelectedColor={setSelectedColor} addingVariantId={addingVariantId} onAdd={addExactVariant} />
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+        )}
       </div>
 
       <div className="mt-3 flex min-w-0 flex-col gap-1 px-0.5 pb-2">

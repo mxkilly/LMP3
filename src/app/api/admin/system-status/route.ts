@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getWhatsAppTemplateReadiness } from "@/lib/whatsapp";
+import { getWhatsAppEnvironmentReadiness } from "@/lib/whatsappProtocol";
 
 function all(...names: string[]): boolean {
   return names.every((name) => Boolean(process.env[name]?.trim()));
@@ -10,18 +11,9 @@ function one(...names: string[]): boolean {
   return names.some((name) => Boolean(process.env[name]?.trim()));
 }
 
-const WHATSAPP_TEMPLATE_VARIABLES = [
+const OPTIONAL_WHATSAPP_TEMPLATE_VARIABLES = [
   "WHATSAPP_OPT_IN_TEMPLATE_NAME",
   "WHATSAPP_DROP_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_STATUS_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_PLACED_TEMPLATE_NAME",
-  "WHATSAPP_PAYMENT_CONFIRMED_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_CONFIRMED_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_PROCESSING_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_SHIPPED_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_DELIVERED_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_CANCELLED_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_REFUNDED_TEMPLATE_NAME",
 ] as const;
 
 export async function GET() {
@@ -29,11 +21,24 @@ export async function GET() {
   if (!auth.ok) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const whatsappReadiness = await getWhatsAppTemplateReadiness();
+  const whatsappEnvironment = getWhatsAppEnvironmentReadiness();
   const approvalStatuses = new Map(whatsappReadiness.templates.map((template) => [template.name, template.status]));
-  const whatsappTemplates = WHATSAPP_TEMPLATE_VARIABLES.map((variable) => {
-    const configuredName = process.env[variable]?.trim();
-    return { variable, configured: Boolean(configuredName), approvalStatus: configuredName ? approvalStatuses.get(configuredName) || "UNVERIFIED" : "NOT_CONFIGURED" };
+  const orderTemplates = whatsappEnvironment.orderTemplates.map((template) => ({
+    ...template,
+    approvalStatus: template.configuredName ? approvalStatuses.get(template.configuredName) || "UNVERIFIED" : "NOT_CONFIGURED",
+  }));
+  const optionalTemplates = OPTIONAL_WHATSAPP_TEMPLATE_VARIABLES.map((variable) => {
+    const configuredName = process.env[variable]?.trim() || null;
+    return { variable, configured: Boolean(configuredName), configuredName, approvalStatus: configuredName ? approvalStatuses.get(configuredName) || "UNVERIFIED" : "NOT_CONFIGURED" };
   });
+  const aiHandoff = {
+    ...whatsappEnvironment.aiHandoff,
+    variable: "WHATSAPP_AI_HANDOFF_TEMPLATE_NAME",
+    approvalStatus: whatsappEnvironment.aiHandoff.configuredName
+      ? approvalStatuses.get(whatsappEnvironment.aiHandoff.configuredName) || "UNVERIFIED"
+      : "NOT_CONFIGURED",
+  };
+  const whatsappTemplates = [...orderTemplates, aiHandoff, ...optionalTemplates];
   const approvedTemplateCount = whatsappTemplates.filter((template) => template.approvalStatus === "APPROVED").length;
   const configuredWhatsAppTemplates = whatsappTemplates.filter((template) => template.configured);
 
@@ -81,7 +86,7 @@ export async function GET() {
     {
       id: "whatsapp",
       name: "WhatsApp Cloud API",
-      configured: all("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"),
+      configured: whatsappEnvironment.senderCredentialsConfigured,
       ready: whatsappReadiness.approvalCheck === "VERIFIED" && configuredWhatsAppTemplates.length > 0 && configuredWhatsAppTemplates.every((template) => template.approvalStatus === "APPROVED"),
       required: false,
       variables: [
@@ -90,13 +95,26 @@ export async function GET() {
         "WHATSAPP_BUSINESS_ACCOUNT_ID",
         "WHATSAPP_GRAPH_API_VERSION",
         "WHATSAPP_TEMPLATE_LANGUAGE",
-        ...WHATSAPP_TEMPLATE_VARIABLES,
+        ...orderTemplates.map((template) => template.variable),
+        "WHATSAPP_AI_HANDOFF_TEMPLATE_NAME",
+        "AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED",
+        "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
+        "WHATSAPP_APP_SECRET",
+        ...OPTIONAL_WHATSAPP_TEMPLATE_VARIABLES,
       ],
       purpose: "Opt-in marketing templates and duplicate-safe transactional order updates",
       readiness: {
         approvalCheck: whatsappReadiness.approvalCheck,
         approvedTemplateCount,
         templates: whatsappTemplates,
+        senderCredentialsConfigured: whatsappEnvironment.senderCredentialsConfigured,
+        businessAccountIdConfigured: whatsappEnvironment.businessAccountIdConfigured,
+        graphApiVersion: whatsappEnvironment.graphApiVersion,
+        language: whatsappEnvironment.language,
+        allDedicatedOrderTemplatesConfigured: whatsappEnvironment.allDedicatedOrderTemplatesConfigured,
+        retryWorkerEnabled: whatsappEnvironment.retryWorkerEnabled,
+        webhook: whatsappEnvironment.webhook,
+        legacyOrderTemplateConfigured: whatsappEnvironment.legacyOrderTemplateConfigured,
       },
     },
     {

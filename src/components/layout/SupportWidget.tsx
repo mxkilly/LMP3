@@ -75,7 +75,10 @@ export default function SupportWidget() {
   }
 
   return (
-    <div className="fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2 lg:bottom-6">
+    <div
+      className="peer fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2 lg:bottom-6"
+      data-floating-control-open={open}
+    >
       <AnimatePresence>
         {open && (
           <motion.div

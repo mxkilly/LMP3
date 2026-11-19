@@ -98,6 +98,7 @@ export interface CartNotification {
 
 interface CartContextValue {
   items: LocalCartItem[];
+  hydrated: boolean;
   addItem: (item: LocalCartItem, notification?: CartNotification) => void;
   removeItem: (productId: string, variantId?: string) => void;
   updateQty: (productId: string, quantity: number, variantId?: string) => void;
@@ -111,6 +112,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, { items: [] });
+  const [hydrated, setHydrated] = useState(false);
   const [notification, setNotification] = useState<CartNotification | null>(null);
   const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -118,14 +120,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const stored = localStorage.getItem("lampsi_cart");
       if (stored) {
-        dispatch({ type: "HYDRATE", payload: JSON.parse(stored) });
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) dispatch({ type: "HYDRATE", payload: parsed });
       }
-    } catch {}
+    } catch {
+      // Ignore malformed client storage and retain a usable empty cart.
+    } finally {
+      setHydrated(true);
+    }
   }, []);
 
   useEffect(() => {
+    if (!hydrated) return;
     localStorage.setItem("lampsi_cart", JSON.stringify(state.items));
-  }, [state.items]);
+  }, [hydrated, state.items]);
 
   useEffect(() => () => {
     if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
@@ -146,6 +154,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     <CartContext.Provider
       value={{
         items: state.items,
+        hydrated,
         addItem,
         removeItem: (productId, variantId) =>
           dispatch({ type: "REMOVE_ITEM", payload: { productId, variantId } }),

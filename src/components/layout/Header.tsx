@@ -4,14 +4,88 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Search, ShoppingBag, Heart, User, Menu, X, ChevronDown } from "lucide-react";
+import {
+  Search,
+  ShoppingBag,
+  Heart,
+  User,
+  Menu,
+  X,
+  ChevronDown,
+  Package,
+  Pencil,
+  MapPin,
+  LogOut,
+} from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import SearchOverlay from "@/components/layout/SearchOverlay";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
+import { formatPrice } from "@/lib/utils";
+import { cartPreviewState, customerFirstName } from "@/lib/storefrontPreview";
 import type { StorefrontNavigationItem } from "@/lib/storefrontNavigation";
 
 const primaryNavigationClass = "flex min-w-0 items-center gap-0";
+
+type HeaderPreview = "account" | "cart";
+
+interface HeaderCustomer {
+  id: string;
+  name: string;
+  email: string;
+}
+
+function DesktopActionPreview({
+  id,
+  label,
+  open,
+  onOpenChange,
+  trigger,
+  children,
+  panelClassName,
+}: {
+  id: HeaderPreview;
+  label: string;
+  open: HeaderPreview | null;
+  onOpenChange: (preview: HeaderPreview | null) => void;
+  trigger: React.ReactNode;
+  children: React.ReactNode;
+  panelClassName: string;
+}) {
+  const expanded = open === id;
+
+  return (
+    <div
+      className="relative hidden lg:block"
+      data-header-preview={id}
+      onPointerEnter={() => onOpenChange(id)}
+      onPointerLeave={() => onOpenChange(null)}
+      onFocusCapture={() => onOpenChange(id)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onOpenChange(null);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          onOpenChange(null);
+          event.currentTarget.querySelector<HTMLElement>("[data-preview-trigger]")?.focus();
+        }
+      }}
+    >
+      {trigger}
+      {expanded && (
+        <div className="absolute right-0 top-full pt-2">
+          <section
+            id={`${id}-preview-panel`}
+            aria-label={label}
+            className={`overflow-hidden rounded-lg border border-black/10 bg-white text-brand-black shadow-[0_12px_35px_rgba(0,0,0,0.18)] ${panelClassName}`}
+          >
+            {children}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function NavigationBranch({ category }: { category: StorefrontNavigationItem }) {
   return (
@@ -107,7 +181,9 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
   const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
   const [scrolled, setScrolled]       = useState(false);
   const [searchOpen, setSearchOpen]   = useState(false);
-  const { totalItems }                = useCart();
+  const [activePreview, setActivePreview] = useState<HeaderPreview | null>(null);
+  const [customer, setCustomer] = useState<HeaderCustomer | null | undefined>(undefined);
+  const { items, totalItems, hydrated } = useCart();
   const { count: wishlistCount }      = useWishlist();
   const headerRef = useRef<HTMLElement>(null);
   const settings = usePublicSettings();
@@ -120,10 +196,54 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
+      .then((response) => response.ok ? response.json() : { user: null })
+      .then(({ user }) => setCustomer(user ?? null))
+      .catch((error) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setCustomer(null);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!activePreview) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.closest(`[data-header-preview="${activePreview}"]`)) {
+        setActivePreview(null);
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
+  }, [activePreview]);
+
+  async function signOutCustomer() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setCustomer(null);
+    setActivePreview(null);
+    window.location.replace("/");
+  }
+
   function closeMobileMenu() {
     setMobileOpen(false);
     setExpandedCategoryId(null);
   }
+
+  const bagState = cartPreviewState(hydrated, items);
+  const bagSubtotal = items.reduce(
+    (sum, item) => sum + Number(item.unitPrice ?? 0) * item.quantity,
+    0
+  );
+  const customerName = customerFirstName(customer ?? null);
+
+  const cartBadge = totalItems > 0 && (
+    <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-pink text-[10px] font-bold text-white">
+      {totalItems > 9 ? "9+" : totalItems}
+    </span>
+  );
 
   return (
     <Dialog.Root
@@ -186,18 +306,130 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
               )}
             </Link>
 
-            <Link href="/account" className="hidden sm:block p-2.5 hover:text-brand-pink transition-colors" aria-label="Account">
-              <User size={20} />
+            <Link href="/account" className="hidden p-2.5 transition-colors hover:text-brand-pink sm:block lg:hidden" aria-label="Account">
+              <User size={20} aria-hidden="true" />
             </Link>
 
-            <Link href="/cart" className="relative p-2.5 hover:text-brand-pink transition-colors" aria-label="Cart">
-              <ShoppingBag size={20} />
-              {totalItems > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-pink text-[10px] font-bold">
-                  {totalItems > 9 ? "9+" : totalItems}
-                </span>
+            <DesktopActionPreview
+              id="account"
+              label="Customer account"
+              open={activePreview}
+              onOpenChange={setActivePreview}
+              panelClassName="w-[22rem]"
+              trigger={(
+                <Link
+                  href="/account"
+                  data-preview-trigger
+                  className="block p-2.5 transition-colors hover:text-brand-pink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+                  aria-label="Account"
+                  aria-expanded={activePreview === "account"}
+                  aria-controls="account-preview-panel"
+                >
+                  <User size={20} aria-hidden="true" />
+                </Link>
               )}
+            >
+              <div className="border-b border-gray-100 p-5">
+                {customer === undefined ? (
+                  <p className="text-sm text-gray-500" role="status">Checking your account…</p>
+                ) : customer ? (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">Welcome back</p>
+                    <p className="mt-1 text-lg font-black">{customerName || "Customer"}</p>
+                    <p className="mt-0.5 truncate text-xs text-gray-500">{customer.email}</p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-sm font-black uppercase tracking-tight">Log In / Sign Up</p>
+                    <p className="mt-1 text-xs leading-relaxed text-gray-500">Sign in to track orders and manage your account.</p>
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <Link href="/auth/login" className="flex min-h-11 items-center justify-center rounded-full bg-brand-black px-4 text-xs font-bold text-white transition-colors hover:bg-brand-pink">Sign In</Link>
+                      <Link href="/auth/register" className="flex min-h-11 items-center justify-center rounded-full border border-gray-300 px-4 text-xs font-bold transition-colors hover:border-brand-black">Create Account</Link>
+                    </div>
+                    <p className="mt-3 text-[10px] leading-relaxed text-gray-500">
+                      By continuing, you agree to our <Link href="/privacy-policy" className="font-semibold underline">Privacy Policy</Link> and <Link href="/terms" className="font-semibold underline">Terms of Service</Link>.
+                    </p>
+                  </div>
+                )}
+              </div>
+              <nav aria-label="Account shortcuts" className="p-2">
+                {[
+                  { href: "/account", label: "Account", icon: User },
+                  { href: "/account/orders", label: "My Orders", icon: Package },
+                  { href: "/account/profile", label: "My Info", icon: Pencil },
+                  { href: "/account/addresses", label: "Addresses", icon: MapPin },
+                  { href: "/wishlist", label: "Wishlist", icon: Heart },
+                ].map(({ href, label, icon: Icon }) => (
+                  <Link key={href} href={href} className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black">
+                    <Icon size={17} className="text-gray-500" aria-hidden="true" />
+                    {label}
+                  </Link>
+                ))}
+                {customer && (
+                  <button type="button" onClick={signOutCustomer} className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-medium text-brand-red transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red">
+                    <LogOut size={17} aria-hidden="true" /> Sign Out
+                  </button>
+                )}
+              </nav>
+            </DesktopActionPreview>
+
+            <Link href="/cart" className="relative p-2.5 transition-colors hover:text-brand-pink lg:hidden" aria-label="Cart">
+              <ShoppingBag size={20} aria-hidden="true" />
+              {cartBadge}
             </Link>
+
+            <DesktopActionPreview
+              id="cart"
+              label="Bag preview"
+              open={activePreview}
+              onOpenChange={setActivePreview}
+              panelClassName="w-[24rem]"
+              trigger={(
+                <Link
+                  href="/cart"
+                  data-preview-trigger
+                  className="relative block p-2.5 transition-colors hover:text-brand-pink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+                  aria-label="Cart"
+                  aria-expanded={activePreview === "cart"}
+                  aria-controls="cart-preview-panel"
+                >
+                  <ShoppingBag size={20} aria-hidden="true" />
+                  {cartBadge}
+                </Link>
+              )}
+            >
+              {bagState === "loading" ? (
+                <p className="p-5 text-sm text-gray-500" role="status">Loading your bag…</p>
+              ) : bagState === "empty" ? (
+                <div className="p-5">
+                  <p className="text-base font-black">Your bag is empty.</p>
+                  <p className="mt-2 text-xs text-gray-600">Have an account? Sign in to view your bag</p>
+                  <div className="mt-5 grid grid-cols-2 gap-2">
+                    <Link href="/shop" className="flex min-h-11 items-center justify-center rounded-full bg-brand-black px-4 text-xs font-bold text-white transition-colors hover:bg-brand-pink">Start Shopping</Link>
+                    <Link href="/auth/login" className="flex min-h-11 items-center justify-center rounded-full border border-gray-300 px-4 text-xs font-bold transition-colors hover:border-brand-black">Sign In</Link>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+                    <p className="text-sm font-black uppercase tracking-tight">Your Bag</p>
+                    <span className="text-xs text-gray-500">{totalItems} {totalItems === 1 ? "item" : "items"}</span>
+                  </div>
+                  <ul className="max-h-64 divide-y divide-gray-100 overflow-y-auto px-5">
+                    {items.slice(0, 4).map((item) => (
+                      <li key={`${item.productId}:${item.variantId ?? "default"}`} className="py-3">
+                        <p className="truncate text-sm font-semibold">{item.name}</p>
+                        <p className="mt-0.5 text-xs text-gray-500">Qty {item.quantity}{item.size ? ` · ${item.size}` : ""}{item.color ? ` · ${item.color}` : ""}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="border-t border-gray-100 p-5">
+                    <div className="mb-4 flex items-center justify-between text-sm"><span className="text-gray-600">Subtotal</span><strong>{formatPrice(bagSubtotal)}</strong></div>
+                    <Link href="/cart" className="flex min-h-11 items-center justify-center rounded-full bg-brand-black px-5 text-xs font-bold text-white transition-colors hover:bg-brand-pink">View Bag</Link>
+                  </div>
+                </div>
+              )}
+            </DesktopActionPreview>
           </div>
         </div>
       </div>

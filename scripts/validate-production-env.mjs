@@ -88,10 +88,7 @@ if (present("RESEND_API_KEY") || present("FROM_EMAIL") || present("ADMIN_EMAIL")
 }
 
 const whatsappCredentials = ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"];
-const whatsappTemplates = [
-  "WHATSAPP_OPT_IN_TEMPLATE_NAME",
-  "WHATSAPP_DROP_TEMPLATE_NAME",
-  "WHATSAPP_ORDER_STATUS_TEMPLATE_NAME",
+const dedicatedOrderTemplateVariables = [
   "WHATSAPP_ORDER_PLACED_TEMPLATE_NAME",
   "WHATSAPP_PAYMENT_CONFIRMED_TEMPLATE_NAME",
   "WHATSAPP_ORDER_CONFIRMED_TEMPLATE_NAME",
@@ -100,6 +97,11 @@ const whatsappTemplates = [
   "WHATSAPP_ORDER_DELIVERED_TEMPLATE_NAME",
   "WHATSAPP_ORDER_CANCELLED_TEMPLATE_NAME",
   "WHATSAPP_ORDER_REFUNDED_TEMPLATE_NAME",
+];
+const whatsappTemplates = [
+  "WHATSAPP_OPT_IN_TEMPLATE_NAME",
+  "WHATSAPP_DROP_TEMPLATE_NAME",
+  ...dedicatedOrderTemplateVariables,
   "WHATSAPP_AI_HANDOFF_TEMPLATE_NAME",
 ];
 const configuredWhatsAppCredentials = whatsappCredentials.filter(present);
@@ -113,8 +115,35 @@ if (configuredWhatsAppCredentials.length === 1) {
 } else if (configuredWhatsAppTemplates.length === 0) {
   warnings.push("WhatsApp Cloud API credentials are configured, but no template names are set; automated messages remain disabled.");
 }
+const configuredDedicatedOrderTemplates = dedicatedOrderTemplateVariables.filter(present);
+if (configuredDedicatedOrderTemplates.length > 0 && configuredDedicatedOrderTemplates.length !== dedicatedOrderTemplateVariables.length) {
+  const missing = dedicatedOrderTemplateVariables.filter((name) => !present(name));
+  errors.push(`WhatsApp automated order notifications require all eight dedicated order template variables. Missing: ${missing.join(", ")}.`);
+}
+if (present("WHATSAPP_ORDER_STATUS_TEMPLATE_NAME")) {
+  errors.push("Remove WHATSAPP_ORDER_STATUS_TEMPLATE_NAME. Fresh Production configuration must use all eight dedicated order template variables without the legacy fallback.");
+}
 if (configuredWhatsAppCredentials.length === 2 && !present("WHATSAPP_BUSINESS_ACCOUNT_ID")) {
   warnings.push("WHATSAPP_BUSINESS_ACCOUNT_ID is missing; Admin can show configured templates but cannot verify Meta approval status.");
+}
+
+requirePair("WHATSAPP_WEBHOOK_VERIFY_TOKEN", "WHATSAPP_APP_SECRET", "WhatsApp webhook verification");
+
+for (const publicSecret of [
+  "NEXT_PUBLIC_WHATSAPP_ACCESS_TOKEN",
+  "NEXT_PUBLIC_WHATSAPP_PHONE_NUMBER_ID",
+  "NEXT_PUBLIC_WHATSAPP_BUSINESS_ACCOUNT_ID",
+  "NEXT_PUBLIC_WHATSAPP_WEBHOOK_VERIFY_TOKEN",
+  "NEXT_PUBLIC_WHATSAPP_APP_SECRET",
+]) {
+  if (present(publicSecret)) errors.push(`Remove ${publicSecret}. WhatsApp Cloud API credentials and webhook secrets must remain server-only.`);
+}
+
+if (present("WHATSAPP_GRAPH_API_VERSION") && !/^v\d+\.\d+$/.test(process.env.WHATSAPP_GRAPH_API_VERSION.trim())) {
+  errors.push("WHATSAPP_GRAPH_API_VERSION must use Meta's vNN.N format, for example v23.0.");
+}
+if (present("WHATSAPP_TEMPLATE_LANGUAGE") && !/^[a-z]{2}(?:_[A-Z]{2})?$/.test(process.env.WHATSAPP_TEMPLATE_LANGUAGE.trim())) {
+  errors.push("WHATSAPP_TEMPLATE_LANGUAGE must use a Meta locale code such as en_US.");
 }
 if (present("WHATSAPP_AI_HANDOFF_TEMPLATE_NAME") && process.env.AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED?.trim().toLowerCase() !== "true") {
   warnings.push("AI handoff WhatsApp alerts remain disabled until a dedicated external retry scheduler is configured and AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED=true.");

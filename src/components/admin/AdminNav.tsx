@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -96,13 +96,12 @@ function NavigationPanel({ pathname, onNavigate, onLogout }: {
 
 export default function AdminNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   async function handleLogout() {
     await fetch("/api/admin/logout", { method: "POST" });
     setMobileOpen(false);
-    router.push("/admin/login");
+    window.location.replace("/admin/login");
   }
 
   return (

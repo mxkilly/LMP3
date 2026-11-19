@@ -55,6 +55,7 @@ export default function Footer() {
   const showSocial = settingBoolean(settings.footer_show_social, true);
   const logo = settings.logo_dark_url || settings.logo_url || "/brand/lampsi-logo.png";
   const mark = settings.favicon_url || "/brand/lampsi-mark.png";
+  const legalIdentity = settings.legal_business_name || settings.site_name;
 
   return (
     <footer className="bg-brand-black text-white">
@@ -120,7 +121,7 @@ export default function Footer() {
               <CashBadge />
             </div>
           )}
-          <p className="ml-auto text-[10px] text-gray-500">© {new Date().getFullYear()} {settings.site_name}. All rights reserved.</p>
+          <p className="ml-auto text-[10px] text-gray-500">© {new Date().getFullYear()} {legalIdentity}. All Rights Reserved.</p>
         </div>
       </div>
     </footer>

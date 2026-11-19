@@ -9,6 +9,7 @@ import { redactAiNotificationText, redactCustomerMessage } from "@/lib/ai/securi
 import { normalizeWhatsAppNumber } from "@/lib/phone";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { sendWhatsAppTemplate } from "@/lib/whatsapp";
+import { buildAiHandoffTemplateParameters } from "@/lib/whatsappProtocol";
 
 export const aiHandoffInputSchema = z.object({
   reason: z.string().trim().min(5).max(500),
@@ -196,12 +197,12 @@ export async function dispatchAiHandoffWhatsApp(handoffId: string) {
   const result = await sendWhatsAppTemplate({
     to: recipient,
     templateName,
-    parameters: [
-      { type: "text", text: (handoff.topic || "Customer support").slice(0, 100) },
-      { type: "text", text: (handoff.order?.orderNumber || "Not supplied").slice(0, 100) },
-      { type: "text", text: redactAiNotificationText(handoff.summary).slice(0, 500) },
-      { type: "text", text: adminUrl.slice(0, 300) },
-    ],
+    parameters: buildAiHandoffTemplateParameters({
+      topic: handoff.topic,
+      orderReference: handoff.order?.orderNumber,
+      summary: redactAiNotificationText(handoff.summary),
+      adminUrl,
+    }),
   });
   if (result.ok) {
     await prisma.whatsAppDispatch.update({ where: { id: dispatch.id }, data: { status: "SENT", providerMessageId: result.messageId, sentAt: new Date(), processingAt: null, nextRetryAt: null } });

@@ -5,6 +5,7 @@ import {
   EVENT_LABELS,
   EVENT_TEMPLATE_VARIABLES,
   ORDER_WHATSAPP_EVENTS,
+  buildOrderTemplateParameters,
   buildWhatsAppTemplatePayload,
   getWhatsAppConfig,
   isWhatsAppConfigured,
@@ -84,11 +85,11 @@ function orderTemplateParameters(order: OrderForWhatsApp, event: OrderWhatsAppEv
   const trackingUrl = `${siteUrl}/track/${encodeURIComponent(order.orderNumber)}`;
   const dedicated = Boolean(process.env[EVENT_TEMPLATE_VARIABLES[event]]?.trim());
   return dedicated
-    ? [
-        { type: "text", text: order.name.slice(0, 100) },
-        { type: "text", text: order.orderNumber.slice(0, 100) },
-        { type: "text", text: (order.trackingNumber || trackingUrl).slice(0, 300) },
-      ]
+    ? buildOrderTemplateParameters({
+        customerName: order.name,
+        orderNumber: order.orderNumber,
+        trackingReference: order.trackingNumber || trackingUrl,
+      })
     : [
         { type: "text", text: order.orderNumber.slice(0, 100) },
         { type: "text", text: EVENT_LABELS[event].slice(0, 100) },

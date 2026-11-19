@@ -420,6 +420,12 @@ model WhatsAppDispatch {
   status            String     @default("PENDING")
   attempts          Int        @default(0)
   providerMessageId String?
+  deliveryStatus    String?
+  deliveryStatusRank Int       @default(0)
+  deliveryStatusAt  DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  failedAt          DateTime?
   errorCode         String?
   errorMessage      String?
   processingAt      DateTime?
@@ -431,6 +437,7 @@ model WhatsAppDispatch {
   @@index([orderId, event])
   @@index([aiHandoffId, event])
   @@index([status, nextRetryAt])
+  @@index([providerMessageId])
 }
 
 model AiConversation {
