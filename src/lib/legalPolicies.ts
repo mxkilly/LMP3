@@ -258,6 +258,8 @@ If you upload a styling image, LAMPSI validates it and sends it transiently to t
 - page and action information, together with coarse country and city information supplied in request headers, used for daily aggregate store analytics;
 - Google Analytics information only when the feature is configured and the visitor has granted optional analytics consent.
 
+With optional analytics consent, LAMPSI also records limited product-interaction events (such as product views, clicks, size-finder use, shares, wishlist or bag actions and stock-notification requests) to improve recommendations and provide aggregate stock-demand guidance. We do not store a raw IP address with those events. Guest events use a pseudonymous browser-session identifier protected with a one-way keyed hash and are kept for up to 90 days. Signed-in events use a similarly protected account identifier and are kept for up to 365 days. Expired interaction rows are removed by the authenticated daily retention cleanup. Declining optional analytics prevents the browser from creating or sending this discovery identifier and these events; recommendations then use product context rather than interaction history.
+
 ## 3. How information is collected
 
 We collect information directly when you register, order, submit a review, request an alert or contact us; automatically through necessary site technologies, logs, cookies and local storage; and from providers involved in payments, delivery, hosting, security and communications. Address suggestions typed at checkout may be sent through our server to the configured address-lookup provider, currently OpenStreetMap's Nominatim service.

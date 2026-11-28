@@ -18,6 +18,28 @@ export interface ProductVariant {
   price?: number | null;
 }
 
+export interface ProductSizeMeasurement {
+  id: string;
+  sizeLabel: string;
+  chestCm?: number | null;
+  bustCm?: number | null;
+  underbustCm?: number | null;
+  waistCm?: number | null;
+  hipsCm?: number | null;
+  garmentLengthCm?: number | null;
+  inseamCm?: number | null;
+}
+
+export interface ProductVisualizationRecord {
+  id: string;
+  sourceImageId: string;
+  sourceVersion: string;
+  presentation: "FEMALE" | "MALE";
+  model: string;
+  status: string;
+  imageUrl?: string | null;
+}
+
 export interface Category {
   id: string;
   name: string;
@@ -38,6 +60,8 @@ export interface Product {
   category?: Category;
   images: ProductImage[];
   variants: ProductVariant[];
+  sizeMeasurements?: ProductSizeMeasurement[];
+  visualizations?: ProductVisualizationRecord[];
   isActive: boolean;
   isFeatured: boolean;
   isNew: boolean;

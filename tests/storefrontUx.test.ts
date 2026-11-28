@@ -47,17 +47,18 @@ test("share links use the canonical product URL without SDKs", () => {
   assert.match(links.whatsapp, /^https:\/\/wa\.me\/\?text=/);
   assert.match(links.facebook, /^https:\/\/www\.facebook\.com\/sharer/);
   assert.match(links.x, /^https:\/\/twitter\.com\/intent\/tweet/);
-  assert.match(links.snapchat, /^https:\/\/www\.snapchat\.com\/scan/);
+  assert.equal("snapchat" in links, false);
 });
 
-test("storefront UX contracts keep one drawer, branded skeletons, and reduced motion", async () => {
+test("storefront UX contracts keep one drawer, neutral skeletons, and reduced motion", async () => {
   const [layout, skeleton, styles, card, share] = await Promise.all([
     source("src/app/(store)/layout.tsx"), source("src/components/ui/Skeleton.tsx"),
     source("src/app/globals.css"), source("src/components/products/ProductCard.tsx"),
     source("src/components/products/ProductShare.tsx"),
   ]);
   assert.equal((layout.match(/<CartNotificationGlobal/g) ?? []).length, 1);
-  assert.match(skeleton, />\s*LAMPSI\s*</);
+  assert.match(skeleton, /bg-neutral-200/);
+  assert.doesNotMatch(skeleton, />\s*LAMPSI\s*</);
   assert.doesNotMatch(skeleton, /FASHION NOVA/i);
   assert.match(styles, /prefers-reduced-motion:\s*reduce/);
   assert.doesNotMatch(card, /setInterval/);

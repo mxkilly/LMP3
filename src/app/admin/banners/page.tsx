@@ -47,9 +47,10 @@ export default function AdminBannersPage() {
   const [announcement, setAnnouncement] = useState(EMPTY_ANNOUNCEMENT);
   const [createKey, setCreateKey] = useState(0);
   const [heroSeconds, setHeroSeconds] = useState("6");
+  const [heroEnabled, setHeroEnabled] = useState(true);
   const [announcementSeconds, setAnnouncementSeconds] = useState("5");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState<"announcement" | "timing" | null>(null);
+  const [saving, setSaving] = useState<"announcement" | "timing" | "hero-display" | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async (showSkeleton = true) => {
@@ -68,6 +69,7 @@ export default function AdminBannersPage() {
       setBanners(bannerData.banners ?? []);
       setAnnouncements(announcementData.announcements ?? []);
       setHeroSeconds(seconds(bannerData.autoplayMs ?? 5_500));
+      setHeroEnabled(bannerData.heroEnabled !== false);
       setAnnouncementSeconds(seconds(announcementData.autoplayMs ?? 5_000));
       setError("");
     } catch (caught) {
@@ -198,6 +200,31 @@ export default function AdminBannersPage() {
     }
   }
 
+  async function saveHeroVisibility(next: boolean) {
+    if (saving) return;
+    setSaving("hero-display");
+    setError("");
+    try {
+      const response = await fetch("/api/admin/banners", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ heroEnabled: next }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Unable to update Hero visibility.");
+      }
+      setHeroEnabled(next);
+      notifications.success(next ? "Storefront Hero banners are visible." : "Storefront Hero banners are hidden. Saved slides were not changed.");
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Unable to update Hero visibility.";
+      setError(message);
+      notifications.error(message);
+    } finally {
+      setSaving(null);
+    }
+  }
+
   async function setAnnouncementStatus(item: Announcement) {
     const response = await fetch("/api/admin/announcements", {
       method: "PATCH",
@@ -225,8 +252,24 @@ export default function AdminBannersPage() {
         {error && <p role="alert" className="mt-4 border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
         <section className="mt-8 border border-gray-200 bg-white p-5">
+          <div className="flex flex-col gap-4 border-b border-gray-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-bold">Show storefront hero banners</h2>
+              <p className="mt-1 max-w-2xl text-xs leading-5 text-gray-500">Hide or restore the entire Hero without changing any saved slide, image, link, or active status.</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={heroEnabled}
+              onClick={() => void saveHeroVisibility(!heroEnabled)}
+              disabled={loading || saving !== null}
+              className={`flex min-h-11 min-w-28 shrink-0 items-center justify-center rounded-full px-5 text-xs font-black uppercase tracking-wider text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${heroEnabled ? "bg-emerald-600 hover:bg-emerald-700" : "bg-gray-500 hover:bg-gray-600"}`}
+            >
+              {saving === "hero-display" ? "Saving…" : heroEnabled ? "On" : "Off"}
+            </button>
+          </div>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div><h2 className="font-bold">Rotation timing</h2><p className="mt-1 text-xs text-gray-500">Use 2.5–30 seconds. Motion respects visitors’ reduced-motion preference.</p></div>
+            <div className="pt-5"><h2 className="font-bold">Rotation timing</h2><p className="mt-1 text-xs text-gray-500">Use 2.5–30 seconds. Motion respects visitors’ reduced-motion preference.</p></div>
             <button type="button" className="btn-primary px-4 py-2 text-xs" onClick={() => void saveTiming()} disabled={saving === "timing"}>{saving === "timing" ? "Saving…" : "Save timing"}</button>
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">

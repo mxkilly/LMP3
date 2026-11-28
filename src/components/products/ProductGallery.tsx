@@ -3,19 +3,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Expand, X } from "lucide-react";
 import type { ProductImage } from "@/types";
 import { nextGalleryIndex } from "@/lib/productGallery";
+import { isShareCancellation } from "@/lib/productShare";
+import { productImageFilename } from "@/lib/productImageDelivery";
 
 interface ProductGalleryProps {
   images: ProductImage[];
+  productId: string;
   productName: string;
   discountPercent?: number;
 }
 
-export default function ProductGallery({ images, productName, discountPercent = 0 }: ProductGalleryProps) {
+export default function ProductGallery({ images, productId, productName, discountPercent = 0 }: ProductGalleryProps) {
   const [selected, setSelected] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [actionsVisible, setActionsVisible] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"" | "saving" | "downloaded" | "error">("");
   const touchStart = useRef<number | null>(null);
   const safeIndex = Math.min(selected, Math.max(0, images.length - 1));
   const current = images[safeIndex];
@@ -43,8 +48,49 @@ export default function ProductGallery({ images, productName, discountPercent = 
     if (Math.abs(distance) > 45) move(distance > 0 ? -1 : 1);
   }
 
+  function downloadVerifiedImage(blob: Blob, filename: string) {
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+    setSaveStatus("downloaded");
+  }
+
+  async function saveCurrentPhoto() {
+    if (!current || saveStatus === "saving") return;
+    const endpoint = `/api/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(current.id)}`;
+    setSaveStatus("saving");
+    try {
+      const response = await fetch(endpoint, { cache: "no-store" });
+      if (!response.ok) throw new Error("Image unavailable");
+      const blob = await response.blob();
+      if (blob.size === 0 || !blob.type.startsWith("image/")) throw new Error("Invalid image response");
+      const filename = productImageFilename(productName, blob.type, safeIndex + 1);
+
+      if (typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+        const file = new File([blob], filename, { type: blob.type });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: `${productName} — LAMPSI` });
+          setSaveStatus("");
+          return;
+        }
+      }
+      downloadVerifiedImage(blob, filename);
+    } catch (error) {
+      if (isShareCancellation(error)) {
+        setSaveStatus("");
+        return;
+      }
+      setSaveStatus("error");
+    }
+  }
+
   if (!current) {
-    return <div className="flex aspect-[3/4] items-center justify-center bg-gray-100 text-xs font-black uppercase tracking-[0.3em] text-gray-300">LAMPSI</div>;
+    return <div className="aspect-[3/4] bg-neutral-200" aria-label="Product image unavailable" />;
   }
 
   return (
@@ -54,9 +100,13 @@ export default function ProductGallery({ images, productName, discountPercent = 
         onTouchStart={(event) => beginSwipe(event.touches[0].clientX)}
         onTouchEnd={(event) => endSwipe(event.changedTouches[0].clientX)}
       >
-        <Image key={current.id} src={current.url} alt={current.alt || productName} fill priority quality={90} className="animate-fade-in object-contain transition-transform duration-500 group-hover:scale-[1.02]" sizes="(max-width: 768px) 100vw, 50vw" />
+        <Image key={current.id} src={current.url} alt={current.alt || productName} fill priority quality={90} className="pointer-events-none animate-fade-in object-contain transition-transform duration-500 group-hover:scale-[1.02]" sizes="(max-width: 768px) 100vw, 50vw" />
+        <button type="button" onClick={() => setActionsVisible((visible) => !visible)} className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-black" aria-label={`Show actions for image ${safeIndex + 1} of ${images.length}`} aria-expanded={actionsVisible} />
         {discountPercent > 0 && <span className="badge-sale absolute left-3 top-3 px-3 py-1 text-sm">-{discountPercent}% OFF</span>}
-        <button type="button" onClick={() => setLightboxOpen(true)} className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-black" aria-label={`Open image ${safeIndex + 1} of ${images.length} in lightbox`}><Expand size={17} /></button>
+        <div className={`absolute bottom-3 right-3 z-20 flex gap-2 transition-opacity ${actionsVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}>
+          <button type="button" onClick={() => void saveCurrentPhoto()} disabled={saveStatus === "saving"} className="flex h-11 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-brand-black shadow-md transition-colors hover:bg-brand-black hover:text-white disabled:opacity-60" aria-label={`Save photo ${safeIndex + 1} of ${images.length}`}><Download size={16} aria-hidden="true" /> <span>Save photo</span></button>
+          <button type="button" onClick={() => setLightboxOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-black" aria-label={`Open image ${safeIndex + 1} of ${images.length} in lightbox`}><Expand size={17} aria-hidden="true" /></button>
+        </div>
         {images.length > 1 && (
           <>
             <button type="button" onClick={() => move(-1)} className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow-sm transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" aria-label="Previous product image"><ChevronLeft size={20} /></button>
@@ -65,6 +115,7 @@ export default function ProductGallery({ images, productName, discountPercent = 
           </>
         )}
       </div>
+      <span className="sr-only" role="status" aria-live="polite">{saveStatus === "saving" ? "Preparing product photo." : saveStatus === "downloaded" ? "Product photo download started." : saveStatus === "error" ? "Product photo could not be saved." : ""}</span>
 
       {images.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide" aria-label="Product images">
@@ -83,6 +134,7 @@ export default function ProductGallery({ images, productName, discountPercent = 
             <Dialog.Title className="sr-only">{productName} image gallery</Dialog.Title>
             <Dialog.Description className="sr-only">Image {safeIndex + 1} of {images.length}. Use the left and right arrow keys to navigate.</Dialog.Description>
             <Dialog.Close className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Close image gallery"><X size={22} /></Dialog.Close>
+            <button type="button" onClick={() => void saveCurrentPhoto()} disabled={saveStatus === "saving"} className="absolute right-16 top-3 z-10 flex h-11 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-60"><Download size={16} aria-hidden="true" /> Save photo</button>
             <div className="relative h-[88vh] w-full max-w-4xl"><Image key={`lightbox-${current.id}`} src={current.url} alt={current.alt || productName} fill quality={90} className="animate-fade-in object-contain" sizes="100vw" /></div>
             {images.length > 1 && (
               <>

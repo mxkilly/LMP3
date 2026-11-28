@@ -15,6 +15,7 @@ import {
 } from "@/lib/productVariants";
 import { formatPrice, getDiscountPercent } from "@/lib/utils";
 import { productSwatchStyle } from "@/lib/productSwatches";
+import { recordProductInteraction } from "@/lib/productDiscovery.client";
 import type { Product, ProductVariant } from "@/types";
 
 interface ProductCardProps {
@@ -171,8 +172,18 @@ export default function ProductCard({
       unitPrice,
     };
     addItem(item, { ...item, name: product.name });
+    recordProductInteraction(product.id, "QUICK_ADD");
     setMobileOpen(false);
     window.setTimeout(() => setAddingVariantId(null), 700);
+  }
+
+  function toggleWishlist() {
+    if (!wishlisted) recordProductInteraction(product.id, "WISHLIST_ADD");
+    toggle(product.id);
+  }
+
+  function recordProductClick() {
+    recordProductInteraction(product.id, "PRODUCT_CLICK");
   }
 
   return (
@@ -182,7 +193,7 @@ export default function ProductCard({
       onMouseLeave={() => setHovered(false)}
     >
       <div className="relative aspect-[3/4] overflow-hidden bg-gray-100">
-        <Link href={`/product/${product.slug}`} className="absolute inset-0 block" aria-label={`View ${product.name}`}>
+        <Link href={`/product/${product.slug}`} onClick={recordProductClick} className="absolute inset-0 block" aria-label={`View ${product.name}`}>
           {primaryImage && (
             <Image
               src={primaryImage.url}
@@ -215,7 +226,7 @@ export default function ProductCard({
 
         <button
           type="button"
-          onClick={() => toggle(product.id)}
+          onClick={toggleWishlist}
           className={`absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-sm transition-[opacity,color] md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 ${wishlisted ? "text-brand-red" : "text-gray-700 hover:text-brand-red"}`}
           aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
           aria-pressed={wishlisted}
@@ -275,7 +286,7 @@ export default function ProductCard({
             })}
           </div>
         )}
-        <Link href={`/product/${product.slug}`} className="line-clamp-2 min-h-10 text-sm font-medium leading-tight text-gray-800 decoration-brand-pink underline-offset-4 hover:underline">
+        <Link href={`/product/${product.slug}`} onClick={recordProductClick} className="line-clamp-2 min-h-10 text-sm font-medium leading-tight text-gray-800 decoration-brand-pink underline-offset-4 hover:underline">
           {product.name}
         </Link>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

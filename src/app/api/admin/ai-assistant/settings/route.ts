@@ -14,9 +14,12 @@ import {
   saveAiSettings,
   validateAiSettingsUpdate,
 } from "@/lib/ai/settings.server";
-import { aiSettingsToInput } from "@/lib/ai/config";
+import { AI_CAPABILITIES, aiSettingsInputSchema, aiSettingsToInput } from "@/lib/ai/config";
+import { parseBoundedJsonRequest } from "@/lib/boundedJson";
 
 export const dynamic = "force-dynamic";
+
+const MAX_AI_SETTINGS_BODY_BYTES = 32 * 1024;
 
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request);
@@ -62,7 +65,32 @@ export async function POST(request: NextRequest) {
   const auth = await requireAdmin(request);
   if (!auth.ok) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const result = validateAiSettingsUpdate(await request.json().catch(() => null));
+  const parsedRequest = await parseBoundedJsonRequest(request, aiSettingsInputSchema, {
+    maxBytes: MAX_AI_SETTINGS_BODY_BYTES,
+    arrayLimits: [
+      { path: ["scheduleDays"], maxItems: 7 },
+      { path: ["capabilities"], maxItems: AI_CAPABILITIES.length },
+    ],
+  });
+  if (!parsedRequest.ok) {
+    if (parsedRequest.kind === "TOO_LARGE") {
+      return NextResponse.json({ error: "AI settings data is too large." }, { status: 413 });
+    }
+    if (parsedRequest.kind === "INVALID_INPUT") {
+      const fieldErrors: Record<string, string> = {};
+      for (const issue of parsedRequest.error.issues) {
+        const field = typeof issue.path[0] === "string" ? issue.path[0] : "_form";
+        fieldErrors[field] = issue.message;
+      }
+      return NextResponse.json(
+        { error: "Please correct the highlighted AI settings.", fieldErrors },
+        { status: 400 },
+      );
+    }
+    return NextResponse.json({ error: "Please correct the highlighted AI settings." }, { status: 400 });
+  }
+
+  const result = validateAiSettingsUpdate(parsedRequest.data);
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error, ...(result.fieldErrors ? { fieldErrors: result.fieldErrors } : {}) },

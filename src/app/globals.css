@@ -269,7 +269,7 @@
     opacity: 1 !important;
     transform: none !important;
   }
-  .shimmer { background-position: 0 0; }
+  .shimmer { animation: none !important; background-position: 0 0; }
   .share-dialog-overlay,
   .share-dialog-content { animation: none !important; }
 }

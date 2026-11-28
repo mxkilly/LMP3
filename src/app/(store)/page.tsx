@@ -8,6 +8,7 @@ import PromoBanner from "@/components/home/PromoBanner";
 import SocialGallery from "@/components/home/SocialGallery";
 import { getPublicSettings } from "@/lib/siteSettings.server";
 import { getHomepageCategories } from "@/lib/categoryData";
+import { heroDisplayEnabled } from "@/lib/heroBanners";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();
@@ -88,14 +89,16 @@ async function getHomeProducts() {
 }
 
 export default async function HomePage() {
-  const [{ newIn, trending, deals, featured }, categories] = await Promise.all([
+  const [{ newIn, trending, deals, featured }, categories, settings] = await Promise.all([
     getHomeProducts(),
     getHomepageCategories(),
+    getPublicSettings(),
   ]);
+  const showHero = heroDisplayEnabled(settings.storefront_hero_enabled);
 
   return (
     <>
-      <HeroBanner />
+      {showHero && <HeroBanner />}
       <CategoryGrid categories={categories} />
 
       <ProductRow

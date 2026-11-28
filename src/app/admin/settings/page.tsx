@@ -179,6 +179,7 @@ interface Settings {
   logo_dark_url:           string;
   twitter_handle:          string;
   google_analytics_id:     string;
+  ai_product_visualization_enabled: string;
   // Contact & legal
   contact_email:           string;
   contact_phone:           string;
@@ -239,6 +240,7 @@ const DEFAULTS: Settings = {
   logo_dark_url:           "",
   twitter_handle:          "",
   google_analytics_id:     "",
+  ai_product_visualization_enabled: "false",
   contact_email:           "",
   contact_phone:           "",
   contact_whatsapp:        "",
@@ -634,6 +636,15 @@ export default function SettingsPage() {
                     Paste your GA4 Measurement ID. Leave blank to disable analytics.
                     Also set <code className="bg-gray-100 px-1">NEXT_PUBLIC_GA_ID</code> in .env for build-time use.
                   </p>
+                </div>
+
+                <div className="border border-gray-200 bg-gray-50 p-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <span><span className="block text-sm font-bold">AI product visualization</span><span className="mt-1 block text-xs leading-relaxed text-gray-500">Show the optional “View on AI Model” action. Disabled by default; requires server-only OpenAI and Blob credentials.</span></span>
+                    <button type="button" {...fieldProps("ai_product_visualization_enabled")} onClick={() => toggle("ai_product_visualization_enabled")} aria-label="Enable AI product visualization" aria-pressed={settings.ai_product_visualization_enabled === "true"} className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2 ${settings.ai_product_visualization_enabled === "true" ? "bg-brand-pink" : "bg-gray-300"}`}><span className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${settings.ai_product_visualization_enabled === "true" ? "translate-x-6" : "translate-x-1"}`} /></button>
+                  </div>
+                  <SettingsFieldError name="ai_product_visualization_enabled" errors={fieldErrors} />
+                  <p className="mt-2 text-[11px] text-gray-400">Uses <code>OPENAI_PRODUCT_VISUAL_MODEL</code> server-side. Enabling is blocked until <code>OPENAI_API_KEY</code> and <code>BLOB_READ_WRITE_TOKEN</code> are configured.</p>
                 </div>
               </div>
             </section>

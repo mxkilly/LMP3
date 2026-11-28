@@ -3,8 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { normalizeVariantOptionKey, roundMoney } from "@/lib/commerceRules";
-import { productImagesSchema } from "@/lib/productImages";
+import { MAX_PRODUCT_IMAGES, productImagesSchema } from "@/lib/productImages";
+import { MAX_PRODUCT_SIZE_MEASUREMENTS, sizeMeasurementsSchema } from "@/lib/productSizeMeasurements";
+import { invalidSizeMeasurementLabels } from "@/lib/sizeFinder";
+import { parseBoundedJsonRequest } from "@/lib/boundedJson";
 import { z } from "zod";
+
+const MAX_ADMIN_PRODUCT_BODY_BYTES = 1024 * 1024;
+const MAX_PRODUCT_VARIANTS = 200;
 
 const variantSchema = z.object({
   size: z.string().trim().max(40).optional().nullable(),
@@ -24,7 +30,8 @@ const productSchema = z
     comparePrice: z.number().positive().max(1_000_000).optional().nullable(),
     categoryId: z.string().cuid(),
     images: productImagesSchema.optional(),
-    variants: z.array(variantSchema).min(1, "At least one product variant is required").max(200),
+    variants: z.array(variantSchema).min(1, "At least one product variant is required").max(MAX_PRODUCT_VARIANTS),
+    sizeMeasurements: sizeMeasurementsSchema.optional(),
     isFeatured: z.boolean().optional(),
     isNew: z.boolean().optional(),
     isTrending: z.boolean().optional(),
@@ -76,6 +83,7 @@ export async function GET(req: NextRequest) {
         category: { select: { name: true } },
         images: { take: 1 },
         variants: true,
+        sizeMeasurements: true,
       },
     }),
     prisma.product.count(),
@@ -90,7 +98,28 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const data = productSchema.parse(await req.json());
+    const parsedRequest = await parseBoundedJsonRequest(req, productSchema, {
+      maxBytes: MAX_ADMIN_PRODUCT_BODY_BYTES,
+      arrayLimits: [
+        { path: ["images"], maxItems: MAX_PRODUCT_IMAGES },
+        { path: ["variants"], maxItems: MAX_PRODUCT_VARIANTS },
+        { path: ["sizeMeasurements"], maxItems: MAX_PRODUCT_SIZE_MEASUREMENTS },
+      ],
+    });
+    if (!parsedRequest.ok) {
+      if (parsedRequest.kind === "TOO_LARGE") {
+        return NextResponse.json({ error: "Product data is too large." }, { status: 413 });
+      }
+      const error = parsedRequest.kind === "INVALID_INPUT"
+        ? parsedRequest.error.errors[0]?.message
+        : undefined;
+      return NextResponse.json({ error: error ?? "Invalid product" }, { status: 400 });
+    }
+    const data = parsedRequest.data;
+    const invalidMeasurementLabels = invalidSizeMeasurementLabels(data.sizeMeasurements ?? [], data.variants);
+    if (invalidMeasurementLabels.length) {
+      return NextResponse.json({ error: `Size measurements must match product variant sizes: ${invalidMeasurementLabels.join(", ")}.` }, { status: 400 });
+    }
     let slug = slugify(data.name);
     if (await prisma.product.findUnique({ where: { slug } })) slug = `${slug}-${Date.now()}`;
 
@@ -130,8 +159,20 @@ export async function POST(req: NextRequest) {
             price: variant.price == null ? null : roundMoney(variant.price),
           })),
         },
+        sizeMeasurements: {
+          create: (data.sizeMeasurements ?? []).map((row) => ({
+            sizeLabel: row.sizeLabel,
+            chestCm: row.chestCm,
+            bustCm: row.bustCm,
+            underbustCm: row.underbustCm,
+            waistCm: row.waistCm,
+            hipsCm: row.hipsCm,
+            garmentLengthCm: row.garmentLengthCm,
+            inseamCm: row.inseamCm,
+          })),
+        },
       },
-      include: { images: true, variants: true },
+      include: { images: true, variants: true, sizeMeasurements: true },
     });
 
     return NextResponse.json({ product }, { status: 201 });

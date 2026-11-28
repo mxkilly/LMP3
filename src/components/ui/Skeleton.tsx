@@ -17,11 +17,7 @@ export function Skeleton({ className }: SkeletonProps) {
 export function ProductCardSkeleton() {
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="product-card-skeleton">
-      <div className="shimmer relative aspect-[3/4] w-full overflow-hidden rounded-sm bg-neutral-100">
-        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black uppercase tracking-[0.32em] text-neutral-400/60">
-          LAMPSI
-        </span>
-      </div>
+      <div className="shimmer relative aspect-[3/4] w-full overflow-hidden rounded-sm bg-neutral-200" />
       <Skeleton className="h-3 w-4/5" />
       <Skeleton className="h-3 w-2/5" />
       <div className="flex gap-1.5">

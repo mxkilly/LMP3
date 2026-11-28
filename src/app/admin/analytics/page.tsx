@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
-import { Globe2, MapPin, MousePointerClick, TrendingUp, ShoppingBag, DollarSign, RefreshCw } from "lucide-react";
+import { Globe2, MapPin, MousePointerClick, TrendingUp, ShoppingBag, DollarSign, RefreshCw, PackageSearch } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatPrice } from "@/lib/utils";
 
@@ -14,6 +14,21 @@ interface RecentOrder  { id: string; orderNumber: string; name: string; total: n
 interface ViewedProduct { productId: string; name: string; slug: string; views: number; }
 interface VisitorLocation { country: string; city: string; visits: number; }
 interface CustomerLocation { region: string; city: string; customers: number; }
+interface StockOpportunity {
+  productId: string;
+  name: string;
+  slug: string;
+  stock: number;
+  views: number;
+  placedOrderUnits: number;
+  currentWishlistCount: number;
+  stockNotificationCount: number;
+  demandPoints: number;
+  score: number;
+  priority: "HIGH" | "MEDIUM" | "WATCH";
+  trendPercent: number | null;
+  placedOrderConversionPercent: number;
+}
 
 interface AnalyticsData {
   totalRevenue: number;
@@ -24,6 +39,7 @@ interface AnalyticsData {
   mostViewedProducts: ViewedProduct[];
   visitorLocations: VisitorLocation[];
   customerLocations: CustomerLocation[];
+  stockOpportunities: StockOpportunity[];
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -33,6 +49,12 @@ const STATUS_COLOR: Record<string, string> = {
   SHIPPED:    "bg-purple-100 text-purple-700",
   DELIVERED:  "bg-green-100 text-green-700",
   CANCELLED:  "bg-red-100 text-red-700",
+};
+
+const OPPORTUNITY_COLOR: Record<StockOpportunity["priority"], string> = {
+  HIGH: "bg-red-100 text-red-700",
+  MEDIUM: "bg-amber-100 text-amber-800",
+  WATCH: "bg-gray-100 text-gray-600",
 };
 
 export default function AnalyticsPage() {
@@ -208,6 +230,43 @@ export default function AnalyticsPage() {
                 </div>
               </div>
             </div>
+
+            <section className="mt-6 border border-gray-200 p-5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex items-start gap-2">
+                  <PackageSearch size={17} className="mt-0.5 text-brand-pink" />
+                  <div>
+                    <h2 className="text-sm font-bold uppercase tracking-widest">Stock Opportunities</h2>
+                    <p className="mt-1 text-xs text-gray-400">Weighted consented demand, live stock, and non-cancelled/non-refunded placed units.</p>
+                  </div>
+                </div>
+                <p className="text-xs font-semibold text-gray-500">Advisory only â€” inventory is never changed here.</p>
+              </div>
+              {data.stockOpportunities.length === 0 ? (
+                <p className="py-8 text-center text-sm text-gray-400">No stock opportunities in this period.</p>
+              ) : (
+                <div className="mt-5 overflow-x-auto">
+                  <table className="w-full min-w-[760px] text-left text-xs">
+                    <thead className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-500">
+                      <tr><th className="pb-3 pr-4">Product</th><th className="pb-3 pr-4">Priority</th><th className="pb-3 pr-4 text-right">Stock</th><th className="pb-3 pr-4 text-right">Demand</th><th className="pb-3 pr-4 text-right">Placed units</th><th className="pb-3 pr-4 text-right">Placed-order conversion</th><th className="pb-3 text-right">Opportunity</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {data.stockOpportunities.map((item) => (
+                        <tr key={item.productId}>
+                          <td className="py-3 pr-4"><p className="max-w-64 truncate font-semibold text-gray-900">{item.name}</p><p className="mt-0.5 text-[10px] text-gray-400">{item.views} views Â· {item.currentWishlistCount} wishlists Â· {item.stockNotificationCount} alerts</p></td>
+                          <td className="py-3 pr-4"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${OPPORTUNITY_COLOR[item.priority]}`}>{item.priority === "WATCH" ? "Watch" : item.priority}</span></td>
+                          <td className="py-3 pr-4 text-right font-semibold">{item.stock}</td>
+                          <td className="py-3 pr-4 text-right">{item.demandPoints}</td>
+                          <td className="py-3 pr-4 text-right">{item.placedOrderUnits}</td>
+                          <td className="py-3 pr-4 text-right">{item.placedOrderConversionPercent}%</td>
+                          <td className="py-3 text-right font-black">{item.score}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
 
             <div className="mt-6 grid gap-6 xl:grid-cols-3">
               <AnalyticsList

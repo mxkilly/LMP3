@@ -4,8 +4,14 @@ import { getAdminSession } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { normalizeVariantOptionKey, roundMoney } from "@/lib/commerceRules";
 import { sendVariantBackInStockNotifications } from "@/lib/stockNotifications";
-import { productImagesSchema } from "@/lib/productImages";
+import { MAX_PRODUCT_IMAGES, productImagesSchema } from "@/lib/productImages";
+import { MAX_PRODUCT_SIZE_MEASUREMENTS, sizeMeasurementsSchema } from "@/lib/productSizeMeasurements";
+import { invalidSizeMeasurementLabels } from "@/lib/sizeFinder";
+import { parseBoundedJsonRequest } from "@/lib/boundedJson";
 import { z } from "zod";
+
+const MAX_ADMIN_PRODUCT_BODY_BYTES = 1024 * 1024;
+const MAX_PRODUCT_VARIANTS = 200;
 
 const variantSchema = z.object({
   id: z.string().cuid().optional(),
@@ -33,7 +39,8 @@ const patchSchema = z
     fabric: z.string().max(200).optional().nullable(),
     careGuide: z.string().max(500).optional().nullable(),
     images: productImagesSchema.optional(),
-    variants: z.array(variantSchema).min(1).max(200).optional(),
+    variants: z.array(variantSchema).min(1).max(MAX_PRODUCT_VARIANTS).optional(),
+    sizeMeasurements: sizeMeasurementsSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.variants) return;
@@ -65,6 +72,7 @@ export async function GET(
       images: { orderBy: { position: "asc" } },
       variants: { where: { isActive: true }, orderBy: { createdAt: "asc" } },
       category: { select: { id: true, name: true } },
+      sizeMeasurements: { orderBy: { sizeLabel: "asc" } },
     },
   });
   if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 });
@@ -79,10 +87,27 @@ export async function PATCH(
 
   try {
     const { id } = await params;
-    const data = patchSchema.parse(await req.json());
+    const parsedRequest = await parseBoundedJsonRequest(req, patchSchema, {
+      maxBytes: MAX_ADMIN_PRODUCT_BODY_BYTES,
+      arrayLimits: [
+        { path: ["images"], maxItems: MAX_PRODUCT_IMAGES },
+        { path: ["variants"], maxItems: MAX_PRODUCT_VARIANTS },
+        { path: ["sizeMeasurements"], maxItems: MAX_PRODUCT_SIZE_MEASUREMENTS },
+      ],
+    });
+    if (!parsedRequest.ok) {
+      if (parsedRequest.kind === "TOO_LARGE") {
+        return NextResponse.json({ error: "Product data is too large." }, { status: 413 });
+      }
+      const error = parsedRequest.kind === "INVALID_INPUT"
+        ? parsedRequest.error.errors[0]?.message
+        : undefined;
+      return NextResponse.json({ error: error ?? "Invalid data" }, { status: 400 });
+    }
+    const data = parsedRequest.data;
     const existing = await prisma.product.findUnique({
       where: { id },
-      include: { variants: true },
+      include: { variants: true, sizeMeasurements: true },
     });
     if (!existing) return NextResponse.json({ error: "Product not found" }, { status: 404 });
 
@@ -90,6 +115,15 @@ export async function PATCH(
       const existingIds = new Set(existing.variants.map((variant) => variant.id));
       const foreignId = data.variants.find((variant) => variant.id && !existingIds.has(variant.id));
       if (foreignId) return NextResponse.json({ error: "A submitted variant does not belong to this product." }, { status: 400 });
+    }
+
+    if (data.variants !== undefined || data.sizeMeasurements !== undefined) {
+      const variantSizes = data.variants ?? existing.variants.filter((variant) => variant.isActive);
+      const measurements = data.sizeMeasurements ?? existing.sizeMeasurements;
+      const invalidMeasurementLabels = invalidSizeMeasurementLabels(measurements, variantSizes);
+      if (invalidMeasurementLabels.length) {
+        return NextResponse.json({ error: `Size measurements must match product variant sizes: ${invalidMeasurementLabels.join(", ")}.` }, { status: 400 });
+      }
     }
 
     const restockedIds: string[] = [];
@@ -189,12 +223,32 @@ export async function PATCH(
         }
       }
 
+      if (data.sizeMeasurements !== undefined) {
+        await tx.productSizeMeasurement.deleteMany({ where: { productId: id } });
+        if (data.sizeMeasurements.length) {
+          await tx.productSizeMeasurement.createMany({
+            data: data.sizeMeasurements.map((row) => ({
+              productId: id,
+              sizeLabel: row.sizeLabel,
+              chestCm: row.chestCm,
+              bustCm: row.bustCm,
+              underbustCm: row.underbustCm,
+              waistCm: row.waistCm,
+              hipsCm: row.hipsCm,
+              garmentLengthCm: row.garmentLengthCm,
+              inseamCm: row.inseamCm,
+            })),
+          });
+        }
+      }
+
       return tx.product.findUnique({
         where: { id },
         include: {
           images: { orderBy: { position: "asc" } },
           variants: { where: { isActive: true }, orderBy: { createdAt: "asc" } },
           category: { select: { id: true, name: true } },
+          sizeMeasurements: { orderBy: { sizeLabel: "asc" } },
         },
       });
     });

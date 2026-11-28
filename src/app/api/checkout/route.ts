@@ -11,6 +11,10 @@ import { settingNumber } from "@/lib/publicSettings";
 import { dispatchOrderWhatsAppEvent } from "@/lib/whatsapp";
 import { recordCompletedAiOrderAttribution, resolveAiCartAttributionWithinDeadline } from "@/lib/ai/attribution.server";
 import { z } from "zod";
+import { boundedCheckoutItems, MAX_CHECKOUT_LINES } from "@/lib/checkoutInput";
+import { parseBoundedJsonRequest } from "@/lib/boundedJson";
+
+const MAX_CHECKOUT_BODY_BYTES = 64 * 1024;
 
 const DELIVERY_FEE_DEFAULTS = {
   delivery_standard: 25,
@@ -43,9 +47,8 @@ const checkoutSchema = z
     notes: z.string().trim().max(500).optional(),
     couponCode: z.string().trim().max(40).optional(),
     giftCardCode: z.string().trim().max(80).optional(),
-    items: z
-      .array(
-        z.object({
+    items: boundedCheckoutItems(
+      z.object({
           productId: z.string(),
           variantId: z.string().optional(),
           quantity: z.number().int().positive().max(20),
@@ -54,9 +57,8 @@ const checkoutSchema = z
           // Attribution is parsed independently and can never invalidate commerce.
           aiConversationId: z.unknown().optional(),
           aiAttributionSource: z.unknown().optional(),
-        })
-      )
-      .min(1, "Cart cannot be empty"),
+        }),
+    ),
   });
 
 export async function POST(req: NextRequest) {
@@ -66,7 +68,20 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const data = checkoutSchema.parse(await req.json());
+    const parsedRequest = await parseBoundedJsonRequest(req, checkoutSchema, {
+      maxBytes: MAX_CHECKOUT_BODY_BYTES,
+      arrayLimits: [{ path: ["items"], maxItems: MAX_CHECKOUT_LINES }],
+    });
+    if (!parsedRequest.ok) {
+      if (parsedRequest.kind === "TOO_LARGE") {
+        return NextResponse.json({ error: "Checkout data is too large." }, { status: 413 });
+      }
+      const error = parsedRequest.kind === "INVALID_INPUT"
+        ? parsedRequest.error.errors[0]?.message
+        : undefined;
+      return NextResponse.json({ error: error ?? "Invalid checkout data." }, { status: 400 });
+    }
+    const data = parsedRequest.data;
 
     const [session, settingMap, aiAttribution] = await Promise.all([
       getSession(),

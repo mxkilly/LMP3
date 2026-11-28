@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
-import { heroBannerSchema, heroSlideshowTimingSchema } from "@/lib/heroBanners";
+import {
+  heroBannerSchema,
+  heroDisplayEnabled,
+  heroDisplaySettingSchema,
+  heroDisplaySettingValue,
+  heroSlideshowTimingSchema,
+} from "@/lib/heroBanners";
 import { prisma } from "@/lib/prisma";
 
 async function requireAdmin() {
@@ -10,11 +16,16 @@ async function requireAdmin() {
 
 export async function GET() {
   if (!(await requireAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [banners, autoplay] = await Promise.all([
+  const [banners, autoplay, heroDisplay] = await Promise.all([
     prisma.banner.findMany({ orderBy: [{ position: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }] }),
     prisma.siteSetting.findUnique({ where: { key: "hero_autoplay_ms" } }),
+    prisma.siteSetting.findUnique({ where: { key: "storefront_hero_enabled" } }),
   ]);
-  return NextResponse.json({ banners, autoplayMs: Number(autoplay?.value ?? 5500) });
+  return NextResponse.json({
+    banners,
+    autoplayMs: Number(autoplay?.value ?? 5500),
+    heroEnabled: heroDisplayEnabled(heroDisplay?.value),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -47,7 +58,19 @@ export async function PATCH(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   if (!(await requireAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    const timing = heroSlideshowTimingSchema.parse(await req.json());
+    const body = await req.json();
+    const display = heroDisplaySettingSchema.safeParse(body);
+    if (display.success) {
+      const value = heroDisplaySettingValue(display.data.heroEnabled);
+      await prisma.siteSetting.upsert({
+        where: { key: "storefront_hero_enabled" },
+        update: { value },
+        create: { key: "storefront_hero_enabled", value },
+      });
+      return NextResponse.json({ ok: true, heroEnabled: display.data.heroEnabled });
+    }
+
+    const timing = heroSlideshowTimingSchema.parse(body);
     await prisma.$transaction([
       prisma.siteSetting.upsert({
         where: { key: "hero_autoplay_ms" },

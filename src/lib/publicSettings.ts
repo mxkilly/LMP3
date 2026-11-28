@@ -44,6 +44,8 @@ export const PUBLIC_SETTING_DEFAULTS = {
   homepage_trending_limit: "5",
   homepage_hot_deals_limit: "5",
   homepage_influencer_limit: "5",
+  storefront_hero_enabled: "true",
+  ai_product_visualization_enabled: "false",
 
   social_instagram_url: "",
   social_tiktok_url: "",

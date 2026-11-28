@@ -280,7 +280,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
             className="flex-shrink-0 transition-opacity hover:opacity-85"
             aria-label={`${settings.site_name} home`}
           >
-            <Image src={logo} alt={settings.site_name} width={210} height={70} className="h-9 w-auto object-contain" priority unoptimized={logo.startsWith("http")} />
+            <Image src={logo} alt={settings.site_name} width={210} height={70} className="h-10 w-auto object-contain" priority unoptimized={logo.startsWith("http")} />
           </Link>
 
           {/* Desktop navigation uses deterministic overflow limits, avoiding layout reads. */}
@@ -448,7 +448,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
         <Dialog.Content className="fixed left-0 top-0 z-50 h-full w-80 max-w-[85vw] overflow-y-auto border-r border-white/10 bg-brand-black animate-slide-in lg:hidden">
             <Dialog.Title className="sr-only">Store navigation</Dialog.Title>
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-              <Image src={logo} alt={settings.site_name} width={180} height={60} className="h-9 w-auto object-contain" unoptimized={logo.startsWith("http")} />
+              <Image src={logo} alt={settings.site_name} width={180} height={60} className="h-10 w-auto object-contain" unoptimized={logo.startsWith("http")} />
               <Dialog.Close asChild>
                 <button className="cursor-pointer text-white hover:text-brand-pink transition-colors" aria-label="Close menu">
                   <X size={24} />

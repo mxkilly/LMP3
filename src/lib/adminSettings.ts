@@ -26,6 +26,8 @@ const BOOLEAN_KEYS = new Set([
   "footer_show_payment_badges",
   "footer_show_social",
   "social_gallery_enabled",
+  "storefront_hero_enabled",
+  "ai_product_visualization_enabled",
 ]);
 const MONEY_KEYS = new Set([
   "delivery_standard",
@@ -254,6 +256,18 @@ export function prepareAdminSettingsWrite(input: {
       status: 409,
       error: "Configure NEXT_PUBLIC_TAWK_PROPERTY_ID and NEXT_PUBLIC_TAWK_WIDGET_ID in Vercel before enabling Tawk.to.",
       fieldErrors: { support_tawk_enabled: "Tawk.to identifiers are not configured yet." },
+    };
+  }
+
+  if (
+    finalSettings.ai_product_visualization_enabled === "true" &&
+    (!environment.OPENAI_API_KEY?.trim() || !environment.BLOB_READ_WRITE_TOKEN?.trim())
+  ) {
+    return {
+      ok: false,
+      status: 409,
+      error: "Configure OPENAI_API_KEY and BLOB_READ_WRITE_TOKEN in Vercel before enabling AI product visualization.",
+      fieldErrors: { ai_product_visualization_enabled: "OpenAI and persistent image storage are not configured yet." },
     };
   }
 

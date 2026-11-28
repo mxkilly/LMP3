@@ -53,6 +53,18 @@ export const heroSlideshowTimingSchema = z.object({
   announcement_autoplay_ms: z.number().int().min(2_500).max(30_000),
 }).strict();
 
+export const heroDisplaySettingSchema = z.object({
+  heroEnabled: z.boolean(),
+}).strict();
+
+export function heroDisplayEnabled(value: string | undefined): boolean {
+  return value == null || value === "" ? true : value === "true" || value === "1";
+}
+
+export function heroDisplaySettingValue(enabled: boolean): "true" | "false" {
+  return enabled ? "true" : "false";
+}
+
 export function replaceHeroBannerById<T extends { id: string }>(
   banners: readonly T[],
   id: string,

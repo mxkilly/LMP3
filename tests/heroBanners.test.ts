@@ -140,8 +140,12 @@ test("the public Hero continues to render each persisted Banner imageUrl", async
     source("src/components/home/HeroBanner.tsx"),
     source("src/app/api/banners/route.ts"),
   ]);
-  assert.match(hero, /src=\{item\.imageUrl\}/);
-  assert.match(hero, /unoptimized=\{!shouldOptimizeHeroImage\(item\.imageUrl\)\}/);
+  assert.match(hero, /src:\s*item\.imageUrl/);
+  assert.match(hero, /unoptimized:\s*!shouldOptimizeHeroImage\(item\.imageUrl\)/);
+  assert.match(hero, /item\.mobileImageUrl/);
+  assert.match(hero, /media="\(max-width: 639px\)"/);
+  assert.match(hero, /loading:\s*priority \? "eager"[^:]+: "lazy"/);
+  assert.doesNotMatch(hero, /renderedSlideIndexes|\(active \+ 1\) % slides\.length/);
   assert.match(publicRoute, /prisma\.banner\.findMany/);
   assert.match(publicRoute, /position: "hero"/);
 });

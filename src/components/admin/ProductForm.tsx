@@ -31,19 +31,27 @@ interface VariantRow {
   size: string; color: string; colorHex: string; swatchImageUrl: string; stock: number; sku: string; price: string;
 }
 
+interface MeasurementRow {
+  rowKey: string;
+  sizeLabel: string; chestCm: string; bustCm: string; underbustCm: string;
+  waistCm: string; hipsCm: string; garmentLengthCm: string; inseamCm: string;
+}
+
 interface ProductFormData {
   name: string; description: string; price: string; comparePrice: string;
   categoryId: string; tags: string; fabric: string; careGuide: string;
   isNew: boolean; isFeatured: boolean; isTrending: boolean; isActive: boolean;
-  images: ProductImageRow[]; variants: VariantRow[];
+  images: ProductImageRow[]; variants: VariantRow[]; sizeMeasurements: MeasurementRow[];
 }
 
 const EMPTY_VARIANT: VariantRow = { size: "", color: "", colorHex: "", swatchImageUrl: "", stock: 0, sku: "", price: "" };
+const EMPTY_MEASUREMENT: MeasurementRow = { rowKey: "", sizeLabel: "", chestCm: "", bustCm: "", underbustCm: "", waistCm: "", hipsCm: "", garmentLengthCm: "", inseamCm: "" };
+const MEASUREMENT_INPUT_KEYS = ["sizeLabel", "chestCm", "bustCm", "underbustCm", "waistCm", "hipsCm", "garmentLengthCm", "inseamCm"] as const;
 const EMPTY_FORM: ProductFormData = {
   name: "", description: "", price: "", comparePrice: "",
   categoryId: "", tags: "", fabric: "", careGuide: "",
   isNew: true, isFeatured: false, isTrending: false, isActive: true,
-  images: [], variants: [{ ...EMPTY_VARIANT }],
+  images: [], variants: [{ ...EMPTY_VARIANT }], sizeMeasurements: [],
 };
 
 function VariantSwatchField({
@@ -113,6 +121,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [loadingProduct, setLoadingProduct] = useState(isEdit);
+  const [clearingVisualizations, setClearingVisualizations] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -187,6 +196,17 @@ export default function ProductForm({ productId }: { productId?: string }) {
                 price: v.price == null ? "" : String(v.price),
               }))
             : [{ ...EMPTY_VARIANT }],
+          sizeMeasurements: product.sizeMeasurements?.map((row: Record<string, number | string | null>) => ({
+            rowKey: String(row.id ?? crypto.randomUUID()),
+            sizeLabel: String(row.sizeLabel ?? ""),
+            chestCm: row.chestCm == null ? "" : String(row.chestCm),
+            bustCm: row.bustCm == null ? "" : String(row.bustCm),
+            underbustCm: row.underbustCm == null ? "" : String(row.underbustCm),
+            waistCm: row.waistCm == null ? "" : String(row.waistCm),
+            hipsCm: row.hipsCm == null ? "" : String(row.hipsCm),
+            garmentLengthCm: row.garmentLengthCm == null ? "" : String(row.garmentLengthCm),
+            inseamCm: row.inseamCm == null ? "" : String(row.inseamCm),
+          })) ?? [],
         });
       })
       .catch((caught) => {
@@ -206,6 +226,14 @@ export default function ProductForm({ productId }: { productId?: string }) {
       const variants = [...f.variants];
       variants[i] = { ...variants[i], [key]: val };
       return { ...f, variants };
+    });
+  }
+
+  function setMeasurement(index: number, key: keyof MeasurementRow, value: string) {
+    setForm((current) => {
+      const sizeMeasurements = [...current.sizeMeasurements];
+      sizeMeasurements[index] = { ...sizeMeasurements[index], [key]: value };
+      return { ...current, sizeMeasurements };
     });
   }
 
@@ -257,6 +285,18 @@ export default function ProductForm({ productId }: { productId?: string }) {
           price: variant.price.trim() ? Number(variant.price) : null,
         }));
       })(),
+      sizeMeasurements: form.sizeMeasurements
+        .filter((row) => row.sizeLabel.trim() && Object.entries(row).some(([key, value]) => key !== "sizeLabel" && key !== "rowKey" && value.trim()))
+        .map((row) => ({
+          sizeLabel: row.sizeLabel.trim(),
+          chestCm: row.chestCm ? Number(row.chestCm) : null,
+          bustCm: row.bustCm ? Number(row.bustCm) : null,
+          underbustCm: row.underbustCm ? Number(row.underbustCm) : null,
+          waistCm: row.waistCm ? Number(row.waistCm) : null,
+          hipsCm: row.hipsCm ? Number(row.hipsCm) : null,
+          garmentLengthCm: row.garmentLengthCm ? Number(row.garmentLengthCm) : null,
+          inseamCm: row.inseamCm ? Number(row.inseamCm) : null,
+        })),
     };
 
     try {
@@ -290,6 +330,24 @@ export default function ProductForm({ productId }: { productId?: string }) {
       notifications.error(message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function clearAiVisualizations() {
+    if (!productId || clearingVisualizations || !window.confirm("Clear every cached AI model visualization for this product? New customer requests will generate fresh images.")) return;
+    setClearingVisualizations(true);
+    try {
+      const response = await fetch(`/api/admin/products/${productId}/visualizations`, { method: "DELETE", credentials: "same-origin" });
+      if (!response.ok) {
+        const failed = await response.json().catch(() => ({}));
+        throw new Error(failed.error || "Unable to clear cached visualizations.");
+      }
+      const payload = await response.json().catch(() => ({}));
+      notifications.success(`${payload.removed ?? 0} cached visualization${payload.removed === 1 ? "" : "s"} cleared.`);
+    } catch (caught) {
+      notifications.error(caught instanceof Error ? caught.message : "Unable to clear cached visualizations.");
+    } finally {
+      setClearingVisualizations(false);
     }
   }
 
@@ -470,6 +528,40 @@ export default function ProductForm({ productId }: { productId?: string }) {
       </section>
 
       {/* ── Submit ── */}
+      <section className="space-y-3">
+        <div className="border-b pb-2">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-gray-500">Size &amp; Fit Measurements</h2>
+          <p className="mt-1 text-xs leading-relaxed text-gray-500">Optional. Enter full garment circumference in centimetres, not laid-flat width. Length and inseam are linear measurements.</p>
+        </div>
+        {form.sizeMeasurements.length > 0 && (
+          <div className="max-w-full overflow-x-auto overscroll-x-contain">
+            <table className="w-full min-w-[68rem] text-sm">
+              <thead className="text-[10px] uppercase tracking-wider text-gray-500">
+                <tr>{["Size", "Chest", "Bust", "Underbust", "Waist", "Hips", "Length", "Inseam"].map((label) => <th key={label} className="pb-2 pr-2 text-left font-semibold">{label}</th>)}<th /></tr>
+              </thead>
+              <tbody>
+                {form.sizeMeasurements.map((row, index) => (
+                  <tr key={row.rowKey}>
+                    {MEASUREMENT_INPUT_KEYS.map((key) => (
+                      <td key={key} className="pb-2 pr-2"><input type={key === "sizeLabel" ? "text" : "number"} min={key === "sizeLabel" ? undefined : 0.1} max={key === "sizeLabel" ? undefined : 500} step={key === "sizeLabel" ? undefined : 0.1} value={row[key]} onChange={(event) => setMeasurement(index, key, event.target.value)} className={`input-field text-sm ${key === "sizeLabel" ? "w-20" : "w-28"}`} placeholder={key === "sizeLabel" ? "S, Mâ€¦" : "cm"} aria-label={`${key} for measurement row ${index + 1}`} /></td>
+                    ))}
+                    <td className="pb-2"><button type="button" onClick={() => setForm((current) => ({ ...current, sizeMeasurements: current.sizeMeasurements.filter((_, rowIndex) => rowIndex !== index) }))} className="inline-flex h-10 w-10 items-center justify-center text-gray-400 hover:text-red-600" aria-label={`Remove size measurement ${index + 1}`}><Trash2 size={14} /></button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <button type="button" onClick={() => setForm((current) => ({ ...current, sizeMeasurements: [...current.sizeMeasurements, { ...EMPTY_MEASUREMENT, rowKey: crypto.randomUUID() }] }))} className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-brand-black"><Plus size={14} /> Add size measurement</button>
+      </section>
+
+      {isEdit && (
+        <section className="flex flex-col gap-3 border border-gray-200 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div><h2 className="text-xs font-bold uppercase tracking-widest text-gray-700">AI Model Visualization Cache</h2><p className="mt-1 text-xs leading-relaxed text-gray-500">Generated images are supplementary and remain cached until the source/model changes or you clear them.</p></div>
+          <button type="button" onClick={() => void clearAiVisualizations()} disabled={clearingVisualizations} className="btn-outline min-h-11 shrink-0 px-4 text-xs disabled:opacity-60">{clearingVisualizations ? "Clearingâ€¦" : "Clear AI cache"}</button>
+        </section>
+      )}
+
       {error && (
         <p className="text-red-600 text-sm bg-red-50 border border-red-200 px-4 py-2.5">{error}</p>
       )}

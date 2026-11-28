@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import { getImageProps } from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
@@ -39,6 +39,34 @@ const FALLBACK_SLIDES: BannerSlide[] = [
 
 function safeHref(href: string | null): string {
   return href && (href.startsWith("/") || href.startsWith("https://")) ? href : "/shop";
+}
+
+function HeroSlidePicture({ item, priority }: { item: BannerSlide; priority: boolean }) {
+  const common = {
+    alt: "",
+    fill: true,
+    priority,
+    loading: priority ? "eager" as const : "lazy" as const,
+    className: "object-cover object-top",
+    sizes: "100vw",
+  };
+  const { props: desktop } = getImageProps({
+    ...common,
+    src: item.imageUrl,
+    unoptimized: !shouldOptimizeHeroImage(item.imageUrl),
+  });
+  const mobile = item.mobileImageUrl ? getImageProps({
+    ...common,
+    src: item.mobileImageUrl,
+    unoptimized: !shouldOptimizeHeroImage(item.mobileImageUrl),
+  }).props : null;
+
+  return (
+    <picture>
+      {mobile?.srcSet && <source media="(max-width: 639px)" srcSet={mobile.srcSet} />}
+      <img {...desktop} alt="" />
+    </picture>
+  );
 }
 
 export default function HeroBanner() {
@@ -86,7 +114,6 @@ export default function HeroBanner() {
 
   const slide = slides[active];
   if (!slide) return null;
-  const renderedSlideIndexes = [...new Set([active, (active + 1) % slides.length])];
 
   return (
     <section
@@ -98,24 +125,20 @@ export default function HeroBanner() {
       aria-roledescription="carousel"
       aria-label="Featured collections"
     >
-      {renderedSlideIndexes.map((index) => {
-        const item = slides[index];
-        return (
-        <div key={item.id} className={`absolute inset-0 transition-opacity duration-700 ${index === active ? "opacity-100" : "opacity-0"}`} aria-hidden={index !== active}>
-          <Image
-            src={item.imageUrl}
-            alt=""
-            fill
-            priority={index === 0}
-            unoptimized={!shouldOptimizeHeroImage(item.imageUrl)}
-            className="object-cover object-top"
-            sizes="100vw"
-          />
+      <AnimatePresence initial={false}>
+        <motion.div
+          key={slide.id}
+          className="absolute inset-0"
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reducedMotion ? undefined : { opacity: 0 }}
+          transition={{ duration: reducedMotion ? 0 : 0.7 }}
+        >
+          <HeroSlidePicture item={slide} priority={active === 0} />
           <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />
           <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/70 to-transparent" />
-        </div>
-        );
-      })}
+        </motion.div>
+      </AnimatePresence>
 
       <div className="relative z-10 container-store flex h-full flex-col justify-center">
         <AnimatePresence mode="wait">

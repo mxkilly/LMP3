@@ -103,16 +103,18 @@ test("share and reviews expose canonical, filtered, fit, zero-state, and helpful
     source("src/app/api/reviews/route.ts"),
     source("src/app/api/reviews/[id]/helpful/route.ts"),
   ]);
-  assert.equal((share.match(/<Dialog\.Trigger\b/g) ?? []).length, 1);
-  assert.equal((share.match(/<Share2 size=\{15\} aria-hidden="true" \/> Share/g) ?? []).length, 1);
+  assert.equal((share.match(/<Dialog\.Trigger\b/g) ?? []).length, 0);
+  assert.equal((share.match(/<Share2 size=\{16\} aria-hidden="true" \/> Share/g) ?? []).length, 1);
+  assert.match(share, /attemptNativeProductShare\(navigator, url, title\)/);
+  assert.match(share, /result === "unsupported" \|\| result === "failed"/);
   assert.match(share, /<Dialog\.Root modal open=\{open\}/);
   assert.match(share, /<Dialog\.Title[^>]*>Share this style<\/Dialog\.Title>/);
   assert.match(share, /<Dialog\.Close/);
-  assert.doesNotMatch(share, /share options|nativeShare|navigator\.share/i);
   assert.doesNotMatch(share, /onEscapeKeyDown|onInteractOutside/);
   assert.match(share, /copyLink/);
   assert.match(share, /navigator\.clipboard\.writeText\(url\)/);
-  for (const action of ["WhatsApp", "Facebook", "X", "Snapchat", "Copy Link"]) assert.match(share, new RegExp(action));
+  for (const action of ["WhatsApp", "Email", "Facebook", "X", "QR Code", "Copy Link"]) assert.match(share, new RegExp(action));
+  assert.doesNotMatch(share, /Snapchat|links\.snapchat/);
   assert.match(styles, /\.share-dialog-overlay\[data-state="open"\]/);
   assert.match(styles, /\.share-dialog-content\[data-state="closed"\]/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.share-dialog-overlay,[\s\S]*?\.share-dialog-content \{ animation: none !important; \}/);

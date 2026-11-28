@@ -17,29 +17,30 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  orders             Order[]
-  wishlist           Wishlist[]
-  addresses          Address[]
-  reviews            Review[]
-  aiConversations    AiConversation[] @relation("AiConversationCustomer")
-  assignedAiHandoffs AiHandoff[]      @relation("AiHandoffAssignee")
-  aiStyleProfile     AiStyleProfile?
+  orders              Order[]
+  wishlist            Wishlist[]
+  addresses           Address[]
+  reviews             Review[]
+  aiConversations     AiConversation[]     @relation("AiConversationCustomer")
+  assignedAiHandoffs  AiHandoff[]          @relation("AiHandoffAssignee")
+  aiStyleProfile      AiStyleProfile?
+  productInteractions ProductInteraction[]
 }
 
 model AiStyleProfile {
-  userId                  String   @id
-  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  usualClothingSize       String?
-  shoeSize                String?
-  preferredColors         String   @default("[]")
-  colorsToAvoid           String   @default("[]")
-  preferredStyles         String   @default("[]")
-  coveragePreferences     String   @default("[]")
-  budgetMinGhs            Int?
-  budgetMaxGhs            Int?
-  favoriteCategories      String   @default("[]")
-  createdAt               DateTime @default(now())
-  updatedAt               DateTime @updatedAt
+  userId              String   @id
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usualClothingSize   String?
+  shoeSize            String?
+  preferredColors     String   @default("[]")
+  colorsToAvoid       String   @default("[]")
+  preferredStyles     String   @default("[]")
+  coveragePreferences String   @default("[]")
+  budgetMinGhs        Int?
+  budgetMaxGhs        Int?
+  favoriteCategories  String   @default("[]")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 }
 
 model Category {
@@ -63,41 +64,104 @@ model Category {
 }
 
 model Product {
-  id            String           @id @default(cuid())
-  name          String
-  slug          String           @unique
-  description   String?
-  price         Float
-  comparePrice  Float?
-  categoryId    String
-  category      Category         @relation(fields: [categoryId], references: [id])
-  images        ProductImage[]
-  variants      ProductVariant[]
-  reviews       Review[]
-  productVisits ProductVisit[]
-  wishlistItems Wishlist[]
-  orderItems    OrderItem[]
-  aiUsageEvents AiUsage[]
-  isActive      Boolean          @default(true)
-  isFeatured    Boolean          @default(false)
-  isNew         Boolean          @default(true)
-  isTrending    Boolean          @default(false)
-  tags          String           @default("")
-  fabric        String?
-  careGuide     String?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  id                  String                   @id @default(cuid())
+  name                String
+  slug                String                   @unique
+  description         String?
+  price               Float
+  comparePrice        Float?
+  categoryId          String
+  category            Category                 @relation(fields: [categoryId], references: [id])
+  images              ProductImage[]
+  variants            ProductVariant[]
+  reviews             Review[]
+  productVisits       ProductVisit[]
+  wishlistItems       Wishlist[]
+  orderItems          OrderItem[]
+  aiUsageEvents       AiUsage[]
+  productInteractions ProductInteraction[]
+  sizeMeasurements    ProductSizeMeasurement[]
+  visualizations      ProductVisualization[]
+  isActive            Boolean                  @default(true)
+  isFeatured          Boolean                  @default(false)
+  isNew               Boolean                  @default(true)
+  isTrending          Boolean                  @default(false)
+  tags                String                   @default("")
+  fabric              String?
+  careGuide           String?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
 }
 
 model ProductImage {
-  id                String  @id @default(cuid())
+  id                String                 @id @default(cuid())
   url               String
   originalUrl       String?
-  backgroundRemoved Boolean @default(false)
+  backgroundRemoved Boolean                @default(false)
   alt               String?
-  position          Int     @default(0)
+  position          Int                    @default(0)
   productId         String
-  product           Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product           Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  visualizations    ProductVisualization[]
+}
+
+model ProductInteraction {
+  id           String   @id @default(cuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  identityHash String
+  eventType    String
+  day          DateTime
+  weight       Int
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+
+  @@unique([productId, identityHash, eventType, day])
+  @@index([identityHash, day])
+  @@index([productId, eventType, day])
+  @@index([expiresAt])
+}
+
+model ProductSizeMeasurement {
+  id              String   @id @default(cuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sizeLabel       String
+  chestCm         Float?
+  bustCm          Float?
+  underbustCm     Float?
+  waistCm         Float?
+  hipsCm          Float?
+  garmentLengthCm Float?
+  inseamCm        Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([productId, sizeLabel])
+  @@index([productId])
+}
+
+model ProductVisualization {
+  id            String       @id @default(cuid())
+  productId     String
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sourceImageId String
+  sourceImage   ProductImage @relation(fields: [sourceImageId], references: [id], onDelete: Cascade)
+  sourceVersion String
+  presentation  String
+  model         String
+  status        String       @default("PENDING")
+  imageUrl      String?
+  errorCode     String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([productId, sourceImageId, sourceVersion, presentation, model])
+  @@index([productId, status])
+  @@index([status, updatedAt])
 }
 
 model ProductVariant {
@@ -408,31 +472,31 @@ model OrderStatusEvent {
 }
 
 model WhatsAppDispatch {
-  id                String     @id @default(cuid())
-  orderId           String?
-  order             Order?     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  aiHandoffId       String?
-  aiHandoff         AiHandoff? @relation(fields: [aiHandoffId], references: [id], onDelete: Cascade)
-  event             String
-  dedupeKey         String     @unique
-  recipient         String
-  templateName      String
-  status            String     @default("PENDING")
-  attempts          Int        @default(0)
-  providerMessageId String?
-  deliveryStatus    String?
-  deliveryStatusRank Int       @default(0)
-  deliveryStatusAt  DateTime?
-  deliveredAt       DateTime?
-  readAt            DateTime?
-  failedAt          DateTime?
-  errorCode         String?
-  errorMessage      String?
-  processingAt      DateTime?
-  nextRetryAt       DateTime?
-  sentAt            DateTime?
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
+  id                 String     @id @default(cuid())
+  orderId            String?
+  order              Order?     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  aiHandoffId        String?
+  aiHandoff          AiHandoff? @relation(fields: [aiHandoffId], references: [id], onDelete: Cascade)
+  event              String
+  dedupeKey          String     @unique
+  recipient          String
+  templateName       String
+  status             String     @default("PENDING")
+  attempts           Int        @default(0)
+  providerMessageId  String?
+  deliveryStatus     String?
+  deliveryStatusRank Int        @default(0)
+  deliveryStatusAt   DateTime?
+  deliveredAt        DateTime?
+  readAt             DateTime?
+  failedAt           DateTime?
+  errorCode          String?
+  errorMessage       String?
+  processingAt       DateTime?
+  nextRetryAt        DateTime?
+  sentAt             DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   @@index([orderId, event])
   @@index([aiHandoffId, event])

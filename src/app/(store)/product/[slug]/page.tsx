@@ -23,6 +23,8 @@ import ProductGrid from "@/components/products/ProductGrid";
 import ProductGallery from "@/components/products/ProductGallery";
 import ProductShare from "@/components/products/ProductShare";
 import ProductReviews from "@/components/products/ProductReviews";
+import SizeFinder from "@/components/products/SizeFinder";
+import ProductVisualization from "@/components/products/ProductVisualization";
 import SizeGuideModal from "@/components/ui/SizeGuideModal";
 import type { Product } from "@/types";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -31,6 +33,11 @@ import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
 import { findExactVariant, uniqueVariantValues } from "@/lib/productVariants";
 import { productSwatchStyle } from "@/lib/productSwatches";
 import { getAiProductClickAttribution, recordAiClickThroughAddToBag } from "@/lib/ai/attribution.client";
+import {
+  analyticsConsentGranted,
+  discoveryRequestHeaders,
+  recordProductInteraction,
+} from "@/lib/productDiscovery.client";
 
 const RECENTLY_VIEWED_KEY = "lampsi_recently_viewed";
 
@@ -44,6 +51,7 @@ function trackRecentlyViewed(productId: string) {
 
 function trackProductVisit(productId: string) {
   try {
+    if (!analyticsConsentGranted(window.localStorage)) return;
     const key = `lampsi_product_visit_${productId}_${new Date().toISOString().slice(0, 10)}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
@@ -53,6 +61,7 @@ function trackProductVisit(productId: string) {
       body: JSON.stringify({ productId }),
       keepalive: true,
     });
+    recordProductInteraction(productId, "PRODUCT_VIEW");
   } catch {
     // Analytics must never affect shopping.
   }
@@ -76,6 +85,7 @@ export default function ProductPage() {
   const [notifyErr, setNotifyErr] = useState("");
   const [notifyLoading, setNotifyLoading] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [sizeFinderOpen, setSizeFinderOpen] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
   const [stickyVisible, setStickyVisible] = useState(false);
 
@@ -90,7 +100,10 @@ export default function ProductPage() {
     setLoading(true);
     setLoadError("");
     setProduct(null);
-    fetch(`/api/products/${encodeURIComponent(slug)}`, { signal: controller.signal })
+    fetch(`/api/products/${encodeURIComponent(slug)}`, {
+      signal: controller.signal,
+      headers: discoveryRequestHeaders(),
+    })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(response.status === 404 ? "Product not found." : "Unable to load this product.")))
       .then(({ product: p, related: rel }) => {
         setProduct(p);
@@ -167,6 +180,7 @@ export default function ProductPage() {
       const data = await res.json();
       if (res.ok) {
         setNotifySent(true);
+        recordProductInteraction(product.id, "NOTIFY_ME");
       } else {
         setNotifyErr(data.error || "Failed to subscribe");
       }
@@ -183,7 +197,7 @@ export default function ProductPage() {
         <div className="grid gap-8 md:grid-cols-2 lg:gap-12">
           <div className="grid grid-cols-[64px_1fr] gap-3 sm:grid-cols-[80px_1fr]">
             <div className="space-y-3">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="aspect-square w-full" />)}</div>
-            <div className="shimmer relative aspect-[3/4] w-full overflow-hidden"><span className="absolute inset-0 flex items-center justify-center text-[11px] font-black uppercase tracking-[0.32em] text-neutral-400/60">LAMPSI</span></div>
+            <div className="shimmer relative aspect-[3/4] w-full overflow-hidden bg-neutral-200" />
           </div>
           <div className="space-y-5 pt-3">
             <Skeleton className="h-3 w-24" /><Skeleton className="h-10 w-4/5" /><Skeleton className="h-7 w-28" />
@@ -300,8 +314,14 @@ export default function ProductPage() {
       }
     );
     if (aiAttribution) recordAiClickThroughAddToBag(product!.id);
+    recordProductInteraction(product!.id, "ADD_TO_BAG");
     setAddedToCart(true);
     setTimeout(() => setAddedToCart(false), 2000);
+  }
+
+  function handleWishlistToggle() {
+    if (!wishlisted) recordProductInteraction(product!.id, "WISHLIST_ADD");
+    toggle(product!.id);
   }
 
   return (
@@ -332,10 +352,10 @@ export default function ProductPage() {
 
       {/* Main content */}
       <div className="grid md:grid-cols-2 gap-8 lg:gap-12">
-        <ProductGallery images={product.images} productName={product.name} discountPercent={discountPercent} />
+        <ProductGallery images={product.images} productId={product.id} productName={product.name} discountPercent={discountPercent} />
 
         {/* Details */}
-        <div className="flex flex-col">
+        <div className="flex flex-col md:sticky md:top-24 md:self-start">
           {/* Name + rating */}
           <div className="mb-2">
             {(avgRating > 0) && (
@@ -358,7 +378,7 @@ export default function ProductPage() {
             )}
             <div className="flex items-start justify-between gap-3">
               <h1 className="min-w-0 text-2xl font-black leading-snug text-brand-black sm:text-3xl">{product.name}</h1>
-              <ProductShare slug={product.slug} title={product.name} />
+              <ProductShare productId={product.id} slug={product.slug} title={product.name} />
             </div>
           </div>
 
@@ -376,6 +396,15 @@ export default function ProductPage() {
               <span className="badge-sale">Save {discountPercent}%</span>
             )}
           </div>
+
+          <ProductVisualization
+            enabled={settings.ai_product_visualization_enabled === "true"}
+            productId={product.id}
+            productName={product.name}
+            sourceImageId={product.images[0]?.id}
+            categoryPath={categoryPath.map((category) => category.name)}
+            tags={product.tags}
+          />
 
           {/* Exact-variant stock state */}
           <div className="mb-3 flex flex-wrap items-center gap-3" aria-live="polite">
@@ -427,17 +456,15 @@ export default function ProductPage() {
           {/* Size selector */}
           {sizes.length > 0 && (
             <div className="mb-4">
-              <div className="flex items-center justify-between mb-2">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-widest">
                   Size: <span className="font-normal normal-case">{selectedSize}</span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSizeGuideOpen(true)}
-                  className="text-xs underline text-gray-500 hover:text-brand-black transition-colors cursor-pointer"
-                >
-                  Size Guide
-                </button>
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <button type="button" onClick={() => setSizeFinderOpen(true)} className="underline decoration-brand-pink underline-offset-4 hover:text-brand-pink">Find Your Size</button>
+                  <span aria-hidden="true" className="text-gray-300">|</span>
+                  <button type="button" onClick={() => setSizeGuideOpen(true)} className="text-gray-500 underline underline-offset-4 transition-colors hover:text-brand-black">View Size Guide</button>
+                </div>
               </div>
               <div className="flex gap-2 flex-wrap">
                 {sizes.map((size) => (
@@ -497,7 +524,7 @@ export default function ProductPage() {
               type="button"
               onClick={handleAddToCart}
               disabled={!canAddToCart}
-              className={`flex flex-1 items-center justify-center gap-2 py-4 text-sm font-bold uppercase tracking-widest transition-colors ${
+              className={`flex min-h-14 w-full flex-1 items-center justify-center gap-2 rounded-full py-4 text-sm font-bold uppercase tracking-widest transition-colors ${
                 addedToCart
                   ? "bg-green-600 text-white"
                   : !canAddToCart
@@ -510,8 +537,8 @@ export default function ProductPage() {
             </button>
             <button
               type="button"
-              onClick={() => toggle(product.id)}
-              className={`border-2 px-4 transition-colors ${
+              onClick={handleWishlistToggle}
+              className={`min-h-14 min-w-14 rounded-full border-2 px-4 transition-colors ${
                 wishlisted
                   ? "border-brand-red text-brand-red"
                   : "border-gray-300 text-gray-600 hover:border-brand-red hover:text-brand-red"
@@ -621,8 +648,12 @@ export default function ProductPage() {
                     </details>
                   )}
                   <details className="group py-1">
-                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-bold text-gray-900 marker:content-none">Shipping &amp; Returns <span className="text-lg font-normal transition-transform group-open:rotate-45">+</span></summary>
-                    <div className="space-y-2 pb-4"><p>{settings.delivery_standard_estimate}</p><p>Returns are accepted within at least {settings.returns_window_days} days, subject to the refund and cancellation policy.</p><Link href="/delivery-policy" className="font-semibold underline underline-offset-4">Delivery Policy</Link>{" · "}<Link href="/refund-cancellation-policy" className="font-semibold underline underline-offset-4">Refund &amp; Cancellation Policy</Link></div>
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-bold text-gray-900 marker:content-none">Shipping &amp; Delivery <span className="text-lg font-normal transition-transform group-open:rotate-45">+</span></summary>
+                    <div className="space-y-2 pb-4"><p>{settings.delivery_standard_estimate}</p><Link href="/delivery-policy" className="font-semibold underline underline-offset-4">View Delivery Policy</Link></div>
+                  </details>
+                  <details className="group py-1">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-bold text-gray-900 marker:content-none">Returns <span className="text-lg font-normal transition-transform group-open:rotate-45">+</span></summary>
+                    <div className="space-y-2 pb-4"><p>Returns are accepted within at least {settings.returns_window_days} days, subject to the refund and cancellation policy.</p><Link href="/refund-cancellation-policy" className="font-semibold underline underline-offset-4">Refund &amp; Cancellation Policy</Link></div>
                   </details>
                 </div>
               ) : (
@@ -650,6 +681,16 @@ export default function ProductPage() {
       )}
 
       {/* Size Guide Modal */}
+      <SizeFinder
+        open={sizeFinderOpen}
+        onOpenChange={setSizeFinderOpen}
+        productId={product.id}
+        productName={product.name}
+        categoryPath={categoryPath.map((category) => category.name)}
+        measurements={product.sizeMeasurements ?? []}
+        availableSizes={sizes.filter((size) => size.available && size.compatible).map((size) => size.value)}
+        onViewSizeGuide={() => setSizeGuideOpen(true)}
+      />
       <SizeGuideModal open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
 
       {/* Sticky mobile add-to-cart bar */}
@@ -664,7 +705,7 @@ export default function ProductPage() {
               type="button"
               onClick={handleAddToCart}
               disabled={!canAddToCart}
-              className={`flex items-center gap-2 px-6 py-3 text-sm font-bold uppercase tracking-wider flex-shrink-0 transition-colors ${
+              className={`flex min-h-12 flex-shrink-0 items-center gap-2 rounded-full px-6 py-3 text-sm font-bold uppercase tracking-wider transition-colors ${
                 addedToCart
                   ? "bg-green-600 text-white"
                   : "btn-primary"
