@@ -103,10 +103,33 @@ test("Admin measurement labels must match actual variant size labels", () => {
   assert.deepEqual(invalidSizeMeasurementLabels([{ sizeLabel: "M", bustCm: 98 }], [{ size: " M " }]), []);
 });
 
-test("generic positive-ease sizing is disabled for bras and lingerie", () => {
-  assert.equal(genericSizeFinderSupported(["Women", "Dresses"]), true);
-  assert.equal(genericSizeFinderSupported(["Women", "Bras & Lingerie"]), false);
+test("size finder is offered on garments and withheld from accessories", () => {
+  // Garments, however they are filed.
+  assert.equal(genericSizeFinderSupported(["Women", "Dresses"], "Cute denim dress"), true);
+  assert.equal(genericSizeFinderSupported(["Men"], "Polo Long Sleeve"), true);
+  assert.equal(genericSizeFinderSupported(["Ankara"], "Premium Senator fabric"), true);
+  assert.equal(genericSizeFinderSupported(["Curve+"], "Heavy denim jeans"), true);
+  assert.equal(genericSizeFinderSupported(["Streetwear"], "Sweet sweaters"), true);
+  assert.equal(genericSizeFinderSupported(["Kids"], "Kids two piece"), true);
+
+  // Accessories are withheld even when they sit inside an apparel department,
+  // which is exactly how the catalog files them.
+  assert.equal(genericSizeFinderSupported(["Men"], "Authentic Wristwatches"), false);
+  assert.equal(genericSizeFinderSupported(["Men"], "Authentic G-shocks"), false);
+  assert.equal(genericSizeFinderSupported(["Wristwatches"], "Classic dial"), false);
+  assert.equal(genericSizeFinderSupported(["Women"], "Comfy Heels"), false);
+  assert.equal(genericSizeFinderSupported(["Women"], "Floral comfy slippers"), false);
+  assert.equal(genericSizeFinderSupported(["Shoes"], "Pretty heels"), false);
+  assert.equal(genericSizeFinderSupported(["Bags"], "Combo deal"), false);
+  assert.equal(genericSizeFinderSupported(["Kids"], "Unisex kids footwear"), false);
+  assert.equal(genericSizeFinderSupported(["Women", "Bras & Lingerie"], "Bralette"), false);
   assert.equal(genericSizeFinderSupported(["Underwear"]), false);
+
+  // Wardrobe-adjacent wording must not trip the accessory filter.
+  assert.equal(genericSizeFinderSupported(["Men"], "Baggy jeans"), true);
+
+  // Nothing to go on means no recommendation rather than a guess.
+  assert.equal(genericSizeFinderSupported([], ""), false);
 });
 
 test("Admin and storefront wiring store garment measurements without a customer profile", async () => {

@@ -8,7 +8,7 @@ interface SkeletonProps {
 export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
-      className={cn("shimmer rounded-sm", className)}
+      className={cn("lampsi-skeleton rounded-sm", className)}
       aria-hidden="true"
     />
   );
@@ -17,12 +17,12 @@ export function Skeleton({ className }: SkeletonProps) {
 export function BrandedMediaSkeleton({ className }: SkeletonProps) {
   return (
     <div
-      className={cn("relative overflow-hidden bg-neutral-100", className)}
+      className={cn("lampsi-skeleton relative", className)}
       aria-hidden="true"
     >
       <span
         data-brand-watermark="LAMPSI"
-        className="absolute inset-0 flex items-center justify-center text-[clamp(1rem,3vw,1.75rem)] font-light tracking-[-0.06em] text-neutral-400/70"
+        className="lampsi-skeleton-mark absolute inset-0 flex items-center justify-center text-[clamp(1rem,3vw,1.75rem)] font-light tracking-[-0.06em] text-neutral-400/70"
       >
         LAM<span className="font-black">PSI</span>
       </span>
@@ -32,7 +32,7 @@ export function BrandedMediaSkeleton({ className }: SkeletonProps) {
 
 export function ProductCardSkeleton() {
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="product-card-skeleton">
+    <div className="lampsi-skeleton-card flex min-w-0 flex-col gap-3" data-testid="product-card-skeleton">
       <BrandedMediaSkeleton className="aspect-[3/4] w-full rounded-sm" />
       <Skeleton className="h-3 w-4/5" />
       <Skeleton className="h-3 w-2/5" />

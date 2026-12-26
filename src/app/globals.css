@@ -89,7 +89,15 @@
   }
 
   .product-card-hover {
-    @apply transition-[box-shadow,border-color] duration-300 hover:shadow-[0_12px_34px_rgba(0,0,0,0.08)];
+    transition: box-shadow var(--motion-base) var(--ease-store);
+  }
+
+  /* Gated to real pointers. Ungated, iOS and Android keep :hover latched
+     after a tap, so a card stays shadowed long after the finger lifts. */
+  @media (hover: hover) and (pointer: fine) {
+    .product-card-hover:hover {
+      box-shadow: 0 14px 40px -12px rgba(13, 13, 13, 0.18);
+    }
   }
 
   .product-card-layout {
@@ -110,6 +118,52 @@
     background-size: 200% 100%;
     animation: shimmer 1.8s ease-in-out infinite;
   }
+
+  /* ---------------------------------------------------------------------
+     LAMPSI loading skeletons.
+
+     The old .shimmer slid a grey gradient forever, which reads as a dull
+     pulse. These carry a single highlight that travels across and then
+     rests, so the eye gets a rhythm instead of a buzz — and the warm base
+     tone sits with brand-cream rather than the cold #f0f0f0 grey.
+     --------------------------------------------------------------------- */
+  .lampsi-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: #f2f1ef;
+    isolation: isolate;
+  }
+
+  .lampsi-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    transform: translate3d(-100%, 0, 0);
+    background: linear-gradient(
+      100deg,
+      rgba(255, 255, 255, 0) 12%,
+      rgba(255, 255, 255, 0.5) 40%,
+      rgba(255, 255, 255, 0.86) 50%,
+      rgba(255, 255, 255, 0.5) 60%,
+      rgba(255, 255, 255, 0) 88%
+    );
+    animation: lampsi-sweep 2100ms var(--ease-store) infinite;
+    animation-delay: var(--skeleton-delay, 0ms);
+  }
+
+  /* The wordmark is washed by the same highlight rather than animated on
+     its own, so the brand and the loading state move as one object. */
+  .lampsi-skeleton-mark {
+    position: relative;
+    z-index: 0;
+  }
+
+  /* Card rows shimmer as a wave instead of all at once. */
+  .lampsi-skeleton-card > *:nth-child(2) { --skeleton-delay: 90ms; }
+  .lampsi-skeleton-card > *:nth-child(3) { --skeleton-delay: 150ms; }
+  .lampsi-skeleton-card > *:nth-child(4) { --skeleton-delay: 210ms; }
 
   /* Product badges */
   .badge-new {
@@ -180,7 +234,6 @@
 .scroll-reveal {
   transition: opacity var(--motion-slow) var(--ease-store), transform var(--motion-slow) var(--ease-store);
   transition-delay: var(--reveal-delay, 0s);
-  will-change: opacity, transform;
 }
 .scroll-reveal[data-reveal-from="fade"] { transform: none; }
 .scroll-reveal[data-reveal-ready="true"][data-reveal-visible="false"] { opacity: 0; transform: translate3d(0, 14px, 0); }
@@ -191,15 +244,28 @@
 }
 .scroll-reveal-stagger[data-reveal-ready="true"][data-reveal-visible="false"] > * { opacity: 0; transform: translate3d(0, 10px, 0); }
 .scroll-reveal-stagger[data-reveal-visible="true"] > * { opacity: 1; transform: translate3d(0, 0, 0); }
-.scroll-reveal-stagger > *:nth-child(2) { transition-delay: 45ms; }
-.scroll-reveal-stagger > *:nth-child(3) { transition-delay: 90ms; }
-.scroll-reveal-stagger > *:nth-child(4) { transition-delay: 135ms; }
-.scroll-reveal-stagger > *:nth-child(n + 5) { transition-delay: 180ms; }
+/* A measured ramp rather than a cliff: the old rule pinned every child from
+   the 5th onward to one delay, so a 12-card grid arrived in two lumps. */
+.scroll-reveal-stagger > *:nth-child(2) { transition-delay: 40ms; }
+.scroll-reveal-stagger > *:nth-child(3) { transition-delay: 80ms; }
+.scroll-reveal-stagger > *:nth-child(4) { transition-delay: 120ms; }
+.scroll-reveal-stagger > *:nth-child(5) { transition-delay: 160ms; }
+.scroll-reveal-stagger > *:nth-child(6) { transition-delay: 200ms; }
+.scroll-reveal-stagger > *:nth-child(7) { transition-delay: 235ms; }
+.scroll-reveal-stagger > *:nth-child(8) { transition-delay: 270ms; }
+.scroll-reveal-stagger > *:nth-child(n + 9) { transition-delay: 300ms; }
 
 .store-dialog-overlay { animation: overlay-in var(--motion-base) ease-out; }
 .store-dialog-content { animation: drawer-in var(--motion-base) var(--ease-store); }
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes drawer-in { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
+/* Traveling highlight for skeletons: crosses, rests, repeats. */
+@keyframes lampsi-sweep {
+  0%   { transform: translate3d(-100%, 0, 0); }
+  62%  { transform: translate3d(100%, 0, 0); }
+  100% { transform: translate3d(100%, 0, 0); }
+}
 
 /* Product sharing uses Radix presence so both open and close motion can finish before unmount. */
 .share-dialog-overlay[data-state="open"] { animation: share-overlay-in 220ms ease-out both; }
@@ -293,6 +359,7 @@
     transform: none !important;
   }
   .shimmer { animation: none !important; background-position: 0 0; }
+  .lampsi-skeleton::after { animation: none !important; }
   .share-dialog-overlay,
   .share-dialog-content,
   .size-finder-overlay,

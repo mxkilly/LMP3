@@ -47,7 +47,7 @@ export default function SizeFinder({
   const [fitPreference, setFitPreference] = useState<FitPreference>("regular");
   const [usualSize, setUsualSize] = useState("");
   const [result, setResult] = useState<SizeFinderResult | null>(null);
-  const supported = genericSizeFinderSupported(categoryPath);
+  const supported = genericSizeFinderSupported(categoryPath, productName);
   const eligibleMeasurements = useMemo(
     () => availableSizeMeasurements(measurements, availableSizes),
     [availableSizes, measurements],

@@ -21,9 +21,10 @@
  *    OrderItem.variantId pointer stays valid. Order history is never touched —
  *    OrderItem also denormalises name/price/size/color, so past orders keep
  *    their size information regardless.
- * 3. RANGE STRINGS ("36-42", "28-36") are reported for MANUAL REVIEW and
- *    never auto-expanded. Guessing waist-size increments would invent stock
- *    that does not exist.
+ * 3. NUMERIC RANGES ARE EXPANDED at step 1 — "36-42" becomes
+ *    36,37,38,39,40,41,42 — because that is what the range denotes. Total
+ *    stock is divided evenly across the expanded sizes, with the earliest
+ *    sizes absorbing any remainder.
  * 4. A product is only transformed when it has exactly ONE active variant and
  *    that variant's size is comma-joined. Anything else is reported.
  * 5. The whole change for one product runs in a single transaction.
@@ -40,6 +41,7 @@
  */
 
 import { PrismaClient } from "@prisma/client";
+import { pathToFileURL } from "node:url";
 
 const prisma = new PrismaClient();
 
@@ -49,7 +51,7 @@ const ONLY_SLUG = (argv.find((a) => a.startsWith("--product=")) || "").split("="
 const LIMIT = Number((argv.find((a) => a.startsWith("--limit=")) || "").split("=")[1] || 0);
 
 /** Split "S, M, L" -> ["S","M","L"]. Trims, drops empties, de-dupes, preserves order. */
-function splitSizes(raw) {
+export function splitSizes(raw) {
   const out = [];
   for (const part of String(raw).split(",")) {
     const value = part.trim();
@@ -58,20 +60,33 @@ function splitSizes(raw) {
   return out;
 }
 
-/** True for "36-42" / "28-36" — a range, not a list. Never auto-expand these. */
-function isRange(raw) {
-  return /^\s*\d+\s*[-–]\s*\d+\s*$/.test(String(raw));
+/**
+ * Expand a numeric range into its constituent sizes.
+ *   "36-42" -> ["36","37","38","39","40","41","42"]
+ *   "28-36" -> ["28","29","30","31","32","33","34","35","36"]
+ * Returns null when the string is not a well-formed ascending numeric range,
+ * so callers can fall back to comma splitting.
+ */
+export function expandRange(raw) {
+  const match = /^\s*(\d+)\s*[-–]\s*(\d+)\s*$/.exec(String(raw));
+  if (!match) return null;
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  const out = [];
+  for (let n = start; n <= end; n += 1) out.push(String(n));
+  return out.length > 1 ? out : null;
 }
 
 /** Match the app's own key format so admin routes keep working unchanged. */
-function optionKeyFor(size, color) {
+export function optionKeyFor(size, color) {
   const s = size?.trim().toLowerCase() || "_";
   const c = color?.trim().toLowerCase() || "_";
   return `${s}|${c}`;
 }
 
 /** Spread `total` units across n sizes; earlier sizes absorb the remainder. */
-function distribute(total, n) {
+export function distribute(total, n) {
   const safeTotal = Math.max(0, Math.floor(total));
   const base = Math.floor(safeTotal / n);
   const remainder = safeTotal % n;
@@ -123,12 +138,9 @@ async function main() {
       continue;
     }
 
-    if (isRange(sizeText)) {
-      manual.push({ product: product.slug, size: sizeText, stock: only.stock });
-      continue;
-    }
-
-    const sizes = splitSizes(sizeText);
+    const rangeSizes = expandRange(sizeText);
+    const wasRange = Array.isArray(rangeSizes);
+    const sizes = wasRange ? rangeSizes : splitSizes(sizeText);
     if (sizes.length < 2) {
       skipped.push({ product: product.slug, reason: `single size "${sizeText}" — nothing to split` });
       continue;
@@ -143,6 +155,7 @@ async function main() {
       originalOptionKey: only.optionKey,
       originalSize: sizeText,
       originalStock: only.stock,
+      wasRange,
       sizes,
       stockPer,
       color: only.color,
@@ -159,7 +172,7 @@ async function main() {
     console.log(`WOULD SPLIT ${plan.length} product(s):\n`);
     for (const item of plan) {
       console.log(`  ${item.product}`);
-      console.log(`    "${item.originalSize}"  (stock ${item.originalStock})`);
+      console.log(`    "${item.originalSize}"${item.wasRange ? "   (numeric range, expanded at step 1)" : ""}   stock ${item.originalStock}`);
       console.log(`      -> ${item.sizes.length} variants:`);
       item.sizes.forEach((size, i) => {
         console.log(`         ${size.padEnd(6)} stock ${String(item.stockPer[i]).padStart(3)}   optionKey "${optionKeyFor(size, item.color)}"`);
@@ -232,9 +245,15 @@ async function main() {
   await prisma.$disconnect();
 }
 
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exit(1);
-  })
-  .finally(() => prisma.$disconnect());
+// Only run when executed directly, so the pure helpers stay importable by tests.
+const invokedDirectly =
+  process.argv[1] ? import.meta.url === pathToFileURL(process.argv[1]).href : false;
+
+if (invokedDirectly) {
+  main()
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    })
+    .finally(() => prisma.$disconnect());
+}

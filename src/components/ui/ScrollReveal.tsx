@@ -29,13 +29,26 @@ export default function ScrollReveal({
       return;
     }
 
+    // Resolve the starting state synchronously, in the same mutation batch as
+    // revealReady. Setting ready alone would paint one frame fully visible and
+    // then hide it, so below-the-fold blocks flashed before animating in.
+    const rect = el.getBoundingClientRect();
+    const alreadyInView = rect.top < window.innerHeight * 0.94 && rect.bottom > 0;
+    el.dataset.revealVisible = alreadyInView ? "true" : "false";
+    el.dataset.revealReady = "true";
+
+    if (alreadyInView) return;
+
+    // Reveal once. Re-running on every pass made content vanish and flash
+    // back in while scrolling up, which reads as a glitch rather than polish.
     const observer = new IntersectionObserver(
       ([entry]) => {
-        el.dataset.revealVisible = entry.isIntersecting ? "true" : "false";
+        if (!entry.isIntersecting) return;
+        el.dataset.revealVisible = "true";
+        observer.unobserve(el);
       },
       { rootMargin: "-6% 0px -8%", threshold: 0.08 }
     );
-    el.dataset.revealReady = "true";
     observer.observe(el);
     return () => observer.disconnect();
   }, []);

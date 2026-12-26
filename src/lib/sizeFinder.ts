@@ -29,8 +29,44 @@ function usable(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 300;
 }
 
-export function genericSizeFinderSupported(categoryPath: string[]): boolean {
-  return !categoryPath.some((value) => /\b(?:bra|lingerie|underwear|intimates?)\b/i.test(value));
+/**
+ * Worn on the body, but nothing a chest/waist/hip number can size. A watch,
+ * a bag and a shoe have no garment girth, so the finder would produce a
+ * recommendation it cannot stand behind. These win over every other signal.
+ *
+ * `\b` matters here: it keeps "baggy jeans" out of the `bag` branch.
+ */
+const SIZE_FINDER_ACCESSORY =
+  /\b(?:wrist[\s-]?watch(?:es)?|g[\s-]?shocks?|clock|clocks|bag|bags|purse|handbag|wallet|shoe|shoes|footwear|heel|heels|sandal|sandals|slipper|slippers|flip[\s-]?flops?|headband|headbands|belt|belts|jewellery|jewelry|necklace|necklaces|earring|earrings|bracelet|bracelets|brooch|cap|caps|hat|hats|sock|socks|sunglasses|spectacles|glasses|tie|ties|scarf|scarves|perfume|fragrance|lingerie|underwear|intimates?|bras?)\b/i;
+
+/** Named garments the finder can meaningfully size. */
+const SIZE_FINDER_APPAREL =
+  /\b(?:dress|dresses|gown|gowns|shirt|shirts|tee|tees|t-shirt|t-shirts|polo|blouse|top|tops|trouser|trousers|pant|pants|jean|jeans|skirt|skirts|jacket|jackets|hackett|coat|coats|suit|suits|two piece|ankara|knit|knitted|sweater|sweaters|hoodie|cardigan|romper|jumpsuit|legging|leggings|short|shorts|senator|boubou|kurta|outfit|outfits)\b/i;
+
+/**
+ * Broad apparel departments. The catalog files most product directly under
+ * "Men", "Women", "Kids" or "Curve+" with no garment subcategory, so those
+ * buckets count as apparel — the accessory check above has already run and
+ * is what keeps watches and heels out of them.
+ */
+const SIZE_FINDER_DEPARTMENT =
+  /\b(?:mens?|men's|wom[ae]n'?s?|ladies?|kids?|children'?s?|child|curve\+?|streetwear|ankara|apparel|clothing|fashion|unisex)\b/i;
+
+/**
+ * Decide whether "Find Your Size" belongs on a product.
+ *
+ * Both the category path and the product name are read, because the catalog
+ * puts watches and heels directly under "Men" and "Women" alongside genuine
+ * garments — neither signal is sufficient alone. Accessories are rejected
+ * first and unconditionally; everything else must name a garment or sit in an
+ * apparel department. Uncategorised products are unsupported rather than
+ * guessed at.
+ */
+export function genericSizeFinderSupported(categoryPath: string[], productName = ""): boolean {
+  const text = [...categoryPath, productName].join(" / ").trim();
+  if (!text) return false;
+  if (SIZE_FINDER_ACCESSORY.test(text)) return false;
+  return SIZE_FINDER_APPAREL.test(text) || SIZE_FINDER_DEPARTMENT.test(text);
 }
 
 function normalizedSize(value: string | null | undefined): string {

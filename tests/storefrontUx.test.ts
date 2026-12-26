@@ -57,10 +57,13 @@ test("storefront UX contracts keep one drawer, branded neutral skeletons, and re
     source("src/components/products/ProductShare.tsx"),
   ]);
   assert.equal((layout.match(/<CartNotificationGlobal/g) ?? []).length, 1);
-  assert.match(skeleton, /bg-neutral-100/);
+  // Neutral placeholder tone now lives in .lampsi-skeleton (warm #f2f1ef)
+  // rather than a cold Tailwind bg-neutral-100.
+  assert.match(skeleton, /lampsi-skeleton/);
   assert.match(skeleton, /data-brand-watermark="LAMPSI"/);
   assert.doesNotMatch(skeleton, /FASHION NOVA/i);
   assert.match(styles, /prefers-reduced-motion:\s*reduce/);
+  assert.match(styles, /\.lampsi-skeleton\s*\{[^}]*background-color/s);
   assert.doesNotMatch(card, /setInterval/);
   assert.match(card, /alternateImage/);
   assert.match(card, /disabled=\{unavailable/);

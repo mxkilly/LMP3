@@ -57,11 +57,15 @@ test("product and gallery skeleton media use branded neutral 3:4 placeholders", 
   assert.match(productCardSkeleton, /BrandedMediaSkeleton/);
   assert.match(productLoading, /BrandedMediaSkeleton/);
   assert.match(skeletons, /data-brand-watermark="LAMPSI"/);
-  assert.match(skeletons, /bg-neutral-100/);
+  // The warm neutral now comes from .lampsi-skeleton rather than a Tailwind
+  // grey, so the placeholder sits with brand-cream instead of #f5f5f5.
+  assert.match(skeletons, /lampsi-skeleton/);
 });
 
 test("skeleton shimmer respects reduced motion", async () => {
   const css = await source("src/app/globals.css");
   const reducedMotion = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
   assert.match(reducedMotion, /\.shimmer\s*\{[^}]*animation:\s*none/s);
+  // The traveling highlight must stop too, not just the old gradient slide.
+  assert.match(reducedMotion, /\.lampsi-skeleton::after\s*\{[^}]*animation:\s*none/s);
 });
