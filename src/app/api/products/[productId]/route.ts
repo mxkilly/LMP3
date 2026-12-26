@@ -52,12 +52,15 @@ function addScore(scores: Record<string, number>, value: string | null | undefin
   if (key) scores[key] = (scores[key] ?? 0) + weight;
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ productId: string }> }) {
   try {
-    const { slug } = await params;
-    let product = await prisma.product.findUnique({ where: { slug, isActive: true }, include: productInclude });
+    /* This segment resolves either identifier. The storefront product page links
+       by slug, while wishlist, checkout and the media/visualization routes pass
+       the product id — so try the slug first and fall back to the id. */
+    const { productId } = await params;
+    let product = await prisma.product.findUnique({ where: { slug: productId, isActive: true }, include: productInclude });
     if (!product) {
-      product = await prisma.product.findUnique({ where: { id: slug, isActive: true }, include: productInclude });
+      product = await prisma.product.findUnique({ where: { id: productId, isActive: true }, include: productInclude });
     }
     if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 });
 
@@ -129,7 +132,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     return NextResponse.json({ product, related });
   } catch (error) {
-    console.error("[products/:slug]", error);
+    console.error("[products/:productId]", error);
     return NextResponse.json({ error: "Failed to fetch product" }, { status: 500 });
   }
 }

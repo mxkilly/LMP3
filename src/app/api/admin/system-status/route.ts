@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { DEFAULT_PRODUCT_VISUAL_MODEL } from "@/lib/productVisualization";
+import { settingBoolean } from "@/lib/publicSettings";
+import { getPublicSettings } from "@/lib/siteSettings.server";
+import { aiVisualizationReadinessState, whatsappSystemReadinessState } from "@/lib/systemReadiness";
 import { getWhatsAppTemplateReadiness } from "@/lib/whatsapp";
 import { getWhatsAppEnvironmentReadiness } from "@/lib/whatsappProtocol";
 
@@ -16,23 +21,65 @@ const OPTIONAL_WHATSAPP_TEMPLATE_VARIABLES = [
   "WHATSAPP_DROP_TEMPLATE_NAME",
 ] as const;
 
+const ORDER_TEMPLATE_LABELS: Record<string, string> = {
+  PLACED: "Order placed",
+  PAYMENT_CONFIRMED: "Payment confirmed",
+  CONFIRMED: "Order confirmed",
+  PROCESSING: "Processing",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+  REFUNDED: "Refunded",
+};
+
+async function getVisualizationCacheStatus() {
+  try {
+    const [groups, lastGeneration] = await Promise.all([
+      prisma.productVisualization.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.productVisualization.findFirst({
+        orderBy: { updatedAt: "desc" },
+        select: { status: true, errorCode: true, updatedAt: true },
+      }),
+    ]);
+    const counts = Object.fromEntries(groups.map((group) => [group.status, group._count._all]));
+    return {
+      reachable: true,
+      total: Object.values(counts).reduce((sum, count) => sum + count, 0),
+      ready: counts.READY ?? 0,
+      pending: counts.PENDING ?? 0,
+      failed: counts.FAILED ?? 0,
+      lastGeneration: lastGeneration ? { ...lastGeneration, updatedAt: lastGeneration.updatedAt.toISOString() } : null,
+    };
+  } catch {
+    return { reachable: false, total: 0, ready: 0, pending: 0, failed: 0, lastGeneration: null };
+  }
+}
+
 export async function GET() {
   const auth = await requireAdmin();
   if (!auth.ok) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const whatsappReadiness = await getWhatsAppTemplateReadiness();
+  const [whatsappReadiness, publicSettings, visualizationCache] = await Promise.all([
+    getWhatsAppTemplateReadiness(),
+    getPublicSettings(),
+    getVisualizationCacheStatus(),
+  ]);
   const whatsappEnvironment = getWhatsAppEnvironmentReadiness();
   const approvalStatuses = new Map(whatsappReadiness.templates.map((template) => [template.name, template.status]));
   const orderTemplates = whatsappEnvironment.orderTemplates.map((template) => ({
     ...template,
+    group: "order" as const,
+    label: ORDER_TEMPLATE_LABELS[template.event] || template.event,
     approvalStatus: template.configuredName ? approvalStatuses.get(template.configuredName) || "UNVERIFIED" : "NOT_CONFIGURED",
   }));
   const optionalTemplates = OPTIONAL_WHATSAPP_TEMPLATE_VARIABLES.map((variable) => {
     const configuredName = process.env[variable]?.trim() || null;
-    return { variable, configured: Boolean(configuredName), configuredName, approvalStatus: configuredName ? approvalStatuses.get(configuredName) || "UNVERIFIED" : "NOT_CONFIGURED" };
+    return { group: "optional" as const, label: variable === "WHATSAPP_OPT_IN_TEMPLATE_NAME" ? "Marketing opt-in" : "Marketing drop alert", variable, configured: Boolean(configuredName), configuredName, approvalStatus: configuredName ? approvalStatuses.get(configuredName) || "UNVERIFIED" : "NOT_CONFIGURED" };
   });
   const aiHandoff = {
     ...whatsappEnvironment.aiHandoff,
+    group: "ai" as const,
+    label: "AI/Admin handoff",
     variable: "WHATSAPP_AI_HANDOFF_TEMPLATE_NAME",
     approvalStatus: whatsappEnvironment.aiHandoff.configuredName
       ? approvalStatuses.get(whatsappEnvironment.aiHandoff.configuredName) || "UNVERIFIED"
@@ -40,7 +87,27 @@ export async function GET() {
   };
   const whatsappTemplates = [...orderTemplates, aiHandoff, ...optionalTemplates];
   const approvedTemplateCount = whatsappTemplates.filter((template) => template.approvalStatus === "APPROVED").length;
-  const configuredWhatsAppTemplates = whatsappTemplates.filter((template) => template.configured);
+  const requiredTemplates = [...orderTemplates, aiHandoff];
+  const templateApprovalsVerified = whatsappReadiness.approvalCheck === "VERIFIED"
+    && requiredTemplates.every((template) => template.configured && template.approvalStatus === "APPROVED");
+  const whatsappStatus = whatsappSystemReadinessState({
+    accessTokenConfigured: whatsappEnvironment.accessTokenConfigured,
+    phoneNumberIdConfigured: whatsappEnvironment.phoneNumberIdConfigured,
+    businessAccountIdConfigured: whatsappEnvironment.businessAccountIdConfigured,
+    webhookReady: whatsappEnvironment.webhook.ready,
+    allOrderTemplatesConfigured: whatsappEnvironment.allDedicatedOrderTemplatesConfigured,
+    aiHandoffConfigured: whatsappEnvironment.aiHandoff.configured,
+    templateApprovalsVerified,
+  });
+  const visualModel = process.env.OPENAI_PRODUCT_VISUAL_MODEL?.trim() || DEFAULT_PRODUCT_VISUAL_MODEL;
+  const visualizationEnvironment = {
+    featureEnabled: settingBoolean(publicSettings.ai_product_visualization_enabled, false),
+    openAiConfigured: all("OPENAI_API_KEY"),
+    blobConfigured: all("BLOB_READ_WRITE_TOKEN"),
+    modelConfigured: Boolean(visualModel),
+    cacheReachable: visualizationCache.reachable,
+  };
+  const visualizationStatus = aiVisualizationReadinessState(visualizationEnvironment);
 
   const services = [
     {
@@ -68,6 +135,22 @@ export async function GET() {
       purpose: "Persistent product, banner, logo and social-preview image uploads",
     },
     {
+      id: "ai-visualization",
+      name: "AI Product Visualization",
+      configured: visualizationEnvironment.openAiConfigured && visualizationEnvironment.blobConfigured && visualizationEnvironment.modelConfigured,
+      ready: visualizationStatus === "READY",
+      status: visualizationStatus,
+      required: false,
+      variables: ["OPENAI_API_KEY", "BLOB_READ_WRITE_TOKEN", "OPENAI_PRODUCT_VISUAL_MODEL"],
+      purpose: "Supplementary female/male model presentations without changing catalog photography",
+      readiness: {
+        kind: "ai-visualization",
+        ...visualizationEnvironment,
+        model: visualModel,
+        cache: visualizationCache,
+      },
+    },
+    {
       id: "email",
       name: "Resend email",
       configured: all("RESEND_API_KEY", "FROM_EMAIL"),
@@ -87,7 +170,8 @@ export async function GET() {
       id: "whatsapp",
       name: "WhatsApp Cloud API",
       configured: whatsappEnvironment.senderCredentialsConfigured,
-      ready: whatsappReadiness.approvalCheck === "VERIFIED" && configuredWhatsAppTemplates.length > 0 && configuredWhatsAppTemplates.every((template) => template.approvalStatus === "APPROVED"),
+      ready: whatsappStatus === "READY",
+      status: whatsappStatus,
       required: false,
       variables: [
         "WHATSAPP_ACCESS_TOKEN",
@@ -104,14 +188,19 @@ export async function GET() {
       ],
       purpose: "Opt-in marketing templates and duplicate-safe transactional order updates",
       readiness: {
+        kind: "whatsapp",
         approvalCheck: whatsappReadiness.approvalCheck,
         approvedTemplateCount,
         templates: whatsappTemplates,
+        accessTokenConfigured: whatsappEnvironment.accessTokenConfigured,
+        phoneNumberIdConfigured: whatsappEnvironment.phoneNumberIdConfigured,
         senderCredentialsConfigured: whatsappEnvironment.senderCredentialsConfigured,
         businessAccountIdConfigured: whatsappEnvironment.businessAccountIdConfigured,
         graphApiVersion: whatsappEnvironment.graphApiVersion,
         language: whatsappEnvironment.language,
         allDedicatedOrderTemplatesConfigured: whatsappEnvironment.allDedicatedOrderTemplatesConfigured,
+        aiHandoffConfigured: whatsappEnvironment.aiHandoff.configured,
+        templateApprovalsVerified,
         retryWorkerEnabled: whatsappEnvironment.retryWorkerEnabled,
         webhook: whatsappEnvironment.webhook,
         legacyOrderTemplateConfigured: whatsappEnvironment.legacyOrderTemplateConfigured,

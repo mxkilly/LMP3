@@ -113,7 +113,7 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="container-store flex items-center justify-between gap-3 py-4">
+        <div className="container-store flex flex-col items-center justify-between gap-3 py-4 sm:flex-row">
           <Image src={mark} alt="" width={32} height={32} className="h-7 w-7 object-contain opacity-70" unoptimized={mark.startsWith("http")} />
           {showPayment && (
             <div className="flex flex-wrap gap-1.5">
@@ -121,7 +121,7 @@ export default function Footer() {
               <CashBadge />
             </div>
           )}
-          <p className="ml-auto text-[10px] text-gray-500">© {new Date().getFullYear()} {legalIdentity}. All Rights Reserved.</p>
+          <p className="text-center text-[10px] text-gray-500 sm:ml-auto sm:text-right">© {new Date().getFullYear()} {legalIdentity}. All Rights Reserved.</p>
         </div>
       </div>
     </footer>

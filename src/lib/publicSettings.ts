@@ -7,6 +7,7 @@ export const PUBLIC_SETTING_DEFAULTS = {
   favicon_url: "/brand/lampsi-mark.png",
   logo_url: "/brand/lampsi-logo.png",
   logo_dark_url: "/brand/lampsi-logo.png",
+  header_logo_scale: "115",
   twitter_handle: "",
   google_analytics_id: "",
 
@@ -78,6 +79,9 @@ export function mergePublicSettings(
   merged.returns_window_days = String(
     Number.isFinite(returnWindow) ? Math.max(14, Math.floor(returnWindow)) : 14
   );
+  merged.header_logo_scale = String(
+    Math.round(settingNumber(merged.header_logo_scale, 115, { min: 80, max: 140 }))
+  );
   return merged;
 }
 
@@ -94,6 +98,10 @@ export function settingNumber(
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(options.max ?? Number.POSITIVE_INFINITY, Math.max(options.min ?? Number.NEGATIVE_INFINITY, parsed));
+}
+
+export function headerLogoScale(value: string | undefined): number {
+  return settingNumber(value, 115, { min: 80, max: 140 }) / 100;
 }
 
 export function normalizeWhatsAppNumber(value: string | undefined): string {

@@ -543,7 +543,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
                 {form.sizeMeasurements.map((row, index) => (
                   <tr key={row.rowKey}>
                     {MEASUREMENT_INPUT_KEYS.map((key) => (
-                      <td key={key} className="pb-2 pr-2"><input type={key === "sizeLabel" ? "text" : "number"} min={key === "sizeLabel" ? undefined : 0.1} max={key === "sizeLabel" ? undefined : 500} step={key === "sizeLabel" ? undefined : 0.1} value={row[key]} onChange={(event) => setMeasurement(index, key, event.target.value)} className={`input-field text-sm ${key === "sizeLabel" ? "w-20" : "w-28"}`} placeholder={key === "sizeLabel" ? "S, Mâ€¦" : "cm"} aria-label={`${key} for measurement row ${index + 1}`} /></td>
+                      <td key={key} className="pb-2 pr-2"><input type={key === "sizeLabel" ? "text" : "number"} min={key === "sizeLabel" ? undefined : 0.1} max={key === "sizeLabel" ? undefined : 500} step={key === "sizeLabel" ? undefined : 0.1} value={row[key]} onChange={(event) => setMeasurement(index, key, event.target.value)} className={`input-field text-sm ${key === "sizeLabel" ? "w-20" : "w-28"}`} placeholder={key === "sizeLabel" ? "S, M…" : "cm"} aria-label={`${key} for measurement row ${index + 1}`} /></td>
                     ))}
                     <td className="pb-2"><button type="button" onClick={() => setForm((current) => ({ ...current, sizeMeasurements: current.sizeMeasurements.filter((_, rowIndex) => rowIndex !== index) }))} className="inline-flex h-10 w-10 items-center justify-center text-gray-400 hover:text-red-600" aria-label={`Remove size measurement ${index + 1}`}><Trash2 size={14} /></button></td>
                   </tr>
@@ -558,7 +558,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
       {isEdit && (
         <section className="flex flex-col gap-3 border border-gray-200 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div><h2 className="text-xs font-bold uppercase tracking-widest text-gray-700">AI Model Visualization Cache</h2><p className="mt-1 text-xs leading-relaxed text-gray-500">Generated images are supplementary and remain cached until the source/model changes or you clear them.</p></div>
-          <button type="button" onClick={() => void clearAiVisualizations()} disabled={clearingVisualizations} className="btn-outline min-h-11 shrink-0 px-4 text-xs disabled:opacity-60">{clearingVisualizations ? "Clearingâ€¦" : "Clear AI cache"}</button>
+          <button type="button" onClick={() => void clearAiVisualizations()} disabled={clearingVisualizations} className="btn-outline min-h-11 shrink-0 px-4 text-xs disabled:opacity-60">{clearingVisualizations ? "Clearing…" : "Clear AI cache"}</button>
         </section>
       )}
 

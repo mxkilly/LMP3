@@ -245,9 +245,11 @@ export default function ProductCard({
             onClick={() => addExactVariant(directVariant)}
             disabled={addingVariantId !== null}
             aria-label={`Add ${product.name} to bag`}
-            className="quick-add-touch absolute bottom-2 right-2 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-brand-black shadow-sm transition-[transform,box-shadow] active:scale-95 disabled:cursor-wait disabled:text-gray-400"
+            className="quick-add-touch absolute bottom-1.5 right-1.5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-transparent text-brand-black transition-transform active:scale-95 disabled:cursor-wait disabled:text-gray-400"
           >
-            <ShoppingBag size={17} aria-hidden="true" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white shadow-[0_3px_12px_rgba(0,0,0,0.14)]">
+              <ShoppingBag size={16} aria-hidden="true" />
+            </span>
           </button>
         ) : (
           <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -256,9 +258,11 @@ export default function ProductCard({
                 type="button"
                 disabled={!hasStock}
                 aria-label={hasStock ? `Choose options for ${product.name}` : `${product.name} is out of stock`}
-                className="quick-add-touch absolute bottom-2 right-2 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-brand-black shadow-sm transition-[transform,box-shadow] active:scale-95 disabled:cursor-not-allowed disabled:text-gray-400"
+                className="quick-add-touch absolute bottom-1.5 right-1.5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-transparent text-brand-black transition-transform active:scale-95 disabled:cursor-not-allowed disabled:text-gray-400"
               >
-                <ShoppingBag size={17} aria-hidden="true" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white shadow-[0_3px_12px_rgba(0,0,0,0.14)]">
+                  <ShoppingBag size={16} aria-hidden="true" />
+                </span>
               </button>
             </Dialog.Trigger>
             <Dialog.Portal>

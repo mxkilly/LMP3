@@ -79,6 +79,10 @@ test("Share and Save Photo controls keep 44px targets and use local QR/native fi
   assert.match(shareComponent, /h-11/);
   assert.match(shareComponent, /QRCode\.toDataURL/);
   assert.match(shareComponent, /QR code for/);
+  for (const label of ["Copy Link", "QR Code", "WhatsApp", "Email", "Facebook", "X"]) {
+    assert.ok(shareComponent.includes(label), `fallback should include ${label}`);
+  }
+  assert.match(shareComponent, /grid-cols-3/);
   assert.match(gallery, /Save photo/);
   assert.match(gallery, /navigator\.canShare/);
   assert.match(gallery, /files:\s*\[file\]/);

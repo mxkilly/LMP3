@@ -75,7 +75,9 @@ test("server generation is ID-only, high-fidelity, bounded, cached, and Blob-bac
   assert.match(migration, /CREATE UNIQUE INDEX "ProductVisualization_one_pending_product_model_key"[\s\S]*?WHERE "status" = 'PENDING'/);
   assert.match(adminRoute, /productVisualization\.deleteMany/);
   assert.match(component, /View on AI Model/);
-  assert.match(component, /AI visualization â€” appearance and garment details may vary\./);
+  assert.match(component, /On Female Model/);
+  assert.match(component, /On Male Model/);
+  assert.match(component, /AI visualization — appearance and garment details may vary\./);
   assert.doesNotMatch(component, /type="file"/);
   assert.equal(env.trimEnd().endsWith('# OPENAI_PRODUCT_VISUAL_MODEL="gpt-image-2.5-sunburst"'), true);
 });

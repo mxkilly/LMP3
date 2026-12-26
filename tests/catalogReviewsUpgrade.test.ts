@@ -117,7 +117,11 @@ test("share and reviews expose canonical, filtered, fit, zero-state, and helpful
   assert.doesNotMatch(share, /Snapchat|links\.snapchat/);
   assert.match(styles, /\.share-dialog-overlay\[data-state="open"\]/);
   assert.match(styles, /\.share-dialog-content\[data-state="closed"\]/);
-  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.share-dialog-overlay,[\s\S]*?\.share-dialog-content \{ animation: none !important; \}/);
+  const reducedMotion = styles.slice(styles.indexOf("@media (prefers-reduced-motion: reduce)"));
+  for (const className of ["share-dialog-overlay", "share-dialog-content", "size-finder-overlay", "size-finder-content", "size-finder-step"]) {
+    assert.match(reducedMotion, new RegExp(`\\.${className}`));
+  }
+  assert.match(reducedMotion, /animation: none !important/);
   assert.match(reviews, /No reviews yet/);
   assert.match(reviews, /Load more reviews/);
   assert.match(reviews, /REVIEW_SORT_OPTIONS/);

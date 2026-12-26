@@ -21,6 +21,7 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import SearchOverlay from "@/components/layout/SearchOverlay";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
+import { headerLogoScale } from "@/lib/publicSettings";
 import { formatPrice } from "@/lib/utils";
 import { cartPreviewState, customerFirstName } from "@/lib/storefrontPreview";
 import type { StorefrontNavigationItem } from "@/lib/storefrontNavigation";
@@ -188,6 +189,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
   const headerRef = useRef<HTMLElement>(null);
   const settings = usePublicSettings();
   const logo = settings.logo_dark_url || settings.logo_url || "/brand/lampsi-logo.png";
+  const logoScale = headerLogoScale(settings.header_logo_scale);
 
   // Float effect: glass + gold underline when scrolled, always visible
   useEffect(() => {
@@ -280,7 +282,16 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
             className="flex-shrink-0 transition-opacity hover:opacity-85"
             aria-label={`${settings.site_name} home`}
           >
-            <Image src={logo} alt={settings.site_name} width={210} height={70} className="h-10 w-auto object-contain" priority unoptimized={logo.startsWith("http")} />
+            <Image
+              src={logo}
+              alt={settings.site_name}
+              width={210}
+              height={70}
+              className="h-10 w-auto origin-center object-contain"
+              style={{ transform: `scale(${logoScale})` }}
+              priority
+              unoptimized={logo.startsWith("http")}
+            />
           </Link>
 
           {/* Desktop navigation uses deterministic overflow limits, avoiding layout reads. */}

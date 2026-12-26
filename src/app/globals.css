@@ -210,6 +210,12 @@
 }
 .share-dialog-content[data-state="open"] { animation: share-dialog-in 220ms var(--ease-store) both; }
 .share-dialog-content[data-state="closed"] { animation: share-dialog-out 180ms ease-in both; }
+.size-finder-overlay[data-state="open"] { animation: share-overlay-in 200ms ease-out both; }
+.size-finder-overlay[data-state="closed"] { animation: share-overlay-out 160ms ease-in both; }
+.size-finder-content { transform-origin: center bottom; will-change: transform, opacity; }
+.size-finder-content[data-state="open"] { animation: size-finder-in 200ms var(--ease-store) both; }
+.size-finder-content[data-state="closed"] { animation: size-finder-out 160ms ease-in both; }
+.size-finder-step { animation: size-finder-step-in 170ms ease-out both; }
 @keyframes share-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes share-overlay-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes share-dialog-in {
@@ -220,6 +226,9 @@
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.985); }
 }
+@keyframes size-finder-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes size-finder-out { from { opacity: 1; transform: translate3d(0, 0, 0); } to { opacity: 0; transform: translate3d(0, 6px, 0); } }
+@keyframes size-finder-step-in { from { opacity: 0; transform: translate3d(0, 5px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
 /* Search overlay slide-down */
 @keyframes slideDown {
@@ -233,6 +242,20 @@
   .share-dialog-content {
     transform: translate(-50%, -50%);
     transform-origin: center;
+  }
+  .size-finder-content {
+    transform: translate(-50%, -50%);
+    transform-origin: center;
+  }
+  .size-finder-content[data-state="open"] { animation-name: size-finder-in-desktop; }
+  .size-finder-content[data-state="closed"] { animation-name: size-finder-out-desktop; }
+  @keyframes size-finder-in-desktop {
+    from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)) scale(0.99); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  @keyframes size-finder-out-desktop {
+    from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    to { opacity: 0; transform: translate(-50%, calc(-50% + 4px)) scale(0.99); }
   }
   .share-dialog-content[data-state="open"] { animation-name: share-dialog-in-desktop; }
   .share-dialog-content[data-state="closed"] { animation-name: share-dialog-out-desktop; }
@@ -271,7 +294,10 @@
   }
   .shimmer { animation: none !important; background-position: 0 0; }
   .share-dialog-overlay,
-  .share-dialog-content { animation: none !important; }
+  .share-dialog-content,
+  .size-finder-overlay,
+  .size-finder-content,
+  .size-finder-step { animation: none !important; }
 }
 .search-overlay-enter { animation: slideDown 0.25s ease forwards; }
 

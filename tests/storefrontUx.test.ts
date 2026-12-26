@@ -50,15 +50,15 @@ test("share links use the canonical product URL without SDKs", () => {
   assert.equal("snapchat" in links, false);
 });
 
-test("storefront UX contracts keep one drawer, neutral skeletons, and reduced motion", async () => {
+test("storefront UX contracts keep one drawer, branded neutral skeletons, and reduced motion", async () => {
   const [layout, skeleton, styles, card, share] = await Promise.all([
     source("src/app/(store)/layout.tsx"), source("src/components/ui/Skeleton.tsx"),
     source("src/app/globals.css"), source("src/components/products/ProductCard.tsx"),
     source("src/components/products/ProductShare.tsx"),
   ]);
   assert.equal((layout.match(/<CartNotificationGlobal/g) ?? []).length, 1);
-  assert.match(skeleton, /bg-neutral-200/);
-  assert.doesNotMatch(skeleton, />\s*LAMPSI\s*</);
+  assert.match(skeleton, /bg-neutral-100/);
+  assert.match(skeleton, /data-brand-watermark="LAMPSI"/);
   assert.doesNotMatch(skeleton, /FASHION NOVA/i);
   assert.match(styles, /prefers-reduced-motion:\s*reduce/);
   assert.doesNotMatch(card, /setInterval/);
@@ -88,7 +88,7 @@ test("storefront layout renders content, benefits strip, then footer exactly onc
 });
 
 test("recommendations exclude the current product and inactive products", async () => {
-  const route = await source("src/app/api/products/[slug]/route.ts");
+  const route = await source("src/app/api/products/[productId]/route.ts");
   assert.match(route, /isActive:\s*true/);
   assert.match(route, /id:\s*\{\s*notIn:\s*\[product\.id/);
   assert.match(route, /product\.category\.parentId/);

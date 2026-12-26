@@ -127,6 +127,14 @@ test("Admin and storefront wiring store garment measurements without a customer 
   assert.match(component, /recordProductInteraction\(productId, "SIZE_FINDER"\)/);
   assert.match(component, /availableSizes/);
   assert.match(component, /enough garment measurements/i);
+  assert.match(component, /type SizeFinderStep = "intro" \| "measure"/);
+  assert.match(component, /How it works/i);
+  assert.match(component, /Get Started/);
+  assert.match(component, /Personalized fit is not available for this item yet/);
+  assert.match(component, /Use Listed Sizes/);
+  assert.match(component, /setStep\("intro"\)/);
+  assert.match(component, /setBody\(\{\}\)/);
+  assert.doesNotMatch(component, /localStorage|sessionStorage/);
   assert.match(createRoute, /invalidSizeMeasurementLabels/);
   assert.match(updateRoute, /invalidSizeMeasurementLabels/);
   assert.match(schema, /model ProductSizeMeasurement/);

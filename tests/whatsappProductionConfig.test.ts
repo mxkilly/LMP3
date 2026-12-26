@@ -193,8 +193,16 @@ test("Admin readiness reports non-secret WhatsApp configuration and template app
   assert.match(route, /configuredName/);
   assert.match(route, /retryWorkerEnabled/);
   assert.match(route, /webhook/);
+  assert.match(route, /ai-visualization/);
+  assert.match(route, /OPENAI_PRODUCT_VISUAL_MODEL/);
+  assert.match(route, /aiVisualizationReadinessState/);
+  assert.match(route, /whatsappSystemReadinessState/);
   assert.match(page, /Sender credentials/);
   assert.match(page, /Webhook verification/);
+  assert.match(page, /AI Product Visualization/);
+  assert.match(page, /OpenAI API key/);
+  assert.match(page, /Blob storage token/);
+  assert.match(page, /Configured but disabled/);
   assert.match(aiRoute, /templateApprovalStatus/);
   assert.match(aiRoute, /readinessIssues/);
   assert.match(aiForm, /readinessIssues/);

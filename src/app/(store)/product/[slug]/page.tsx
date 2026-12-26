@@ -27,7 +27,7 @@ import SizeFinder from "@/components/products/SizeFinder";
 import ProductVisualization from "@/components/products/ProductVisualization";
 import SizeGuideModal from "@/components/ui/SizeGuideModal";
 import type { Product } from "@/types";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { BrandedMediaSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { normalizeWhatsAppNumber } from "@/lib/publicSettings";
 import { findExactVariant, uniqueVariantValues } from "@/lib/productVariants";
@@ -197,7 +197,7 @@ export default function ProductPage() {
         <div className="grid gap-8 md:grid-cols-2 lg:gap-12">
           <div className="grid grid-cols-[64px_1fr] gap-3 sm:grid-cols-[80px_1fr]">
             <div className="space-y-3">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="aspect-square w-full" />)}</div>
-            <div className="shimmer relative aspect-[3/4] w-full overflow-hidden bg-neutral-200" />
+            <BrandedMediaSkeleton className="aspect-[3/4] w-full" />
           </div>
           <div className="space-y-5 pt-3">
             <Skeleton className="h-3 w-24" /><Skeleton className="h-10 w-4/5" /><Skeleton className="h-7 w-28" />

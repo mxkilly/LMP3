@@ -177,6 +177,7 @@ interface Settings {
   favicon_url:             string;
   logo_url:                string;
   logo_dark_url:           string;
+  header_logo_scale:       string;
   twitter_handle:          string;
   google_analytics_id:     string;
   ai_product_visualization_enabled: string;
@@ -238,6 +239,7 @@ const DEFAULTS: Settings = {
   favicon_url:             "",
   logo_url:                "",
   logo_dark_url:           "",
+  header_logo_scale:       "115",
   twitter_handle:          "",
   google_analytics_id:     "",
   ai_product_visualization_enabled: "false",
@@ -619,6 +621,25 @@ export default function SettingsPage() {
                     <SettingsFieldError name="logo_dark_url" errors={fieldErrors} />
                     <p className="text-xs text-gray-400 mt-0.5">Shown on dark backgrounds (header/footer)</p>
                   </div>
+                </div>
+
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-4">
+                    <label htmlFor="setting-header_logo_scale" className="text-xs font-semibold">Header logo scale</label>
+                    <output htmlFor="setting-header_logo_scale" className="text-xs font-bold tabular-nums text-gray-600">{settings.header_logo_scale}%</output>
+                  </div>
+                  <input
+                    type="range"
+                    {...fieldProps("header_logo_scale")}
+                    min="80"
+                    max="140"
+                    step="1"
+                    value={settings.header_logo_scale}
+                    onChange={(event) => setNum("header_logo_scale", event.target.value)}
+                    className="w-full accent-brand-pink"
+                  />
+                  <SettingsFieldError name="header_logo_scale" errors={fieldErrors} />
+                  <p className="mt-1 text-xs text-gray-400">Scales the logo from 80% to 140% without changing the header height or navigation alignment.</p>
                 </div>
 
                 <div>

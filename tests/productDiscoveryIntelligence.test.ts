@@ -223,7 +223,7 @@ test("the additive schema and route enforce daily dedupe without raw network ide
 });
 
 test("the product route personalizes only from a consent-signalling session and safe candidates", async () => {
-  const route = await source("src/app/api/products/[slug]/route.ts");
+  const route = await source("src/app/api/products/[productId]/route.ts");
   assert.match(route, /x-lampsi-discovery-session/);
   assert.match(route, /isValidDiscoverySessionId/);
   assert.match(route, /rankDiscoveryProducts/);

@@ -48,6 +48,8 @@ test("mobile product cards use an accessible circular bag control without changi
 
   assert.match(card, /aria-label=\{`Add \$\{product\.name\} to bag`\}/);
   assert.match(card, /h-11 w-11/);
+  assert.match(card, /quick-add-touch[^\n]*bg-transparent/);
+  assert.match(card, /h-9 w-9[^\n]*rounded-full[^\n]*bg-white/);
   assert.match(card, /resolveDirectQuickAddVariant\(product\.variants\)/);
   assert.match(card, /directVariant\s*\?/);
   assert.match(card, /quick-add-desktop/);
@@ -95,5 +97,8 @@ test("Back to Top yields while floating support controls are expanded", async ()
 test("footer copyright prefers the configured legal identity", async () => {
   const footer = await source("src/components/layout/Footer.tsx");
   assert.match(footer, /settings\.legal_business_name\s*\|\|\s*settings\.site_name/);
+  assert.match(footer, /flex-col[^\n]*sm:flex-row/);
+  assert.doesNotMatch(footer, /hidden[^\n]*All Rights Reserved/);
+  assert.match(footer, /© \{new Date\(\)\.getFullYear\(\)\}/);
   assert.match(footer, /All Rights Reserved\./);
 });

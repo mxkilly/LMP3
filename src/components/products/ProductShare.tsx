@@ -66,10 +66,10 @@ export default function ProductShare({ productId, slug, title }: { productId: st
   }
 
   const options = [
-    { label: "WhatsApp", href: links.whatsapp, icon: MessageCircle },
-    { label: "Email", href: links.email, icon: Mail },
-    { label: "Facebook", href: links.facebook, icon: Facebook },
-    { label: "X", href: links.x, icon: Share2 },
+    { label: "WhatsApp", href: links.whatsapp, icon: MessageCircle, iconClass: "bg-emerald-50 text-emerald-700" },
+    { label: "Email", href: links.email, icon: Mail, iconClass: "bg-amber-50 text-amber-700" },
+    { label: "Facebook", href: links.facebook, icon: Facebook, iconClass: "bg-blue-50 text-blue-700" },
+    { label: "X", href: links.x, icon: Share2, iconClass: "bg-neutral-100 text-neutral-900" },
   ];
 
   return (
@@ -84,11 +84,26 @@ export default function ProductShare({ productId, slug, title }: { productId: st
           <Dialog.Title className="text-lg font-black uppercase tracking-tight">Share this style</Dialog.Title>
           <Dialog.Description className="mt-1 pr-10 text-sm text-gray-500">Send {title} to a friend.</Dialog.Description>
           <Dialog.Close className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100" aria-label="Close share dialog"><X size={20} aria-hidden="true" /></Dialog.Close>
-          <div className="mt-5 grid grid-cols-2 gap-2">
-            {options.map(({ label, href, icon: Icon }) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" onClick={() => recordProductInteraction(productId, "SHARE")} className="flex min-h-12 items-center gap-2 rounded-sm border border-gray-200 px-3 text-sm font-semibold transition-colors hover:border-brand-black"><Icon size={16} aria-hidden="true" />{label}</a>)}
-            <button type="button" onClick={() => { recordProductInteraction(productId, "SHARE"); setQrOpen(true); }} className="flex min-h-12 items-center gap-2 rounded-sm border border-gray-200 px-3 text-sm font-semibold transition-colors hover:border-brand-black"><QrCode size={16} aria-hidden="true" />QR Code</button>
+          <div className="mt-5 grid grid-cols-3 gap-2">
+            <button type="button" onClick={copyLink} className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 px-2 text-center text-xs font-bold transition-[border-color,background-color] hover:border-brand-black hover:bg-gray-50">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-900">{copied ? <Check size={17} aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}</span>
+              {copied ? "Link copied" : "Copy Link"}
+            </button>
+            <button type="button" onClick={() => { recordProductInteraction(productId, "SHARE"); setQrOpen(true); }} className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 px-2 text-center text-xs font-bold transition-[border-color,background-color] hover:border-brand-black hover:bg-gray-50">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-900"><QrCode size={17} aria-hidden="true" /></span>
+              QR Code
+            </button>
+            {options.map(({ label, href, icon: Icon, iconClass }) => (
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer" onClick={() => recordProductInteraction(productId, "SHARE")} className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 px-2 text-center text-xs font-bold transition-[border-color,background-color] hover:border-brand-black hover:bg-gray-50">
+                <span className={`flex h-9 w-9 items-center justify-center rounded-full ${iconClass}`}><Icon size={17} aria-hidden="true" /></span>
+                {label}
+              </a>
+            ))}
           </div>
-          <button type="button" onClick={copyLink} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-sm bg-brand-black px-4 text-sm font-bold text-white hover:bg-brand-pink">{copied ? <><Check size={17} aria-hidden="true" /> Link copied</> : copyFailed ? <><Copy size={17} aria-hidden="true" /> Copy failed — try again</> : <><Copy size={17} aria-hidden="true" /> Copy Link</>}</button>
+          <div className="mt-4 rounded-lg bg-neutral-100 px-3 py-2.5">
+            <p className="truncate text-xs text-gray-500">{url}</p>
+            {copyFailed && <p role="alert" className="mt-1 text-xs font-semibold text-red-700">Copy failed — try again.</p>}
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
       <Dialog.Root modal open={qrOpen} onOpenChange={setQrOpen}>

@@ -116,6 +116,12 @@ function validateSetting(key: string, raw: string): string | null {
       return `Enter a whole number from ${min} to ${max}.`;
     }
   }
+  if (key === "header_logo_scale") {
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < 80 || parsed > 140) {
+      return "Enter a whole number from 80 to 140.";
+    }
+  }
   const urlError = validateHttpUrlOrPath(key, value);
   if (urlError) return urlError;
   if ((key === "contact_email" || key === "privacy_contact_email") && value && !z.string().email().safeParse(value).success) {

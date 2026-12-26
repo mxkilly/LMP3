@@ -240,7 +240,7 @@ export default function AnalyticsPage() {
                     <p className="mt-1 text-xs text-gray-400">Weighted consented demand, live stock, and non-cancelled/non-refunded placed units.</p>
                   </div>
                 </div>
-                <p className="text-xs font-semibold text-gray-500">Advisory only â€” inventory is never changed here.</p>
+                <p className="text-xs font-semibold text-gray-500">Advisory only — inventory is never changed here.</p>
               </div>
               {data.stockOpportunities.length === 0 ? (
                 <p className="py-8 text-center text-sm text-gray-400">No stock opportunities in this period.</p>
@@ -253,7 +253,7 @@ export default function AnalyticsPage() {
                     <tbody className="divide-y divide-gray-100">
                       {data.stockOpportunities.map((item) => (
                         <tr key={item.productId}>
-                          <td className="py-3 pr-4"><p className="max-w-64 truncate font-semibold text-gray-900">{item.name}</p><p className="mt-0.5 text-[10px] text-gray-400">{item.views} views Â· {item.currentWishlistCount} wishlists Â· {item.stockNotificationCount} alerts</p></td>
+                          <td className="py-3 pr-4"><p className="max-w-64 truncate font-semibold text-gray-900">{item.name}</p><p className="mt-0.5 text-[10px] text-gray-400">{item.views} views · {item.currentWishlistCount} wishlists · {item.stockNotificationCount} alerts</p></td>
                           <td className="py-3 pr-4"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${OPPORTUNITY_COLOR[item.priority]}`}>{item.priority === "WATCH" ? "Watch" : item.priority}</span></td>
                           <td className="py-3 pr-4 text-right font-semibold">{item.stock}</td>
                           <td className="py-3 pr-4 text-right">{item.demandPoints}</td>

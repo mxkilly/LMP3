@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { mergePublicSettings } from "../src/lib/publicSettings.ts";
+import { headerLogoScale, mergePublicSettings } from "../src/lib/publicSettings.ts";
 import * as heroBanners from "../src/lib/heroBanners.ts";
 
 async function source(path: string) {
@@ -32,14 +32,20 @@ test("Hero visibility persistence is separate from Banner records", async () => 
   assert.match(home, /showHero\s*&&\s*<HeroBanner/);
 });
 
-test("storefront logo gains subtle prominence without increasing header height", async () => {
+test("storefront logo scale is admin-controlled and bounded without increasing header height", async () => {
   const header = await source("src/components/layout/Header.tsx");
+  assert.equal(mergePublicSettings().header_logo_scale, "115");
+  assert.equal(headerLogoScale(undefined), 1.15);
+  assert.equal(headerLogoScale("80"), 0.8);
+  assert.equal(headerLogoScale("140"), 1.4);
+  assert.equal(headerLogoScale("500"), 1.4);
+  assert.equal(headerLogoScale("invalid"), 1.15);
   assert.match(header, /className="flex h-16 items-center/);
-  assert.match(header, /className="h-10 w-auto object-contain"/);
-  assert.doesNotMatch(header, /className="h-9 w-auto object-contain"/);
+  assert.match(header, /headerLogoScale\(settings\.header_logo_scale\)/);
+  assert.match(header, /transform: `scale\(\$\{logoScale\}\)`/);
 });
 
-test("product and gallery skeleton media are neutral 3:4 blocks without branding", async () => {
+test("product and gallery skeleton media use branded neutral 3:4 placeholders", async () => {
   const [skeletons, productPage] = await Promise.all([
     source("src/components/ui/Skeleton.tsx"),
     source("src/app/(store)/product/[slug]/page.tsx"),
@@ -48,10 +54,10 @@ test("product and gallery skeleton media are neutral 3:4 blocks without branding
   const productLoading = productPage.slice(productPage.indexOf("if (loading)"), productPage.indexOf("if (loadError)"));
   assert.match(productCardSkeleton, /aspect-\[3\/4\]/);
   assert.match(productLoading, /aspect-\[3\/4\]/);
-  assert.match(productCardSkeleton, /bg-neutral-200/);
-  assert.match(productLoading, /bg-neutral-200/);
-  assert.doesNotMatch(productCardSkeleton, />\s*LAMPSI\s*</);
-  assert.doesNotMatch(productLoading, />\s*LAMPSI\s*</);
+  assert.match(productCardSkeleton, /BrandedMediaSkeleton/);
+  assert.match(productLoading, /BrandedMediaSkeleton/);
+  assert.match(skeletons, /data-brand-watermark="LAMPSI"/);
+  assert.match(skeletons, /bg-neutral-100/);
 });
 
 test("skeleton shimmer respects reduced motion", async () => {

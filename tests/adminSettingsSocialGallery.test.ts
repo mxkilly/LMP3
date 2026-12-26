@@ -43,6 +43,20 @@ test("settings validation returns field-addressable errors and never accepts pro
   assert.match(settingsPage, /SettingsFieldError/);
 });
 
+test("header logo scale is editable only within the supported range", async () => {
+  const [settingsLogic, settingsPage] = await Promise.all([
+    source("src/lib/adminSettings.ts"),
+    source("src/app/admin/settings/page.tsx"),
+  ]);
+
+  assert.match(settingsLogic, /key === "header_logo_scale"/);
+  assert.match(settingsLogic, /parsed < 80 \|\| parsed > 140/);
+  assert.match(settingsLogic, /Enter a whole number from 80 to 140\./);
+  assert.match(settingsPage, /Header logo scale/);
+  assert.match(settingsPage, /min="80"/);
+  assert.match(settingsPage, /max="140"/);
+});
+
 test("social gallery uses official API boundaries and contains no sample fallback", async () => {
   const [server, parser, component, home, publicSettings] = await Promise.all([
     source("src/lib/socialGallery.server.ts"),
