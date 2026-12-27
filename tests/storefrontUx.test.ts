@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { cartDisplaySubtotal, freeDeliveryProgress } from "../src/lib/cartPresentation.ts";
 import { nextGalleryIndex } from "../src/lib/productGallery.ts";
 import { canonicalProductUrl, productShareLinks } from "../src/lib/productShare.ts";
-import { canQuickAddSizeDirectly, findExactVariant, resolveDirectQuickAddVariant } from "../src/lib/productVariants.ts";
+import { canQuickAddSizeDirectly, findExactVariant, resolveDirectQuickAddVariant, uniqueVariantValues } from "../src/lib/productVariants.ts";
 
 const variants = [
   { id: "red-s", size: "S", color: "Red", stock: 1 },
@@ -22,6 +22,37 @@ test("quick add resolves only exact, in-stock variants", () => {
   assert.equal(canQuickAddSizeDirectly(variants, "S"), undefined, "ambiguous colors must not be guessed");
   assert.equal(canQuickAddSizeDirectly(variants, "M"), undefined, "out-of-stock size must not be added");
   assert.equal(resolveDirectQuickAddVariant([{ id: "only", stock: 1 }])?.id, "only");
+});
+
+test("comma-joined sizes become individually selectable options", () => {
+  // The real catalog row behind "Classy denim dress" stores every size in one
+  // variant. Before this the PDP offered a single button reading
+  // "S, M, L, XL, 2XL, 3XL", so no size could actually be chosen.
+  const listed = [{ id: "dress", size: "S, M, L, XL, 2XL, 3XL", color: null, stock: 20 }];
+
+  const options = uniqueVariantValues(listed as never, "size");
+  assert.deepEqual(options.map((option) => option.value), ["S", "M", "L", "XL", "2XL", "3XL"]);
+  assert.equal(options.every((option) => option.available), true);
+
+  // Selecting any one of them must resolve to the variant that carries it.
+  for (const size of ["S", "M", "XL", "3XL"]) {
+    assert.equal(findExactVariant(listed as never, { size })?.id, "dress", `size ${size}`);
+  }
+  assert.equal(findExactVariant(listed as never, { size: "XXL" }), undefined);
+
+  // An exact row must still win over a listed one, so overlapping data can
+  // never silently resolve to the wrong variant.
+  const mixed = [
+    { id: "listed", size: "S, M, L", color: null, stock: 20 },
+    { id: "exact", size: "M", color: null, stock: 3 },
+  ];
+  assert.equal(findExactVariant(mixed as never, { size: "M" })?.id, "exact");
+  assert.equal(findExactVariant(mixed as never, { size: "L" })?.id, "listed");
+});
+
+test("colour values are never split into a list", () => {
+  const colours = [{ id: "one", size: "S", color: "Red, Blue", stock: 1 }];
+  assert.deepEqual(uniqueVariantValues(colours as never, "color").map((c) => c.value), ["Red, Blue"]);
 });
 
 test("cart presentation calculates subtotal and configured delivery progress", () => {

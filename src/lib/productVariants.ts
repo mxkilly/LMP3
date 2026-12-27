@@ -9,6 +9,38 @@ function normalized(value: string | null | undefined): string {
   return value?.trim() ?? "";
 }
 
+/**
+ * Some catalog rows keep several sizes in a single variant, comma-joined —
+ * "S, M, L, XL, 2XL, 3XL". The PDP used to render that as one unselectable
+ * button, so a shopper could not choose a size at all. Splitting here gives
+ * the storefront real choices even before the underlying data is normalised.
+ *
+ * Colours are never split: a colour name is not a list.
+ */
+function sizeTokens(value: string | null | undefined): string[] {
+  const raw = normalized(value);
+  if (!raw) return [];
+  if (!raw.includes(",")) return [raw];
+
+  const parts = raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  return parts.length ? parts : [raw];
+}
+
+/**
+ * True when a variant offers the given size, either as its whole value or as
+ * one entry in a comma-joined list.
+ */
+function sizeMatches(variantSize: string | null | undefined, size: string): boolean {
+  const wanted = normalized(size);
+  if (!wanted) return false;
+  if (normalized(variantSize) === wanted) return true;
+  return sizeTokens(variantSize).some((token) => token === wanted);
+}
+
 export function findExactVariant(
   variants: ProductVariant[],
   selection: { size?: string; color?: string }
@@ -16,9 +48,19 @@ export function findExactVariant(
   const size = normalized(selection.size);
   const color = normalized(selection.color);
 
-  return variants.find(
+  // Prefer a variant that literally carries this size before falling back to
+  // one that lists it among several, so overlapping rows can never silently
+  // resolve to the wrong variant.
+  const exact = variants.find(
     (variant) =>
       normalized(variant.size) === size &&
+      normalized(variant.color) === color
+  );
+  if (exact) return exact;
+
+  return variants.find(
+    (variant) =>
+      sizeMatches(variant.size, size) &&
       normalized(variant.color) === color
   );
 }
@@ -38,7 +80,7 @@ export function uniqueVariantValues(
     if (
       compatibleWith.size &&
       field !== "size" &&
-      normalized(variant.size) !== normalized(compatibleWith.size)
+      !sizeMatches(variant.size, compatibleWith.size)
     ) continue;
     if (
       compatibleWith.color &&
@@ -46,9 +88,15 @@ export function uniqueVariantValues(
       normalized(variant.color) !== normalized(compatibleWith.color)
     ) continue;
 
-    const value = normalized(variant[field]);
-    if (!value) continue;
-    values.set(value, Boolean(values.get(value)) || variant.stock > 0);
+    const raw = normalized(variant[field]);
+    if (!raw) continue;
+
+    // Sizes may arrive as a list of several options in one row; colours are
+    // always a single value.
+    const tokens = field === "size" ? sizeTokens(raw) : [raw];
+    for (const token of tokens) {
+      values.set(token, Boolean(values.get(token)) || variant.stock > 0);
+    }
   }
 
   return [...values].map(([value, available]) => ({ value, available }));
@@ -65,8 +113,8 @@ export function canQuickAddSizeDirectly(
   variants: ProductVariant[],
   size: string
 ): ProductVariant | undefined {
-  const matches = purchasableVariants(variants).filter(
-    (variant) => normalized(variant.size) === normalized(size)
+  const matches = purchasableVariants(variants).filter((variant) =>
+    sizeMatches(variant.size, size)
   );
   return matches.length === 1 ? matches[0] : undefined;
 }

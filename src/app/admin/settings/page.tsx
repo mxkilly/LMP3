@@ -281,10 +281,12 @@ const DEFAULTS: Settings = {
   delivery_express_estimate: "Same-day or next-business-day where available",
   pickup_instructions:      "Pickup is available after the store confirms the order is ready.",
   pay_on_delivery_instructions: "Pay when your order arrives. The store will confirm the accepted payment options before delivery.",
-  homepage_new_in_limit:    "5",
-  homepage_trending_limit:  "5",
-  homepage_hot_deals_limit: "5",
-  homepage_influencer_limit: "5",
+  // Five products in a four-column grid leaves an orphan card ending every
+  // row, which reads as an unfinished shelf. Eight fills two complete rows.
+  homepage_new_in_limit:    "8",
+  homepage_trending_limit:  "8",
+  homepage_hot_deals_limit: "8",
+  homepage_influencer_limit: "8",
 };
 
 export default function SettingsPage() {
