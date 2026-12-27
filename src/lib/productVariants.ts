@@ -106,7 +106,11 @@ export function resolveDirectQuickAddVariant(
   variants: ProductVariant[]
 ): ProductVariant | undefined {
   const available = purchasableVariants(variants);
-  return available.length === 1 ? available[0] : undefined;
+  if (available.length !== 1) return undefined;
+  // A lone variant that lists several sizes still needs the shopper to pick
+  // one, so it is not a direct-add candidate.
+  if (sizeTokens(available[0].size).length > 1) return undefined;
+  return available[0];
 }
 
 export function canQuickAddSizeDirectly(

@@ -48,6 +48,10 @@ test("comma-joined sizes become individually selectable options", () => {
   ];
   assert.equal(findExactVariant(mixed as never, { size: "M" })?.id, "exact");
   assert.equal(findExactVariant(mixed as never, { size: "L" })?.id, "listed");
+
+  // Quick add must not skip the choice just because one variant carries them.
+  assert.equal(resolveDirectQuickAddVariant(listed as never), undefined);
+  assert.equal(canQuickAddSizeDirectly(listed as never, "M")?.id, "dress");
 });
 
 test("colour values are never split into a list", () => {

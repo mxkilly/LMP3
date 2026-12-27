@@ -110,7 +110,16 @@ export default function ProductPage() {
         setProduct(p);
         setRelated(rel || []);
         const firstAvailable = p?.variants.find((variant: Product["variants"][number]) => variant.stock > 0) ?? p?.variants[0];
-        setSelectedSize(firstAvailable?.size ?? "");
+        // A variant may list several sizes in one row. Defaulting to its raw
+        // value would put "S, M, L, XL" in the label and leave every button
+        // unselected, so take the first size the selector actually offers.
+        const offeredSizes = p ? uniqueVariantValues(p.variants, "size") : [];
+        setSelectedSize(
+          offeredSizes.find((option) => option.available)?.value ??
+            offeredSizes[0]?.value ??
+            firstAvailable?.size ??
+            "",
+        );
         setSelectedColor(firstAvailable?.color ?? "");
 
         if (p?.id) {
