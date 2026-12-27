@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BadgeCheck, Star, ThumbsUp } from "lucide-react";
+import { Stars } from "@/components/ui/Stars";
 import {
   REVIEW_FIT_OPTIONS,
   REVIEW_SORT_OPTIONS,
@@ -31,14 +32,6 @@ type ReviewSummary = {
 };
 
 const EMPTY_SUMMARY: ReviewSummary = { average: 0, total: 0, ratings: {}, fits: {} };
-
-function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
-  return (
-    <span className="inline-flex" aria-label={`${rating} out of 5 stars`}>
-      {Array.from({ length: 5 }, (_, index) => <Star key={index} size={size} className={index < Math.round(rating) ? "fill-brand-gold text-brand-gold" : "text-gray-300"} aria-hidden="true" />)}
-    </span>
-  );
-}
 
 export default function ProductReviews({ productId }: { productId: string }) {
   const [reviews, setReviews] = useState<Review[]>([]);

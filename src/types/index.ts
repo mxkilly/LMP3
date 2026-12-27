@@ -70,6 +70,11 @@ export interface Product {
   fabric?: string | null;
   careGuide?: string | null;
   createdAt: Date | string;
+  /**
+   * Approved-review rollup for card surfaces. Optional and nullable so pages
+   * that do not fetch it simply render no stars, rather than an empty rating.
+   */
+  ratingSummary?: { average: number; count: number } | null;
 }
 
 export interface CartItem {

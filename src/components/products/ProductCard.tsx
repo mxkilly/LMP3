@@ -16,6 +16,7 @@ import {
 import { formatPrice, getDiscountPercent } from "@/lib/utils";
 import { productSwatchStyle } from "@/lib/productSwatches";
 import { recordProductInteraction } from "@/lib/productDiscovery.client";
+import { Stars } from "@/components/ui/Stars";
 import type { Product, ProductVariant } from "@/types";
 
 interface ProductCardProps {
@@ -293,6 +294,12 @@ export default function ProductCard({
         <Link href={`/product/${product.slug}`} onClick={recordProductClick} className="line-clamp-2 min-h-10 text-sm font-medium leading-tight text-gray-800 decoration-brand-pink underline-offset-4 hover:underline">
           {product.name}
         </Link>
+        {product.ratingSummary && product.ratingSummary.count > 0 && (
+          <div className="flex items-center gap-1.5">
+            <Stars rating={product.ratingSummary.average} size={12} />
+            <span className="text-[11px] font-medium text-gray-500">({product.ratingSummary.count})</span>
+          </div>
+        )}
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="font-bold text-brand-black">{formatPrice(product.price)}</span>
           {product.comparePrice && <span className="text-xs text-gray-400 line-through">{formatPrice(product.comparePrice)}</span>}

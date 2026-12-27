@@ -21,6 +21,22 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Collapse each product's approved reviews into one rollup, so cards can draw
+ * stars and a review count without shipping the full review list to the client.
+ */
+function attachRatingSummary<T extends { reviews: { rating: number }[] }>(products: T[]) {
+  return products.map(({ reviews, ...rest }) => ({
+    ...rest,
+    ratingSummary: reviews.length
+      ? {
+          average: reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length,
+          count: reviews.length,
+        }
+      : null,
+  }));
+}
+
 async function getHomeProducts() {
   // Fetch admin-configured section limits alongside products
   const limitSettings = await prisma.siteSetting.findMany({
@@ -40,10 +56,14 @@ async function getHomeProducts() {
     limitSettings.map((s) => [s.key, Math.min(20, Math.max(1, parseInt(s.value, 10) || 5))])
   );
 
-  const newInLimit       = limitMap.homepage_new_in_limit       ?? 5;
-  const trendingLimit    = limitMap.homepage_trending_limit      ?? 5;
-  const hotDealsLimit    = limitMap.homepage_hot_deals_limit     ?? 5;
-  const influencerLimit  = limitMap.homepage_influencer_limit    ?? 5;
+  // Five products in a four-column grid leaves a lone orphan card at the end
+  // of every row, which reads as an unfinished shelf. Eight fills two rows.
+  // The catalog holds 45 trending, 57 on deal and 99 featured, so there is
+  // ample stock to fill these without repeating.
+  const newInLimit       = limitMap.homepage_new_in_limit       ?? 8;
+  const trendingLimit    = limitMap.homepage_trending_limit      ?? 8;
+  const hotDealsLimit    = limitMap.homepage_hot_deals_limit     ?? 8;
+  const influencerLimit  = limitMap.homepage_influencer_limit    ?? 8;
 
   const [newIn, trending, deals, featured] = await Promise.all([
     prisma.product.findMany({
@@ -53,6 +73,7 @@ async function getHomeProducts() {
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
         variants: { where: { isActive: true } },
+        reviews: { where: { isApproved: true }, select: { rating: true } },
       },
     }),
     prisma.product.findMany({
@@ -61,6 +82,7 @@ async function getHomeProducts() {
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
         variants: { where: { isActive: true } },
+        reviews: { where: { isApproved: true }, select: { rating: true } },
       },
     }),
     prisma.product.findMany({
@@ -73,6 +95,7 @@ async function getHomeProducts() {
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
         variants: { where: { isActive: true } },
+        reviews: { where: { isApproved: true }, select: { rating: true } },
       },
     }),
     prisma.product.findMany({
@@ -81,11 +104,17 @@ async function getHomeProducts() {
       include: {
         images: { orderBy: { position: "asc" }, take: 2 },
         variants: { where: { isActive: true } },
+        reviews: { where: { isApproved: true }, select: { rating: true } },
       },
     }),
   ]);
 
-  return { newIn, trending, deals, featured };
+  return {
+    newIn: attachRatingSummary(newIn),
+    trending: attachRatingSummary(trending),
+    deals: attachRatingSummary(deals),
+    featured: attachRatingSummary(featured),
+  };
 }
 
 export default async function HomePage() {
