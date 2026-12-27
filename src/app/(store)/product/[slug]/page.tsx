@@ -20,6 +20,7 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { formatPrice, getDiscountPercent } from "@/lib/utils";
 import { genericSizeFinderSupported } from "@/lib/sizeFinder";
+import ProductCard from "@/components/products/ProductCard";
 import ProductGrid from "@/components/products/ProductGrid";
 import ProductGallery from "@/components/products/ProductGallery";
 import ProductShare from "@/components/products/ProductShare";
@@ -687,11 +688,28 @@ export default function ProductPage() {
         </div>
       </div>
 
-      {/* Related products */}
+      {/* Related products — complete the look */}
       {related.length > 0 && (
         <div className="mt-16">
-          <h2 className="section-heading mb-6">You May Also Like</h2>
-          <ProductGrid products={related} />
+          <div className="flex items-end justify-between gap-4 mb-7">
+            <div className="flex flex-col gap-1">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-black text-[10px] font-bold uppercase tracking-wider text-white">
+                Complete the Look
+              </span>
+              <h2 className="section-heading">Style it with</h2>
+            </div>
+            <Link
+              href="/shop"
+              className="text-xs font-bold uppercase tracking-widest text-brand-black border-b border-brand-black pb-0.5 transition-colors whitespace-nowrap hover:text-brand-pink hover:border-brand-pink"
+            >
+              View all →
+            </Link>
+          </div>
+          <div className="lampsi-scroll-x flex gap-4 overflow-x-auto pb-2">
+            {related.map((product) => (
+              <ProductCard key={product.id} product={product} priority imageSizes="(max-width: 640px) 250px, 250px" />
+            ))}
+          </div>
         </div>
       )}
 
@@ -718,23 +736,23 @@ export default function ProductPage() {
 
       {/* Sticky mobile add-to-cart bar */}
       {stickyVisible && canAddToCart && (
-        <div className="fixed bottom-0 left-0 right-0 z-[100] md:hidden bg-white border-t border-gray-200 px-4 py-3 shadow-lg">
+        <div className="fixed bottom-0 left-0 right-0 z-[100] md:hidden bg-white/80 backdrop-blur-xl border-t border-white/60 p-3 shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.25)] animate-scale-in">
           <div className="flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold truncate">{product.name}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-gray-500 truncate">{product.name}</p>
               <p className="text-sm font-black text-brand-black">{formatPrice(currentPrice)}</p>
             </div>
             <button
               type="button"
               onClick={handleAddToCart}
               disabled={!canAddToCart}
-              className={`flex min-h-12 flex-shrink-0 items-center gap-2 rounded-full px-6 py-3 text-sm font-bold uppercase tracking-wider transition-colors ${
+              className={`flex min-h-11 flex-shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all ${
                 addedToCart
                   ? "bg-green-600 text-white"
                   : "btn-primary"
               }`}
             >
-              <ShoppingBag size={15} />
+              <ShoppingBag size={14} />
               {addedToCart ? "Added!" : "Add to Cart"}
             </button>
           </div>

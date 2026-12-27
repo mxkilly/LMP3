@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import HeroBanner from "@/components/home/HeroBanner";
-import TrendingStrip from "@/components/home/TrendingStrip";
+import FeaturedCategoryStrip from "@/components/home/FeaturedCategoryStrip";
 import CategoryGrid from "@/components/home/CategoryGrid";
 import ProductRow from "@/components/home/ProductRow";
 import Newsletter from "@/components/home/Newsletter";
@@ -129,7 +129,7 @@ export default async function HomePage() {
   return (
     <>
       {showHero && <HeroBanner />}
-      <TrendingStrip />
+      <FeaturedCategoryStrip categories={categories} />
       <CategoryGrid categories={categories} />
 
       <ProductRow

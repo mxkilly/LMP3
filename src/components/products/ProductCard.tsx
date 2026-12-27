@@ -235,8 +235,10 @@ export default function ProductCard({
           <Heart size={17} fill={wishlisted ? "currentColor" : "none"} />
         </button>
 
-        <div className="quick-add-desktop quick-add-scroll absolute inset-x-2 bottom-2 z-10 max-h-[64%] translate-y-2 overflow-y-auto overscroll-contain rounded-lg border border-white/70 bg-white/70 p-3 opacity-0 shadow-[0_18px_44px_-20px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-[opacity,transform] duration-200 supports-[backdrop-filter]:bg-white/55 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
-          <p className="mb-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-brand-black">Add to Bag</p>
+        <div className="quick-add-desktop quick-add-scroll absolute inset-x-2 bottom-2 z-10 max-h-[64%] translate-y-2 overflow-y-auto overscroll-contain rounded-lg border border-white/70 bg-white/70 p-3 opacity-0 shadow-[0_18px_44px_-20px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-[opacity,transform] duration-300 ease-out supports-[backdrop-filter]:bg-white/55 group-hover:translate-y-0 group-hover:scale-[1.02] group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:scale-[1.02] group-focus-within:opacity-100">
+          <p className="mb-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-brand-black animate-[fadeIn_0.3s_ease-out_both]">
+            Add to Bag
+          </p>
           <QuickAddPanel product={product} selectedColor={selectedColor} setSelectedColor={setSelectedColor} addingVariantId={addingVariantId} onAdd={addExactVariant} />
         </div>
 

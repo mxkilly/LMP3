@@ -102,6 +102,42 @@
     letter-spacing: -0.02em;
   }
 
+  /* Every button across the storefront gets a crisp hover lift. Kept subtle
+     so it never feels gimmicky, and gated to fine pointers so mobile taps
+     don't latch a hover state. */
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.12);
+    }
+    button:not(:disabled):active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+    /* Outline and ghost buttons fill on hover for fashion-site polish. */
+    button.border-2:not(:disabled):hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  /* Entrance animations used by the hover panel, strips, and cards. */
+  @keyframes fade-in-up {
+    from { opacity: 0; transform: translate3d(0, 10px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .animate-fade-in-up {
+    animation: fade-in-up 0.4s ease-out both;
+  }
+  .animate-scale-in {
+    animation: scale-in 0.35s ease-out both;
+  }
+
+  .product-card-hover {
+
   .product-card-hover {
     transition: box-shadow var(--motion-base) var(--ease-store);
   }
@@ -282,8 +318,7 @@
 }
 
 /* Product sharing uses Radix presence so both open and close motion can finish before unmount. */
-.share-dialog-overlay[data-state="open"] { animation: share-overlay-in 220ms ease-out both; }
-.share-dialog-overlay[data-state="closed"] { animation: share-overlay-out 180ms ease-in both; }
+.share-dialog-overlay[data-state="open"] { animation: share-overlay-in 220ms ease-out both; }.share-dialog-overlay[data-state="closed"] { animation: share-overlay-out 180ms ease-in both; }
 .share-dialog-content {
   transform-origin: center bottom;
   will-change: transform, opacity;
@@ -309,6 +344,11 @@
 @keyframes size-finder-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 @keyframes size-finder-out { from { opacity: 1; transform: translate3d(0, 0, 0); } to { opacity: 0; transform: translate3d(0, 6px, 0); } }
 @keyframes size-finder-step-in { from { opacity: 0; transform: translate3d(0, 5px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
 
 /* Search overlay slide-down */
 @keyframes slideDown {

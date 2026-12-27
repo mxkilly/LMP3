@@ -100,7 +100,10 @@ export default function ProductGallery({ images, productId, productName, discoun
         onTouchStart={(event) => beginSwipe(event.touches[0].clientX)}
         onTouchEnd={(event) => endSwipe(event.changedTouches[0].clientX)}
       >
-        <Image key={current.id} src={current.url} alt={current.alt || productName} fill priority quality={90} className="pointer-events-none animate-fade-in object-contain transition-transform duration-500 group-hover:scale-[1.02]" sizes="(max-width: 768px) 100vw, 50vw" />
+        <Image key={current.id} src={current.url} alt={current.alt || productName} fill priority quality={90} className="pointer-events-none animate-fade-in-up object-contain transition-transform duration-500 group-hover:scale-[1.03]" sizes="(max-width: 768px) 100vw, 50vw" />
+        <div className="absolute right-3 bottom-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm shadow-lg transition-opacity opacity-0 group-hover:opacity-100" aria-label="Zoom in on image">
+          <Expand size={15} strokeWidth={2} />
+        </div>
         <button type="button" onClick={() => setActionsVisible((visible) => !visible)} className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-black" aria-label={`Show actions for image ${safeIndex + 1} of ${images.length}`} aria-expanded={actionsVisible} />
         {discountPercent > 0 && <span className="badge-sale absolute left-3 top-3 px-3 py-1 text-sm">-{discountPercent}% OFF</span>}
         <div className={`absolute bottom-3 right-3 z-20 flex gap-2 transition-opacity ${actionsVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}>
@@ -130,12 +133,12 @@ export default function ProductGallery({ images, productId, productName, discoun
       <Dialog.Root open={lightboxOpen} onOpenChange={setLightboxOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="store-dialog-overlay fixed inset-0 z-[230] bg-black/90" />
-          <Dialog.Content className="store-dialog-content fixed inset-0 z-[231] flex items-center justify-center p-4 focus:outline-none">
+          <Dialog.Content className="store-dialog-content fixed inset-0 z-[231] flex items-center justify-center p-2 focus:outline-none bg-black">
             <Dialog.Title className="sr-only">{productName} image gallery</Dialog.Title>
             <Dialog.Description className="sr-only">Image {safeIndex + 1} of {images.length}. Use the left and right arrow keys to navigate.</Dialog.Description>
-            <Dialog.Close className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Close image gallery"><X size={22} /></Dialog.Close>
-            <button type="button" onClick={() => void saveCurrentPhoto()} disabled={saveStatus === "saving"} className="absolute right-16 top-3 z-10 flex h-11 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-60"><Download size={16} aria-hidden="true" /> Save photo</button>
-            <div className="relative h-[88vh] w-full max-w-4xl"><Image key={`lightbox-${current.id}`} src={current.url} alt={current.alt || productName} fill quality={90} className="animate-fade-in object-contain" sizes="100vw" /></div>
+            <Dialog.Close className="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 backdrop-blur-sm" aria-label="Close image gallery"><X size={22} /></Dialog.Close>
+            <button type="button" onClick={() => void saveCurrentPhoto()} disabled={saveStatus === "saving"} className="absolute left-4 top-4 z-10 flex h-11 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-60 backdrop-blur-sm"><Download size={16} aria-hidden="true" /> Save photo</button>
+            <div className="relative h-[92vh] w-full max-w-[960px] flex items-center justify-center"><Image key={`lightbox-${current.id}`} src={current.url} alt={current.alt || productName} fill quality={90} className="animate-fade-in-up object-contain max-h-[85vh]" sizes="100vw" /></div>
             {images.length > 1 && (
               <>
                 <button type="button" onClick={() => move(-1)} className="absolute left-2 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Previous product image"><ChevronLeft /></button>
