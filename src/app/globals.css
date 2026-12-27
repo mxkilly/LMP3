@@ -137,8 +137,6 @@
   }
 
   .product-card-hover {
-
-  .product-card-hover {
     transition: box-shadow var(--motion-base) var(--ease-store);
   }
 
