@@ -41,10 +41,10 @@ export const PUBLIC_SETTING_DEFAULTS = {
   pickup_instructions: "Pickup is available after the store confirms the order is ready.",
   pay_on_delivery_instructions: "Pay when your order arrives. The store will confirm the accepted payment options before delivery.",
 
-  homepage_new_in_limit: "5",
-  homepage_trending_limit: "5",
-  homepage_hot_deals_limit: "5",
-  homepage_influencer_limit: "5",
+  homepage_new_in_limit: "8",
+  homepage_trending_limit: "8",
+  homepage_hot_deals_limit: "8",
+  homepage_influencer_limit: "8",
   storefront_hero_enabled: "true",
   ai_product_visualization_enabled: "false",
 

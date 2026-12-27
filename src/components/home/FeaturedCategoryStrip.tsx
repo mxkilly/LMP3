@@ -9,15 +9,13 @@ import type { HomepageCategory } from "@/components/home/CategoryGrid";
  * Featured category strip — sits between the hero and the category grid.
  *
  * Image-backed tiles in a horizontal scroll so the first thing a shopper
- * sees after the hero is a route *into* the catalog, not text pills. Each
- * tile zooms on hover and carries a "Shop" prompt, mirroring the destination
- * strips fashion sites use to make the homepage feel shoppable rather than
- * static.
+ * sees after the hero is a route into the catalog, not text pills. Each
+ * tile zooms on hover and carries a "Shop" prompt.
  */
 export default function FeaturedCategoryStrip({
   categories,
 }: { categories: HomepageCategory[] }) {
-  const featured = categories.filter((c) => Boolean(c.image && c.homepageLabel)).slice(0, 6);
+  const featured = categories.slice(0, 6);
 
   if (featured.length === 0) return null;
 
@@ -33,7 +31,7 @@ export default function FeaturedCategoryStrip({
           </div>
           <Link
             href="/shop"
-            className="text-xs font-bold uppercase tracking-widest text-brand-black border-b border-brand-black pb-0.5 transition-colors whitespace-nowrap hover:text-brand-pink"
+            className="text-xs font-bold uppercase tracking-widest text-brand-black border-b border-brand-black pb-0.5 transition-colors whitespace-nowrap hover:text-brand-pink hover:border-brand-pink"
           >
             View all categories →
           </Link>
@@ -52,7 +50,7 @@ export default function FeaturedCategoryStrip({
                 href={`/category/${cat.slug}`}
                 className="group shrink-0 relative w-48 rounded-xl overflow-hidden border border-black/10 bg-gray-50 transition-shadow duration-300 hover:shadow-[0_16px_48px_-16px_rgba(0,0,0,0.18)]"
               >
-                <div className="relative aspect-square overflow-hidden bg-gray-100">
+                <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-gray-100 via-gray-200 to-gray-100">
                   {image ? (
                     <Image
                       src={image}
@@ -63,11 +61,13 @@ export default function FeaturedCategoryStrip({
                       loading="lazy"
                     />
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center border border-dashed border-gray-300 text-gray-400 text-xs font-bold uppercase">
+                    <div className="absolute inset-0 flex items-center justify-center text-gray-400 text-xs font-bold uppercase tracking-wider">
                       {cat.name.slice(0, 2)}
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                  />
                 </div>
                 <div className="p-3">
                   <p className="font-black text-brand-black text-sm uppercase tracking-wider leading-tight line-clamp-2">
