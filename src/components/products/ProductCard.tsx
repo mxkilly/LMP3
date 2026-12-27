@@ -116,7 +116,7 @@ function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariant
                   type="button"
                   onClick={() => variant && onAdd(variant)}
                   disabled={unavailable || addingVariantId !== null}
-                  className="relative min-h-11 rounded-sm border border-gray-300 bg-white px-1.5 text-[11px] font-bold transition-colors hover:border-brand-black hover:bg-brand-black hover:text-white disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:line-through"
+                  className="relative min-h-11 rounded-sm border border-gray-400/50 bg-white/60 px-1.5 text-[11px] font-bold transition-colors hover:border-brand-black hover:bg-brand-black hover:text-white disabled:cursor-not-allowed disabled:bg-white/25 disabled:text-gray-400 disabled:line-through"
                 >
                   {addingVariantId === variant?.id ? "…" : size.value}
                 </button>
@@ -235,7 +235,7 @@ export default function ProductCard({
           <Heart size={17} fill={wishlisted ? "currentColor" : "none"} />
         </button>
 
-        <div className="quick-add-desktop quick-add-scroll absolute inset-x-2 bottom-2 z-10 max-h-[64%] translate-y-2 overflow-y-auto overscroll-contain rounded-md border border-black/5 bg-white p-3 opacity-0 shadow-lg transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
+        <div className="quick-add-desktop quick-add-scroll absolute inset-x-2 bottom-2 z-10 max-h-[64%] translate-y-2 overflow-y-auto overscroll-contain rounded-lg border border-white/70 bg-white/70 p-3 opacity-0 shadow-[0_18px_44px_-20px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-[opacity,transform] duration-200 supports-[backdrop-filter]:bg-white/55 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
           <p className="mb-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-brand-black">Add to Bag</p>
           <QuickAddPanel product={product} selectedColor={selectedColor} setSelectedColor={setSelectedColor} addingVariantId={addingVariantId} onAdd={addExactVariant} />
         </div>
