@@ -147,6 +147,11 @@ test("Admin and storefront wiring store garment measurements without a customer 
   assert.match(updateRoute, /productSizeMeasurement/);
   assert.match(productPage, /Find Your Size/);
   assert.match(productPage, /View Size Guide/);
+  // The button must be gated, not merely present: SizeFinder refusing to
+  // recommend internally is not enough, because the button used to appear on
+  // any product carrying size strings — including watches and heels.
+  assert.match(productPage, /genericSizeFinderSupported/);
+  assert.match(productPage, /sizeFinderSupported &&/);
   assert.match(component, /recordProductInteraction\(productId, "SIZE_FINDER"\)/);
   assert.match(component, /availableSizes/);
   assert.match(component, /enough garment measurements/i);

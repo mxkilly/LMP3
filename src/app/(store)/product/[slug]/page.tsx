@@ -19,6 +19,7 @@ import {
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { formatPrice, getDiscountPercent } from "@/lib/utils";
+import { genericSizeFinderSupported } from "@/lib/sizeFinder";
 import ProductGrid from "@/components/products/ProductGrid";
 import ProductGallery from "@/components/products/ProductGallery";
 import ProductShare from "@/components/products/ProductShare";
@@ -262,6 +263,15 @@ export default function ProductPage() {
     categoryCursor = categoryCursor.parent ?? undefined;
   }
 
+  // The finder button must not appear on products it cannot size. SizeFinder
+  // already refuses to recommend for accessories internally, but that only
+  // governed the dialog — the button itself was gated on `sizes.length`, so
+  // watches and heels that happened to carry size strings still offered it.
+  const sizeFinderSupported = genericSizeFinderSupported(
+    categoryPath.map((category) => category.name),
+    product.name,
+  );
+
   function selectColor(color: string) {
     const compatible = !selectedSize || (findExactVariant(product!.variants, { size: selectedSize, color })?.stock ?? 0) > 0;
     setSelectedColor(color);
@@ -461,8 +471,12 @@ export default function ProductPage() {
                   Size: <span className="font-normal normal-case">{selectedSize}</span>
                 </p>
                 <div className="flex items-center gap-2 text-xs font-semibold">
-                  <button type="button" onClick={() => setSizeFinderOpen(true)} className="underline decoration-brand-pink underline-offset-4 hover:text-brand-pink">Find Your Size</button>
-                  <span aria-hidden="true" className="text-gray-300">|</span>
+                  {sizeFinderSupported && (
+                    <>
+                      <button type="button" onClick={() => setSizeFinderOpen(true)} className="underline decoration-brand-pink underline-offset-4 hover:text-brand-pink">Find Your Size</button>
+                      <span aria-hidden="true" className="text-gray-300">|</span>
+                    </>
+                  )}
                   <button type="button" onClick={() => setSizeGuideOpen(true)} className="text-gray-500 underline underline-offset-4 transition-colors hover:text-brand-black">View Size Guide</button>
                 </div>
               </div>
