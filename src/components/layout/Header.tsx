@@ -137,11 +137,7 @@ function MegaMenuFeature({ category }: { category: StorefrontNavigationItem }) {
           unoptimized={promoImage.startsWith("http")}
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-gold/25 via-brand-black to-brand-black">
-          <span className="text-5xl font-black uppercase tracking-[0.2em] text-white/20">
-            {category.name.slice(0, 2)}
-          </span>
-        </div>
+        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-gold/20 via-brand-black/40 to-brand-black" />
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-brand-black/85 via-brand-black/20 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-6">

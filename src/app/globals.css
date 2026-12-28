@@ -102,40 +102,14 @@
     letter-spacing: -0.02em;
   }
 
-  /* Invert + fill hover for every button: a coloured band slides in from the
-     left on hover while the label inverts. Baked directly into the .btn-*
-     classes — Tailwind v4 rejects @apply-ing a custom class defined in the
-     same file (circular dependency), so we target the classes with plain CSS. */
-  .btn-primary,
-  .btn-pink,
-  .btn-gold,
-  .btn-outline {
-    position: relative;
-    overflow: hidden;
-    z-index: 1;
-  }
-  .btn-primary::before,
-  .btn-pink::before,
-  .btn-gold::before,
-  .btn-outline::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    transform: translateX(-100%);
-    transition: transform 0.35s ease-out;
-  }
-  .btn-primary::before { background-color: #e91e8c; }
-  .btn-pink::before    { background-color: #d62828; }
-  .btn-gold::before    { background-color: #b8860b; }
-  .btn-outline::before { background-color: #000000; }
-
-  .btn-primary:hover::before,
-  .btn-pink:hover::before,
-  .btn-gold:hover::before,
-  .btn-outline:hover::before {
-    transform: translateX(0);
-  }
+  /* Button fill hover: background swaps to a contrasting colour on hover.
+     The `transition-colors duration-300` already on each .btn-* class
+     animates the background-color swap. Plain CSS (no @apply of custom
+     classes in the same file — Tailwind v4 rejects that as circular). */
+  .btn-primary:hover { background-color: #e91e8c; color: #ffffff; }
+  .btn-pink:hover    { background-color: #d62828; color: #ffffff; }
+  .btn-gold:hover    { background-color: #8a6d08; color: #ffffff; }
+  .btn-outline:hover { background-color: #000000; border-color: transparent; color: #ffffff; }
 
   /* Gated to fine pointers so mobile taps don't latch hover states. */
   @media (hover: hover) and (pointer: fine) {
@@ -145,10 +119,6 @@
     .btn-outline:hover {
       transform: translateY(-1px);
       box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.12);
-      color: #ffffff;
-    }
-    .btn-outline:hover {
-      border-color: transparent;
     }
     .btn-primary:active,
     .btn-pink:active,
