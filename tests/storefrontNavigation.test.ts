@@ -182,8 +182,10 @@ test("navigation writes require Admin auth and desktop/mobile share overflow-saf
   assert.match(route, /status:\s*401/);
   assert.match(route, /siteSetting\.upsert/);
   assert.match(storeLayout, /<Header categories=\{navigation\}/);
-  assert.match(header, /<DesktopNavigation categories=\{categories\}/);
+  assert.match(header, /<DesktopNavigation\s+categories=\{categories\}/);
   assert.match(header, /categories\.map\(\(cat\)/, "mobile navigation consumes the same categories prop");
   assert.match(header, /categories\.slice\(directEnd/, "excess desktop items remain available under More");
-  assert.match(header, /max-h-\[calc\(100vh-5rem\)\].*overflow-y-auto/);
+  assert.match(header, /data-shared-mega-menu/, "one shared full-width mega menu serves every category");
+  assert.match(header, /MEGA_MENU_HEIGHT = 388/, "the shared mega menu holds a consistent 388px height");
+  assert.match(header, /overflow-y-auto/, "mega menu content scrolls when it exceeds the available height");
 });

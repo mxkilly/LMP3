@@ -30,6 +30,24 @@ import type { StorefrontNavigationItem } from "@/lib/storefrontNavigation";
 
 const primaryNavigationClass = "flex min-w-0 items-center gap-0";
 
+/** Key identifying the shared "More" mega-menu in the active-menu state. */
+const MORE_KEY = "__more__";
+/** Fixed mega-menu height (px). Clamped by max-height on short viewports. */
+const MEGA_MENU_HEIGHT = 388;
+
+/** Reactive media-query hook (client-only; safe for hover-driven content). */
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const mql = window.matchMedia(query);
+    setMatches(mql.matches);
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
+
 type HeaderPreview = "account" | "cart";
 
 interface HeaderCustomer {
@@ -104,6 +122,184 @@ function MegaMenuLink({ href, label }: { href: string; label: string }) {
   );
 }
 
+/** Right-hand featured image block, shared by every mega-menu variant. */
+function MegaMenuFeature({ category }: { category: StorefrontNavigationItem }) {
+  const promoImage = category.image || category.children.find((child) => child.image)?.image || null;
+  return (
+    <div className="relative hidden h-full w-[32%] max-w-[420px] shrink-0 overflow-hidden lg:block">
+      {promoImage ? (
+        <Image
+          src={promoImage}
+          alt={`Shop ${category.name}`}
+          fill
+          sizes="(max-width: 1280px) 320px, 420px"
+          className="object-cover"
+          unoptimized={promoImage.startsWith("http")}
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-gold/25 via-brand-black to-brand-black">
+          <span className="text-5xl font-black uppercase tracking-[0.2em] text-white/20">
+            {category.name.slice(0, 2)}
+          </span>
+        </div>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-brand-black/85 via-brand-black/20 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 p-6">
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold">Featured</p>
+        <p className="mt-1 text-xl font-black uppercase leading-tight text-white">{category.name}</p>
+        <Link
+          href={category.href}
+          className="mt-2 inline-block border-b border-white/60 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:border-brand-gold hover:text-brand-gold"
+        >
+          Explore {category.name}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Multi-column link body + featured image for a single category. */
+function MegaMenuCategoryBody({ category }: { category: StorefrontNavigationItem }) {
+  const mid = Math.max(1, Math.ceil(category.children.length / 2));
+  const leftColumn = category.children.slice(0, mid);
+  const rightColumn = category.children.slice(mid);
+  return (
+    <>
+      <div className="min-w-0 flex-1 overflow-y-auto py-7 pr-8">
+        <div className="mb-5 flex items-baseline justify-between gap-4 border-b border-white/10 pb-3">
+          <Link
+            href={category.href}
+            className="text-lg font-black uppercase tracking-wide text-white transition-colors hover:text-brand-gold"
+          >
+            Shop {category.name}
+          </Link>
+          <Link
+            href={category.href}
+            className="shrink-0 text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold transition-colors hover:text-white"
+          >
+            Shop all →
+          </Link>
+        </div>
+
+        <div className="flex gap-x-10">
+          <div className="flex-1">
+            {leftColumn.map((child) => (
+              <MegaMenuLink key={child.id} href={child.href} label={child.name} />
+            ))}
+          </div>
+          {rightColumn.length > 0 && (
+            <div className="flex-1">
+              {rightColumn.map((child) => (
+                <MegaMenuLink key={child.id} href={child.href} label={child.name} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 flex items-center justify-between gap-4 rounded-sm border border-brand-gold/25 bg-gradient-to-r from-brand-gold/10 to-transparent px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold">Just dropped</p>
+            <p className="truncate text-sm font-semibold text-white">New {category.name} styles every week</p>
+          </div>
+          <Link
+            href={`${category.href}?sort=newest`}
+            className="shrink-0 rounded-sm bg-brand-gold px-4 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-brand-black transition-colors hover:bg-white"
+          >
+            Shop now
+          </Link>
+        </div>
+      </div>
+      <MegaMenuFeature category={category} />
+    </>
+  );
+}
+
+/** Directory body + featured image for the "More" (overflow) menu. */
+function MegaMenuMoreBody({ categories }: { categories: StorefrontNavigationItem[] }) {
+  const feature = categories.find((category) => category.image) ?? categories[0] ?? null;
+  return (
+    <>
+      <div className="min-w-0 flex-1 overflow-y-auto py-7 pr-8">
+        <div className="mb-5 flex items-baseline justify-between gap-4 border-b border-white/10 pb-3">
+          <span className="text-lg font-black uppercase tracking-wide text-white">More to explore</span>
+        </div>
+        <div className="grid grid-cols-2 gap-x-10 gap-y-1 sm:grid-cols-3">
+          {categories.map((category) => (
+            <div key={category.id}>
+              <Link
+                href={category.href}
+                className="block py-1.5 text-[13px] font-bold uppercase tracking-wide text-white transition-colors hover:text-brand-gold"
+              >
+                {category.name}
+              </Link>
+              {category.children.map((child) => (
+                <MegaMenuLink key={child.id} href={child.href} label={child.name} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      {feature ? <MegaMenuFeature category={feature} /> : null}
+    </>
+  );
+}
+
+/**
+ * ONE shared, full-width mega-menu container. Mounted once and held absolutely
+ * stationary (fixed left/top/width/height) while the active category changes —
+ * only the inner content swaps. Anchored directly beneath the black header via
+ * `top: 100%` of the full-width header wrapper, overlaying page content.
+ */
+function SharedMegaMenu({
+  categories,
+  activeMenu,
+  open,
+  overflowMenus,
+  innerRef,
+  onEnter,
+  onLeave,
+}: {
+  categories: StorefrontNavigationItem[];
+  activeMenu: string | null;
+  open: boolean;
+  overflowMenus: StorefrontNavigationItem[];
+  innerRef: React.RefObject<HTMLDivElement | null>;
+  onEnter: () => void;
+  onLeave: (event: ReactMouseEvent<HTMLDivElement>) => void;
+}) {
+  const isMore = activeMenu === MORE_KEY;
+  const menu = !isMore && activeMenu
+    ? categories.find((category) => category.id === activeMenu) ?? null
+    : null;
+  const hasContent = isMore ? overflowMenus.length > 0 : Boolean(menu);
+
+  return (
+    <div
+      ref={innerRef}
+      onMouseEnter={onEnter}
+      onMouseLeave={onLeave}
+      aria-hidden={!open}
+      data-shared-mega-menu
+      className={`absolute left-0 right-0 top-full z-40 border-t border-white/10 bg-brand-black text-left shadow-[0_28px_60px_-16px_rgba(0,0,0,0.85)] transition-opacity duration-150 ease-out ${
+        open ? "visible opacity-100" : "invisible opacity-0 pointer-events-none"
+      }`}
+      style={{ height: MEGA_MENU_HEIGHT, maxHeight: "calc(100vh - 4rem)" }}
+    >
+      <div className="container-store h-full">
+        <div className="flex h-full">
+          {open && hasContent
+            ? isMore
+              ? <MegaMenuMoreBody categories={overflowMenus} />
+              : menu
+                ? <MegaMenuCategoryBody category={menu} />
+                : null
+            : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function NavigationBranch({
   category,
   active,
@@ -114,18 +310,13 @@ function NavigationBranch({
   onActivate: (id: string) => void;
 }) {
   const hasChildren = category.children.length > 0;
-  const mid = Math.max(1, Math.ceil(category.children.length / 2));
-  const leftColumn = category.children.slice(0, mid);
-  const rightColumn = category.children.slice(mid);
-  const promoImage = category.image || category.children.find((child) => child.image)?.image || null;
-
   return (
     <div className="relative min-w-0" data-nav-branch>
       <Link
         href={category.href}
         title={category.name}
-        onMouseEnter={() => onActivate(category.id)}
-        onFocus={() => onActivate(category.id)}
+        onMouseEnter={hasChildren ? () => onActivate(category.id) : undefined}
+        onFocus={hasChildren ? () => onActivate(category.id) : undefined}
         className={`flex min-w-0 items-center gap-0.5 px-2.5 py-5 text-[11px] font-bold uppercase tracking-[0.1em] transition-colors border-b-2 pb-1 xl:px-3 xl:tracking-[0.12em] ${
           category.highlighted || active
             ? "text-white border-brand-gold"
@@ -143,130 +334,37 @@ function NavigationBranch({
           />
         )}
       </Link>
-
-      {hasChildren && (
-        <div
-          data-nav-dropdown
-          onMouseEnter={() => onActivate(category.id)}
-          className={`absolute left-0 top-full z-50 w-[760px] max-w-[92vw] origin-top-left border border-white/10 bg-brand-black text-left shadow-[0_28px_60px_-16px_rgba(0,0,0,0.85)] transition-all duration-200 ease-out ${
-            active
-              ? "pointer-events-auto visible translate-y-0 scale-100 opacity-100"
-              : "pointer-events-none invisible -translate-y-2 scale-[0.98] opacity-0"
-          }`}
-        >
-          <div className="flex">
-            {/* Left: multi-column navigation links */}
-            <div className="flex-1 p-7">
-              <div className="mb-5 flex items-baseline justify-between gap-4 border-b border-white/10 pb-3">
-                <Link
-                  href={category.href}
-                  className="text-base font-black uppercase tracking-wide text-white transition-colors hover:text-brand-gold"
-                >
-                  Shop {category.name}
-                </Link>
-                <Link
-                  href={category.href}
-                  className="shrink-0 text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold transition-colors hover:text-white"
-                >
-                  Shop all →
-                </Link>
-              </div>
-
-              <div className="flex gap-x-10">
-                <div className="flex-1">
-                  {leftColumn.map((child) => (
-                    <MegaMenuLink key={child.id} href={child.href} label={child.name} />
-                  ))}
-                </div>
-                {rightColumn.length > 0 && (
-                  <div className="flex-1">
-                    {rightColumn.map((child) => (
-                      <MegaMenuLink key={child.id} href={child.href} label={child.name} />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Promotional callout strip */}
-              <div className="mt-6 flex items-center justify-between gap-4 rounded-sm border border-brand-gold/25 bg-gradient-to-r from-brand-gold/10 to-transparent px-4 py-3">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold">Just dropped</p>
-                  <p className="truncate text-sm font-semibold text-white">New {category.name} styles every week</p>
-                </div>
-                <Link
-                  href={`${category.href}?sort=newest`}
-                  className="shrink-0 rounded-sm bg-brand-gold px-4 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-brand-black transition-colors hover:bg-white"
-                >
-                  Shop now
-                </Link>
-              </div>
-            </div>
-
-            {/* Right: promotional image */}
-            <div className="relative hidden w-[260px] shrink-0 md:block">
-              {promoImage ? (
-                <Image
-                  src={promoImage}
-                  alt={`Shop ${category.name}`}
-                  fill
-                  sizes="260px"
-                  className="object-cover"
-                  unoptimized={promoImage.startsWith("http")}
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-gold/25 via-brand-black to-brand-black">
-                  <span className="text-4xl font-black uppercase tracking-[0.2em] text-white/20">
-                    {category.name.slice(0, 2)}
-                  </span>
-                </div>
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-brand-black/85 via-brand-black/20 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-5">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold">Featured</p>
-                <p className="mt-1 text-lg font-black uppercase leading-tight text-white">{category.name}</p>
-                <Link
-                  href={category.href}
-                  className="mt-2 inline-block border-b border-white/60 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:border-brand-gold hover:text-brand-gold"
-                >
-                  Explore {category.name}
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-function NavigationOverflow({ categories }: { categories: StorefrontNavigationItem[] }) {
+function NavigationOverflow({
+  categories,
+  active,
+  onActivate,
+}: {
+  categories: StorefrontNavigationItem[];
+  active: boolean;
+  onActivate: (id: string) => void;
+}) {
   if (categories.length === 0) return null;
   return (
-    <div className="group relative">
+    <div className="relative">
       <button
         type="button"
-        className="flex items-center gap-1 px-2.5 py-5 text-[11px] font-bold uppercase tracking-[0.1em] text-white/80 transition-colors hover:text-white xl:px-3 xl:tracking-[0.12em]"
+        onMouseEnter={() => onActivate(MORE_KEY)}
+        onFocus={() => onActivate(MORE_KEY)}
+        className={`flex items-center gap-1 px-2.5 py-5 text-[11px] font-bold uppercase tracking-[0.1em] transition-colors border-b-2 pb-1 xl:px-3 xl:tracking-[0.12em] ${
+          active
+            ? "text-white border-brand-gold"
+            : "text-white/80 border-transparent hover:text-white hover:border-white/40"
+        }`}
         aria-haspopup="menu"
+        aria-expanded={active}
       >
-        More <ChevronDown size={11} className="opacity-60" aria-hidden="true" />
+        More
+        <ChevronDown size={11} className={`opacity-60 transition-transform duration-200 ${active ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
-      <div className="nav-dropdown absolute right-0 top-full z-50 max-h-[calc(100vh-5rem)] min-w-56 overflow-y-auto overscroll-contain border border-white/10 bg-brand-black py-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.85)]">
-        {categories.map((category) => (
-          <div key={category.id} className="border-b border-white/10 last:border-b-0">
-            <Link
-              href={category.href}
-              className={`block px-5 py-2.5 text-[11px] font-bold uppercase tracking-wide transition-colors hover:bg-white/6 ${category.highlighted ? "text-brand-pink hover:text-white" : "text-white"}`}
-            >
-              {category.name}
-            </Link>
-            {category.children.map((child) => (
-              <Link key={child.id} href={child.href} className="block px-7 py-2 text-[11px] font-medium text-white/60 transition-colors hover:bg-white/6 hover:text-white">
-                {child.name}
-              </Link>
-            ))}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -275,76 +373,15 @@ function DesktopNavigation({
   categories,
   directLimit,
   className,
+  activeMenu,
+  onActivate,
 }: {
   categories: StorefrontNavigationItem[];
   directLimit: number;
   className: string;
+  activeMenu: string | null;
+  onActivate: (id: string) => void;
 }) {
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const activeRef = useRef<string | null>(null);
-  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pathname = usePathname();
-
-  const applyActive = useCallback((id: string | null) => {
-    activeRef.current = id;
-    setActiveId(id);
-  }, []);
-
-  const clearTimers = useCallback(() => {
-    if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
-    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
-  }, []);
-
-  // Hover intent: a short delay before the FIRST open (so a brush-past doesn't
-  // trigger it), but instant switching once a panel is already open — that's
-  // what makes moving across categories feel seamless with no flicker.
-  const activate = useCallback((id: string) => {
-    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
-    if (openTimer.current) clearTimeout(openTimer.current);
-    if (activeRef.current) {
-      applyActive(id);
-    } else {
-      openTimer.current = setTimeout(() => {
-        applyActive(id);
-        openTimer.current = null;
-      }, 70);
-    }
-  }, [applyActive]);
-
-  const deactivate = useCallback(() => {
-    if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => {
-      applyActive(null);
-      closeTimer.current = null;
-    }, 160);
-  }, [applyActive]);
-
-  // Close when the cursor leaves the entire navigation area. Open panels are
-  // DOM descendants of the nav, so moving into one does not fire mouseleave.
-  const handleNavMouseLeave = useCallback((event: ReactMouseEvent<HTMLElement>) => {
-    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-    deactivate();
-  }, [deactivate]);
-
-  // Clean up timers on unmount.
-  useEffect(() => clearTimers, [clearTimers]);
-
-  // Close the panel after navigating (clicking any link inside it).
-  useEffect(() => {
-    applyActive(null);
-  }, [pathname, applyActive]);
-
-  // Keyboard: Escape closes the open panel.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && activeRef.current) applyActive(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [applyActive]);
-
   const finalHighlighted = categories.length > directLimit && categories.at(-1)?.highlighted
     ? categories.at(-1) ?? null
     : null;
@@ -353,25 +390,25 @@ function DesktopNavigation({
   const overflow = categories.slice(directEnd, finalHighlighted ? -1 : undefined);
 
   return (
-    <nav
-      className={`${primaryNavigationClass} ${className}`}
-      aria-label="Primary navigation"
-      onMouseLeave={handleNavMouseLeave}
-    >
+    <nav className={`${primaryNavigationClass} ${className}`} aria-label="Primary navigation">
       {direct.map((category) => (
         <NavigationBranch
           key={category.id}
           category={category}
-          active={activeId === category.id}
-          onActivate={activate}
+          active={activeMenu === category.id}
+          onActivate={onActivate}
         />
       ))}
-      <NavigationOverflow categories={overflow} />
+      <NavigationOverflow
+        categories={overflow}
+        active={activeMenu === MORE_KEY}
+        onActivate={onActivate}
+      />
       {finalHighlighted && (
         <NavigationBranch
           category={finalHighlighted}
-          active={activeId === finalHighlighted.id}
-          onActivate={activate}
+          active={activeMenu === finalHighlighted.id}
+          onActivate={onActivate}
         />
       )}
     </nav>
@@ -391,6 +428,91 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
   const settings = usePublicSettings();
   const logo = settings.logo_dark_url || settings.logo_url || "/brand/lampsi-logo.png";
   const logoScale = headerLogoScale(settings.header_logo_scale);
+
+  // ── Shared mega-menu state ──────────────────────────────────────────────
+  // ONE stationary, full-width container drives every category. Hover intent
+  // lives here (not per-trigger) so the panel never collapses/reopens while
+  // moving between WOMEN → CURVE+ → MEN → KIDS → MORE.
+  const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const activeMenuRef = useRef<string | null>(null);
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navAreaRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const pathname = usePathname();
+  const isWideViewport = useMediaQuery("(min-width: 1280px)");
+
+  const setMenu = useCallback((id: string | null) => {
+    activeMenuRef.current = id;
+    setActiveMenu(id);
+  }, []);
+
+  const clearMenuTimers = useCallback(() => {
+    if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+  }, []);
+
+  // Brief delay on first open (so a brush-past doesn't trigger it); instant
+  // switch once a panel is already open — that keeps the container stationary.
+  const activateMenu = useCallback((id: string) => {
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    if (openTimer.current) clearTimeout(openTimer.current);
+    if (activeMenuRef.current) {
+      setMenu(id);
+    } else {
+      openTimer.current = setTimeout(() => { setMenu(id); openTimer.current = null; }, 70);
+    }
+  }, [setMenu]);
+
+  const cancelMenuClose = useCallback(() => {
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+  }, []);
+
+  const scheduleMenuClose = useCallback(() => {
+    if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => { setMenu(null); closeTimer.current = null; }, 160);
+  }, [setMenu]);
+
+  // Close when the cursor leaves the nav area and isn't entering the panel.
+  const handleNavAreaMouseLeave = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    const related = event.relatedTarget as Node | null;
+    if (related && (navAreaRef.current?.contains(related) || panelRef.current?.contains(related))) return;
+    scheduleMenuClose();
+  }, [scheduleMenuClose]);
+
+  // Close when the cursor leaves the panel and isn't returning to the nav.
+  const handlePanelMouseLeave = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    const related = event.relatedTarget as Node | null;
+    if (related && navAreaRef.current?.contains(related)) return;
+    scheduleMenuClose();
+  }, [scheduleMenuClose]);
+
+  useEffect(() => clearMenuTimers, [clearMenuTimers]);
+
+  // Close the panel after navigating (clicking any link inside it).
+  useEffect(() => {
+    setMenu(null);
+  }, [pathname, setMenu]);
+
+  // Keyboard: Escape closes the open panel.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && activeMenuRef.current) setMenu(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [setMenu]);
+
+  // Overflow menus for the shared panel, matching the visible breakpoint's
+  // direct limit (7 at xl/≥1280px, otherwise 5) so "More" stays in sync.
+  const panelLimit = isWideViewport ? 7 : 5;
+  const panelFinalHighlighted = categories.length > panelLimit && categories.at(-1)?.highlighted
+    ? categories.at(-1) ?? null
+    : null;
+  const panelDirectEnd = Math.max(0, panelLimit - (panelFinalHighlighted ? 1 : 0));
+  const overflowMenus = categories.slice(panelDirectEnd, panelFinalHighlighted ? -1 : undefined);
+  const megaMenuOpen = activeMenu !== null;
 
   // Float effect: glass + gold underline when scrolled, always visible
   useEffect(() => {
@@ -493,8 +615,22 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
           </Link>
 
           {/* Desktop navigation uses deterministic overflow limits, avoiding layout reads. */}
-          <DesktopNavigation categories={categories} directLimit={5} className="hidden lg:flex xl:hidden" />
-          <DesktopNavigation categories={categories} directLimit={7} className="hidden xl:flex" />
+          <div ref={navAreaRef} onMouseLeave={handleNavAreaMouseLeave} className="flex min-w-0 items-center">
+            <DesktopNavigation
+              categories={categories}
+              directLimit={5}
+              className="hidden lg:flex xl:hidden"
+              activeMenu={activeMenu}
+              onActivate={activateMenu}
+            />
+            <DesktopNavigation
+              categories={categories}
+              directLimit={7}
+              className="hidden xl:flex"
+              activeMenu={activeMenu}
+              onActivate={activateMenu}
+            />
+          </div>
 
           {/* Right actions */}
           <div className="flex items-center gap-0.5">
@@ -642,6 +778,18 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
           </div>
         </div>
       </div>
+
+      {/* Shared full-width mega menu — ONE stationary container for every
+          category, anchored beneath the black header and overlaying content. */}
+      <SharedMegaMenu
+        categories={categories}
+        activeMenu={activeMenu}
+        open={megaMenuOpen}
+        overflowMenus={overflowMenus}
+        innerRef={panelRef}
+        onEnter={cancelMenuClose}
+        onLeave={handlePanelMouseLeave}
+      />
 
       {/* Search overlay */}
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
