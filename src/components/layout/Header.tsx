@@ -98,11 +98,11 @@ function NavigationBranch({ category }: { category: StorefrontNavigationItem }) 
           category.highlighted ? "text-brand-pink hover:text-white hover:border-brand-gold" : "text-white/80 hover:text-white hover:border-white/30"
         }`}
       >
-        <span className="relative max-w-20 truncate group-hover:underline-offset-4 group-hover:decoration-brand-gold group-hover:decoration-2 group-hover:underline">{category.name}</span>
+        <span className="max-w-20 truncate">{category.name}</span>
         {category.children.length > 0 && <ChevronDown size={11} className="flex-shrink-0 opacity-60" aria-hidden="true" />}
       </Link>
       {category.children.length > 0 && (
-        <div className="nav-dropdown absolute left-0 top-full z-50 min-w-[190px] border-t-2 border-brand-pink/60 bg-brand-black py-2 shadow-[0_8px_32px_rgba(0,0,0,0.7)]">
+        <div className="nav-dropdown absolute left-0 top-full z-50 min-w-[190px] border-t-2 border-brand-pink/60 bg-brand-black py-2 shadow-[0_8px_32px_rgba(0,0,0,0.7)] opacity-0 invisible pointer-events-none transition-[opacity,visibility] duration-150 group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto">
           <Link href={category.href} className="block border-b border-white/10 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-white/6">
             Shop All {category.name}
           </Link>
@@ -256,26 +256,10 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
     >
       <header
         ref={headerRef}
-        className={`fixed top-0 left-0 right-0 z-50 w-full text-white transition-[background-color,box-shadow,border-color] duration-300 ${
-          scrolled
-            ? "bg-brand-black/95 backdrop-blur-md shadow-[0_2px_24px_rgba(0,0,0,0.8)] border-b border-brand-gold/20"
-            : "bg-brand-black"
+        className={`fixed top-0 left-0 right-0 z-50 w-full text-white transition-[background-color,box-shadow] duration-300 ${
+          scrolled ? "bg-brand-black/95 shadow-[0_2px_24px_rgba(0,0,0,0.8)]" : "bg-brand-black"
         }`}
       >
-        {/* Top announcement bar — thin promo strip */ }
-        <div className="bg-brand-black border-b border-white/10 px-6 sm:px-8">
-          <div className="container-store flex items-center justify-between gap-4 py-1.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">
-              FREE SHIPPING ON ORDERS OVER GH₵300 • PAY ON DELIVERY AVAILABLE
-            </p>
-            <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-white/60">
-              <span>NEW ARRIVALS DAILY</span>
-              <span aria-hidden="true">•</span>
-              <span>CASH ON DELIVERY</span>
-            </div>
-          </div>
-        </div>
-
         <div className="container-store">
           <div className="flex h-16 items-center justify-between gap-4">
           {/* Mobile menu toggle */}

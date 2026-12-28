@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 
-export interface HomepageCategory {
+interface HomepageCategory {
   id: string;
   name: string;
   slug: string;
@@ -69,20 +69,20 @@ function CategoryMedia({ category }: { category: HomepageCategory }) {
 
 export default function CategoryGrid({ categories }: { categories: HomepageCategory[] }) {
   return (
-    <section className="bg-brand-black py-16 border-t border-white/10">
+    <section className="bg-white py-16 border-t border-gray-100">
       <div className="container-store">
         <ScrollReveal className="mb-8 flex items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand-gold mb-1">
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand-black mb-1">
               New arrivals by department
             </p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold uppercase text-white tracking-tight leading-tight" style={{ fontFamily: "var(--font-display)", letterSpacing: "-0.02em" }}>
+            <h2 className="text-3xl sm:text-4xl font-extrabold uppercase text-brand-black tracking-tight leading-tight" style={{ fontFamily: "var(--font-display)", letterSpacing: "-0.02em" }}>
               Shop by Category
             </h2>
           </div>
           <Link
             href="/shop"
-            className="text-xs font-bold uppercase tracking-widest text-brand-gold border-b border-brand-gold/40 pb-0.5 transition-colors whitespace-nowrap hover:text-white hover:border-white"
+            className="text-xs font-bold uppercase tracking-widest text-brand-black border-b border-brand-black pb-0.5 transition-colors whitespace-nowrap hover:text-brand-pink hover:border-brand-pink"
           >
             View all →
           </Link>
@@ -91,15 +91,15 @@ export default function CategoryGrid({ categories }: { categories: HomepageCateg
         <ScrollReveal stagger className="grid auto-rows-[250px] grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4">
           {categories.map((cat, i) => (
             <div key={cat.id} className={i === 0 ? "sm:col-span-2 sm:row-span-2" : ""}>
-              <Link href={`/category/${cat.slug}`} className="group relative overflow-hidden block h-full rounded-xl border border-white/10 bg-gray-900 transition-shadow duration-300 hover:shadow-[0_20px_50px_-20px_rgba(0,0,0,0.35)]">
+              <Link href={`/category/${cat.slug}`} className="group relative overflow-hidden block h-full rounded-xl border border-gray-200 bg-white transition-shadow duration-300 hover:shadow-[0_20px_40px_-12px_rgba(0,0,0,0.10)]">
                 <CategoryMedia category={cat} />
-                <div className="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-[background-color] duration-500" />
+                <div className="absolute inset-0 bg-white/60 group-hover:bg-white/40 transition-[background-color] duration-500" />
                 <div className="absolute inset-x-0 bottom-0 p-5">
-                  <div className="mb-2 h-0.5 w-8 bg-brand-gold transition-[width] duration-300 group-hover:w-16" />
-                  <span className="block text-white font-black text-xl uppercase tracking-wider drop-shadow-md" style={{ fontFamily: "var(--font-display)" }}>
+                  <div className="mb-2 h-0.5 w-8 bg-brand-black transition-[width] duration-300 group-hover:w-16" />
+                  <span className="block text-brand-black font-black text-xl uppercase tracking-wider drop-shadow-sm" style={{ fontFamily: "var(--font-display)" }}>
                     {cat.name}
                   </span>
-                  <span className="block text-white/60 text-[11px] font-semibold tracking-wider mt-1 uppercase group-hover:text-brand-gold transition-colors duration-200">
+                  <span className="block text-gray-500 text-[11px] font-semibold tracking-wider mt-1 uppercase group-hover:text-brand-pink transition-colors duration-200">
                     {cat.homepageLabel || `Shop ${cat.name}`} →
                   </span>
                 </div>

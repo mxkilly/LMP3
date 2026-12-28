@@ -23,6 +23,7 @@ interface ProductCardProps {
   product: Product;
   priority?: boolean;
   imageSizes?: string;
+  variant?: "default" | "strip";
 }
 
 interface QuickAddPanelProps {
@@ -138,6 +139,7 @@ export default function ProductCard({
   product,
   priority,
   imageSizes = "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw",
+  variant = "default",
 }: ProductCardProps) {
   const [hovered, setHovered] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -235,14 +237,16 @@ export default function ProductCard({
           <Heart size={17} fill={wishlisted ? "currentColor" : "none"} />
         </button>
 
-        <div className="quick-add-desktop quick-add-scroll absolute inset-x-2 bottom-2 z-10 max-h-[64%] translate-y-2 overflow-y-auto overscroll-contain rounded-lg border border-white/70 bg-white/70 p-3 opacity-0 shadow-[0_18px_44px_-20px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-[opacity,transform] duration-300 ease-out supports-[backdrop-filter]:bg-white/55 group-hover:translate-y-0 group-hover:scale-[1.02] group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:scale-[1.02] group-focus-within:opacity-100">
-          <p className="mb-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-brand-black animate-[fadeIn_0.3s_ease-out_both]">
-            Add to Bag
-          </p>
-          <QuickAddPanel product={product} selectedColor={selectedColor} setSelectedColor={setSelectedColor} addingVariantId={addingVariantId} onAdd={addExactVariant} />
-        </div>
+        {variant === "default" && (
+          <div className="quick-add-desktop quick-add-scroll absolute inset-x-2 bottom-2 z-10 max-h-[64%] translate-y-2 overflow-y-auto overscroll-contain rounded-lg border border-white/70 bg-white/70 p-3 opacity-0 shadow-[0_18px_44px_-20px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-[opacity,transform] duration-300 ease-out supports-[backdrop-filter]:bg-white/55 group-hover:translate-y-0 group-hover:scale-[1.02] group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:scale-[1.02] group-focus-within:opacity-100">
+            <p className="mb-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-brand-black animate-[fadeIn_0.3s_ease-out_both]">
+              Add to Bag
+            </p>
+            <QuickAddPanel product={product} selectedColor={selectedColor} setSelectedColor={setSelectedColor} addingVariantId={addingVariantId} onAdd={addExactVariant} />
+          </div>
+        )}
 
-        {directVariant ? (
+        {variant === "default" && directVariant ? (
           <button
             type="button"
             onClick={() => addExactVariant(directVariant)}
@@ -254,7 +258,7 @@ export default function ProductCard({
               <ShoppingBag size={16} aria-hidden="true" />
             </span>
           </button>
-        ) : (
+        ) : variant === "default" && !directVariant ? (
           <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
             <Dialog.Trigger asChild>
               <button
@@ -281,11 +285,11 @@ export default function ProductCard({
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
-        )}
+        ) : null}
       </div>
 
-      <div className="mt-3 flex min-w-0 flex-col gap-1 px-0.5 pb-2">
-        {colorOptions.length > 0 && (
+      <div className={`mt-3 flex min-w-0 flex-col gap-1 px-0.5 pb-2 ${variant === "strip" ? "px-2" : ""}`}>
+        {variant === "default" && colorOptions.length > 0 && (
           <div className="flex min-h-4 flex-wrap gap-1" aria-label={`${product.name} colors`}>
             {colorOptions.slice(0, 5).map((color) => {
               const sample = product.variants.find((variant) => variant.color === color.value);
@@ -307,6 +311,17 @@ export default function ProductCard({
           {product.comparePrice && <span className="text-xs text-gray-400 line-through">{formatPrice(product.comparePrice)}</span>}
           {discountPercent > 0 && <span className="text-[10px] font-bold text-brand-red">{discountPercent}% OFF</span>}
         </div>
+        {variant === "strip" && directVariant && (
+          <button
+            key="strip-add"
+            type="button"
+            onClick={() => addExactVariant(directVariant)}
+            disabled={addingVariantId !== null}
+            className="mt-2.5 w-full flex min-h-10 items-center justify-center gap-2 rounded-sm bg-brand-black px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-brand-pink disabled:opacity-70"
+          >
+            <ShoppingBag size={13} /> Add to Bag
+          </button>
+        )}
       </div>
     </article>
   );

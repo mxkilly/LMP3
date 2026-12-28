@@ -707,7 +707,9 @@ export default function ProductPage() {
           </div>
           <div className="lampsi-scroll-x flex gap-4 overflow-x-auto pb-2">
             {related.map((product) => (
-              <ProductCard key={product.id} product={product} priority imageSizes="(max-width: 640px) 250px, 250px" />
+              <div key={product.id} className="shrink-0 w-[200px] sm:w-[220px]">
+                <ProductCard key={product.id} product={product} priority variant="strip" imageSizes="(max-width: 640px) 200px, 220px" />
+              </div>
             ))}
           </div>
         </div>
