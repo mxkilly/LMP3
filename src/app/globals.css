@@ -76,22 +76,22 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-none bg-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-200 hover:bg-brand-pink disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer btn-fill;
+    @apply inline-flex items-center justify-center rounded-none bg-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
     font-family: var(--font-display);
   }
 
   .btn-pink {
-    @apply inline-flex items-center justify-center rounded-none bg-brand-pink px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-200 hover:bg-brand-pink-dark disabled:opacity-50 cursor-pointer;
+    @apply inline-flex items-center justify-center rounded-none bg-brand-pink px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
     font-family: var(--font-display);
   }
 
   .btn-gold {
-    @apply inline-flex items-center justify-center rounded-none bg-brand-gold px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-200 hover:bg-brand-gold-dark disabled:opacity-50 cursor-pointer;
+    @apply inline-flex items-center justify-center rounded-none bg-brand-gold px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-white transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
     font-family: var(--font-display);
   }
 
   .btn-outline {
-    @apply inline-flex items-center justify-center rounded-none border-2 border-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-brand-black transition-colors duration-200 hover:bg-brand-black hover:text-white cursor-pointer;
+    @apply inline-flex items-center justify-center rounded-none border-2 border-brand-black px-6 py-3 text-sm font-bold uppercase tracking-[0.15em] text-brand-black transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
     font-family: var(--font-display);
   }
 
@@ -102,23 +102,191 @@
     letter-spacing: -0.02em;
   }
 
-  /* Every button across the storefront gets a crisp hover lift. Kept subtle
-     so it never feels gimmicky, and gated to fine pointers so mobile taps
-     don't latch a hover state. */
+  /* Invert + fill hover for every button: a coloured band slides in from the
+     left on hover while the label inverts. Baked directly into the .btn-*
+     classes — Tailwind v4 rejects @apply-ing a custom class defined in the
+     same file (circular dependency), so we target the classes with plain CSS. */
+  .btn-primary,
+  .btn-pink,
+  .btn-gold,
+  .btn-outline {
+    position: relative;
+    overflow: hidden;
+    z-index: 1;
+  }
+  .btn-primary::before,
+  .btn-pink::before,
+  .btn-gold::before,
+  .btn-outline::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: translateX(-100%);
+    transition: transform 0.35s ease-out;
+  }
+  .btn-primary::before { background-color: #e91e8c; }
+  .btn-pink::before    { background-color: #d62828; }
+  .btn-gold::before    { background-color: #b8860b; }
+  .btn-outline::before { background-color: #000000; }
+
+  .btn-primary:hover::before,
+  .btn-pink:hover::before,
+  .btn-gold:hover::before,
+  .btn-outline:hover::before {
+    transform: translateX(0);
+  }
+
+  /* Gated to fine pointers so mobile taps don't latch hover states. */
   @media (hover: hover) and (pointer: fine) {
-    button:not(:disabled):hover {
+    .btn-primary:hover,
+    .btn-pink:hover,
+    .btn-gold:hover,
+    .btn-outline:hover {
       transform: translateY(-1px);
       box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.12);
+      color: #ffffff;
     }
-    button:not(:disabled):active {
+    .btn-outline:hover {
+      border-color: transparent;
+    }
+    .btn-primary:active,
+    .btn-pink:active,
+    .btn-gold:active,
+    .btn-outline:active {
       transform: translateY(0);
-      box-shadow: none;
-    }
-    /* Outline and ghost buttons fill on hover for fashion-site polish. */
-    button.border-2:not(:disabled):hover {
-      transform: translateY(-1px);
     }
   }
+
+  /* ── Uiverse.io buttons ─────────────────────────────────────────────
+     Scoped class names so they can't collide with existing styles.
+     Look, animation and behaviour match the originals; colours adapt to
+     this project's brand tokens. Plain CSS only (no @apply of custom
+     classes, which Tailwind v4 rejects as a circular dependency).
+
+     Shy Sloth — https://uiverse.io/alexroumi/shy-sloth-91
+     MIT License, Copyright (c) alexroumi (Alexander Roumeliotis) */
+  .btn-shy-sloth {
+    padding: 15px 25px;
+    border: unset;
+    border-radius: 15px;
+    color: #212121;
+    z-index: 1;
+    background: #e8e8e8;
+    position: relative;
+    font-weight: 800;
+    font-size: 17px;
+    box-shadow: 4px 8px 19px -3px rgba(0, 0, 0, 0.27);
+    transition: all 250ms;
+    overflow: hidden;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-shy-sloth::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 0;
+    border-radius: 15px;
+    background-color: #212121;
+    z-index: -1;
+    box-shadow: 4px 8px 19px -3px rgba(0, 0, 0, 0.27);
+    transition: all 250ms;
+  }
+  .btn-shy-sloth:hover { color: #e8e8e8; }
+  .btn-shy-sloth:hover::before { width: 100%; }
+  .btn-shy-sloth:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  /* Nasty Wasp — https://uiverse.io/nikk7007/nasty-wasp-56
+     MIT License, Copyright (c) nikk7007 (Nikolas) */
+  .btn-nasty-wasp {
+    --color: #00a97f;
+    --color2: rgb(10, 25, 30);
+    padding: 0.8em 1.75em;
+    background-color: transparent;
+    border-radius: 6px;
+    border: 0.3px solid var(--color);
+    transition: 0.5s;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    z-index: 1;
+    font-weight: 300;
+    font-size: 17px;
+    text-transform: uppercase;
+    color: var(--color);
+    font-family: inherit;
+  }
+  .btn-nasty-wasp::after,
+  .btn-nasty-wasp::before {
+    content: "";
+    display: block;
+    height: 100%;
+    width: 100%;
+    transform: skew(90deg) translate(-50%, -50%);
+    position: absolute;
+    inset: 50%;
+    left: 25%;
+    z-index: -1;
+    transition: 0.5s ease-out;
+    background-color: var(--color);
+  }
+  .btn-nasty-wasp::before {
+    top: -50%;
+    left: -25%;
+    transform: skew(90deg) rotate(180deg) translate(-50%, -50%);
+  }
+  .btn-nasty-wasp:hover::before { transform: skew(45deg) rotate(180deg) translate(-50%, -50%); }
+  .btn-nasty-wasp:hover::after { transform: skew(45deg) translate(-50%, -50%); }
+  .btn-nasty-wasp:hover { color: var(--color2); }
+  .btn-nasty-wasp:active { filter: brightness(0.7); transform: scale(0.98); }
+  .btn-nasty-wasp:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  /* Popular Termite — https://uiverse.io/adamgiebl/popular-termite-0
+     MIT License, Copyright (c) adamgiebl (Adam Giebl) */
+  .btn-popular-termite {
+    font-size: 18px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    display: inline-block;
+    text-align: center;
+    font-weight: bold;
+    padding: 0.7em 2em;
+    border: 3px solid #ff0072;
+    border-radius: 2px;
+    position: relative;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16), 0 3px 6px rgba(0, 0, 0, 0.1);
+    color: #ff0072;
+    text-decoration: none;
+    transition: 0.3s ease all;
+    z-index: 1;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-popular-termite::before {
+    transition: 0.5s all ease;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    right: 50%;
+    bottom: 0;
+    opacity: 0;
+    content: "";
+    background-color: #ff0072;
+    z-index: -1;
+  }
+  .btn-popular-termite:hover,
+  .btn-popular-termite:focus { color: #ffffff; }
+  .btn-popular-termite:hover::before,
+  .btn-popular-termite:focus::before {
+    left: 0;
+    right: 0;
+    opacity: 1;
+  }
+  .btn-popular-termite:active { transform: scale(0.9); }
+  .btn-popular-termite:disabled { opacity: 0.6; cursor: not-allowed; }
 
   /* Entrance animations used by the hover panel, strips, and cards. */
   @keyframes fade-in-up {

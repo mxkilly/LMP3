@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Search,
@@ -88,33 +90,149 @@ function DesktopActionPreview({
   );
 }
 
-function NavigationBranch({ category }: { category: StorefrontNavigationItem }) {
+function MegaMenuLink({ href, label }: { href: string; label: string }) {
   return (
-    <div className="group relative min-w-0">
+    <Link
+      href={href}
+      className="group block py-1.5 text-[13px] font-medium text-white/65 transition-colors hover:text-white"
+    >
+      <span className="relative inline-block">
+        {label}
+        <span className="absolute -bottom-0.5 left-0 h-px w-0 bg-brand-gold transition-all duration-200 group-hover:w-full" />
+      </span>
+    </Link>
+  );
+}
+
+function NavigationBranch({
+  category,
+  active,
+  onActivate,
+}: {
+  category: StorefrontNavigationItem;
+  active: boolean;
+  onActivate: (id: string) => void;
+}) {
+  const hasChildren = category.children.length > 0;
+  const mid = Math.max(1, Math.ceil(category.children.length / 2));
+  const leftColumn = category.children.slice(0, mid);
+  const rightColumn = category.children.slice(mid);
+  const promoImage = category.image || category.children.find((child) => child.image)?.image || null;
+
+  return (
+    <div className="relative min-w-0" data-nav-branch>
       <Link
         href={category.href}
         title={category.name}
-        className={`flex min-w-0 items-center gap-0.5 px-2.5 py-5 text-[11px] font-bold uppercase tracking-[0.1em] transition-colors border-b border-transparent pb-1 xl:px-3 xl:tracking-[0.12em] ${
-          category.highlighted ? "text-brand-pink hover:text-white hover:border-brand-gold" : "text-white/80 hover:text-white hover:border-white/30"
+        onMouseEnter={() => onActivate(category.id)}
+        onFocus={() => onActivate(category.id)}
+        className={`flex min-w-0 items-center gap-0.5 px-2.5 py-5 text-[11px] font-bold uppercase tracking-[0.1em] transition-colors border-b-2 pb-1 xl:px-3 xl:tracking-[0.12em] ${
+          category.highlighted || active
+            ? "text-white border-brand-gold"
+            : "text-white/80 border-transparent hover:text-white hover:border-white/40"
         }`}
+        aria-expanded={hasChildren ? active : undefined}
+        aria-haspopup={hasChildren ? "menu" : undefined}
       >
         <span className="max-w-20 truncate">{category.name}</span>
-        {category.children.length > 0 && <ChevronDown size={11} className="flex-shrink-0 opacity-60" aria-hidden="true" />}
+        {hasChildren && (
+          <ChevronDown
+            size={11}
+            className={`flex-shrink-0 opacity-60 transition-transform duration-200 ${active ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
+        )}
       </Link>
-      {category.children.length > 0 && (
-        <div className="nav-dropdown absolute left-0 top-full z-50 min-w-[190px] border-t-2 border-brand-pink/60 bg-brand-black py-2 shadow-[0_8px_32px_rgba(0,0,0,0.7)] opacity-0 invisible pointer-events-none transition-[opacity,visibility] duration-150 group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto">
-          <Link href={category.href} className="block border-b border-white/10 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-white/6">
-            Shop All {category.name}
-          </Link>
-          {category.children.map((child) => (
-            <Link
-              key={child.id}
-              href={child.href}
-              className="block px-5 py-2.5 text-[11px] font-medium uppercase tracking-wide text-white/60 transition-[color,background-color,padding] duration-150 hover:bg-white/6 hover:pl-7 hover:text-white"
-            >
-              {child.name}
-            </Link>
-          ))}
+
+      {hasChildren && (
+        <div
+          data-nav-dropdown
+          onMouseEnter={() => onActivate(category.id)}
+          className={`absolute left-0 top-full z-50 w-[760px] max-w-[92vw] origin-top-left border border-white/10 bg-brand-black text-left shadow-[0_28px_60px_-16px_rgba(0,0,0,0.85)] transition-all duration-200 ease-out ${
+            active
+              ? "pointer-events-auto visible translate-y-0 scale-100 opacity-100"
+              : "pointer-events-none invisible -translate-y-2 scale-[0.98] opacity-0"
+          }`}
+        >
+          <div className="flex">
+            {/* Left: multi-column navigation links */}
+            <div className="flex-1 p-7">
+              <div className="mb-5 flex items-baseline justify-between gap-4 border-b border-white/10 pb-3">
+                <Link
+                  href={category.href}
+                  className="text-base font-black uppercase tracking-wide text-white transition-colors hover:text-brand-gold"
+                >
+                  Shop {category.name}
+                </Link>
+                <Link
+                  href={category.href}
+                  className="shrink-0 text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold transition-colors hover:text-white"
+                >
+                  Shop all →
+                </Link>
+              </div>
+
+              <div className="flex gap-x-10">
+                <div className="flex-1">
+                  {leftColumn.map((child) => (
+                    <MegaMenuLink key={child.id} href={child.href} label={child.name} />
+                  ))}
+                </div>
+                {rightColumn.length > 0 && (
+                  <div className="flex-1">
+                    {rightColumn.map((child) => (
+                      <MegaMenuLink key={child.id} href={child.href} label={child.name} />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Promotional callout strip */}
+              <div className="mt-6 flex items-center justify-between gap-4 rounded-sm border border-brand-gold/25 bg-gradient-to-r from-brand-gold/10 to-transparent px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold">Just dropped</p>
+                  <p className="truncate text-sm font-semibold text-white">New {category.name} styles every week</p>
+                </div>
+                <Link
+                  href={`${category.href}?sort=newest`}
+                  className="shrink-0 rounded-sm bg-brand-gold px-4 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-brand-black transition-colors hover:bg-white"
+                >
+                  Shop now
+                </Link>
+              </div>
+            </div>
+
+            {/* Right: promotional image */}
+            <div className="relative hidden w-[260px] shrink-0 md:block">
+              {promoImage ? (
+                <Image
+                  src={promoImage}
+                  alt={`Shop ${category.name}`}
+                  fill
+                  sizes="260px"
+                  className="object-cover"
+                  unoptimized={promoImage.startsWith("http")}
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-gold/25 via-brand-black to-brand-black">
+                  <span className="text-4xl font-black uppercase tracking-[0.2em] text-white/20">
+                    {category.name.slice(0, 2)}
+                  </span>
+                </div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-brand-black/85 via-brand-black/20 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-5">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-gold">Featured</p>
+                <p className="mt-1 text-lg font-black uppercase leading-tight text-white">{category.name}</p>
+                <Link
+                  href={category.href}
+                  className="mt-2 inline-block border-b border-white/60 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:border-brand-gold hover:text-brand-gold"
+                >
+                  Explore {category.name}
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -132,7 +250,7 @@ function NavigationOverflow({ categories }: { categories: StorefrontNavigationIt
       >
         More <ChevronDown size={11} className="opacity-60" aria-hidden="true" />
       </button>
-      <div className="nav-dropdown absolute right-0 top-full z-50 max-h-[calc(100vh-5rem)] min-w-56 overflow-y-auto overscroll-contain border-t-2 border-brand-pink/60 bg-brand-black py-2 shadow-[0_8px_32px_rgba(0,0,0,0.7)]">
+      <div className="nav-dropdown absolute right-0 top-full z-50 max-h-[calc(100vh-5rem)] min-w-56 overflow-y-auto overscroll-contain border border-white/10 bg-brand-black py-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.85)]">
         {categories.map((category) => (
           <div key={category.id} className="border-b border-white/10 last:border-b-0">
             <Link
@@ -162,17 +280,100 @@ function DesktopNavigation({
   directLimit: number;
   className: string;
 }) {
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const activeRef = useRef<string | null>(null);
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pathname = usePathname();
+
+  const applyActive = useCallback((id: string | null) => {
+    activeRef.current = id;
+    setActiveId(id);
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+  }, []);
+
+  // Hover intent: a short delay before the FIRST open (so a brush-past doesn't
+  // trigger it), but instant switching once a panel is already open — that's
+  // what makes moving across categories feel seamless with no flicker.
+  const activate = useCallback((id: string) => {
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    if (openTimer.current) clearTimeout(openTimer.current);
+    if (activeRef.current) {
+      applyActive(id);
+    } else {
+      openTimer.current = setTimeout(() => {
+        applyActive(id);
+        openTimer.current = null;
+      }, 70);
+    }
+  }, [applyActive]);
+
+  const deactivate = useCallback(() => {
+    if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => {
+      applyActive(null);
+      closeTimer.current = null;
+    }, 160);
+  }, [applyActive]);
+
+  // Close when the cursor leaves the entire navigation area. Open panels are
+  // DOM descendants of the nav, so moving into one does not fire mouseleave.
+  const handleNavMouseLeave = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    deactivate();
+  }, [deactivate]);
+
+  // Clean up timers on unmount.
+  useEffect(() => clearTimers, [clearTimers]);
+
+  // Close the panel after navigating (clicking any link inside it).
+  useEffect(() => {
+    applyActive(null);
+  }, [pathname, applyActive]);
+
+  // Keyboard: Escape closes the open panel.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && activeRef.current) applyActive(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [applyActive]);
+
   const finalHighlighted = categories.length > directLimit && categories.at(-1)?.highlighted
     ? categories.at(-1) ?? null
     : null;
   const directEnd = Math.max(0, directLimit - (finalHighlighted ? 1 : 0));
   const direct = categories.slice(0, directEnd);
   const overflow = categories.slice(directEnd, finalHighlighted ? -1 : undefined);
+
   return (
-    <nav className={`${primaryNavigationClass} ${className}`} aria-label="Primary navigation">
-      {direct.map((category) => <NavigationBranch key={category.id} category={category} />)}
+    <nav
+      className={`${primaryNavigationClass} ${className}`}
+      aria-label="Primary navigation"
+      onMouseLeave={handleNavMouseLeave}
+    >
+      {direct.map((category) => (
+        <NavigationBranch
+          key={category.id}
+          category={category}
+          active={activeId === category.id}
+          onActivate={activate}
+        />
+      ))}
       <NavigationOverflow categories={overflow} />
-      {finalHighlighted && <NavigationBranch category={finalHighlighted} />}
+      {finalHighlighted && (
+        <NavigationBranch
+          category={finalHighlighted}
+          active={activeId === finalHighlighted.id}
+          onActivate={activate}
+        />
+      )}
     </nav>
   );
 }

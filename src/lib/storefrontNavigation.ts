@@ -94,6 +94,7 @@ export interface StorefrontCategoryRecord {
   slug: string;
   parentId: string | null;
   isActive?: boolean;
+  image?: string | null;
 }
 
 export interface StorefrontNavigationPlanNode {
@@ -113,6 +114,7 @@ export interface StorefrontNavigationItem {
   href: string;
   special?: "sale";
   highlighted: boolean;
+  image?: string | null;
   children: StorefrontNavigationItem[];
 }
 
@@ -324,6 +326,7 @@ export function resolveConfiguredStorefrontNavigation(
         href: target.href,
         ...(item.destination.key === "sale" ? { special: "sale" as const } : {}),
         highlighted: item.highlighted,
+        image: null,
         children: [],
       });
       continue;
@@ -346,6 +349,7 @@ export function resolveConfiguredStorefrontNavigation(
           slug: child.slug,
           href: `/category/${child.slug}`,
           highlighted: false,
+          image: child.image ?? null,
           children: [],
         });
       }
@@ -357,6 +361,7 @@ export function resolveConfiguredStorefrontNavigation(
       slug: category.slug,
       href: `/category/${category.slug}`,
       highlighted: item.highlighted,
+      image: category.image ?? null,
       children,
     });
   }
@@ -478,6 +483,7 @@ export function buildStorefrontNavigation(
   const plannedByKey = new Map(
     planStorefrontNavigationCategories(records).map((node) => [node.key, node]),
   );
+  const recordBySlug = new Map(records.map((record) => [record.slug, record]));
 
   return STOREFRONT_NAVIGATION.map((definition) => {
     if (definition.special === "sale") {
@@ -489,6 +495,7 @@ export function buildStorefrontNavigation(
         href: "/category/sale",
         special: "sale" as const,
         highlighted: true,
+        image: recordBySlug.get(definition.slug)?.image ?? null,
         children: [],
       };
     }
@@ -501,6 +508,7 @@ export function buildStorefrontNavigation(
       slug: parent.slug,
       href: `/category/${parent.slug}`,
       highlighted: false,
+      image: recordBySlug.get(parent.slug)?.image ?? null,
       children: (definition.children ?? []).map((childDefinition) => {
         const child = plannedByKey.get(childDefinition.key)!;
         return {
@@ -510,6 +518,7 @@ export function buildStorefrontNavigation(
           slug: child.slug,
           href: `/category/${parent.slug}?sub=${encodeURIComponent(childDefinition.slug)}`,
           highlighted: false,
+          image: recordBySlug.get(child.slug)?.image ?? null,
           children: [],
         };
       }),
