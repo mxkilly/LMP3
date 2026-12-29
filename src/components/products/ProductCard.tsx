@@ -59,7 +59,7 @@ function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariant
         type="button"
         onClick={() => onAdd(directVariant)}
         disabled={addingVariantId !== null}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-sm bg-brand-black px-4 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-white transition-colors hover:bg-brand-pink disabled:cursor-wait disabled:opacity-70"
+        className="btn-primary text-[11px] px-4 tracking-[0.16em] disabled:cursor-wait disabled:opacity-70"
       >
         <ShoppingBag size={14} />
         {addingVariantId === directVariant.id ? "Adding…" : "Add to Bag"}
@@ -128,7 +128,7 @@ function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariant
       )}
 
       {sizes.length === 0 && selectedColorVariant && selectedColorVariant.stock > 0 && (
-        <button type="button" onClick={() => onAdd(selectedColorVariant)} disabled={addingVariantId !== null} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-sm bg-brand-black px-4 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-white transition-colors hover:bg-brand-pink disabled:cursor-wait disabled:opacity-70"><ShoppingBag size={14} />{addingVariantId === selectedColorVariant.id ? "Adding…" : "Add to Bag"}</button>
+        <button type="button" onClick={() => onAdd(selectedColorVariant)} disabled={addingVariantId !== null} className="btn-primary text-[11px] px-4 tracking-[0.16em] disabled:cursor-wait disabled:opacity-70"><ShoppingBag size={14} />{addingVariantId === selectedColorVariant.id ? "Adding…" : "Add to Bag"}</button>
       )}
       {sizes.length === 0 && !selectedColorVariant && <p className="text-xs leading-relaxed text-gray-600">Choose a color to add an exact in-stock variant.</p>}
     </div>
@@ -317,7 +317,7 @@ export default function ProductCard({
             type="button"
             onClick={() => addExactVariant(directVariant)}
             disabled={addingVariantId !== null}
-            className="mt-2.5 w-full flex min-h-10 items-center justify-center gap-2 rounded-sm bg-brand-black px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-brand-pink disabled:opacity-70"
+            className="btn-primary text-[11px] px-3 py-2 tracking-[0.14em] disabled:opacity-70"
           >
             <ShoppingBag size={13} /> Add to Bag
           </button>

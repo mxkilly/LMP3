@@ -102,12 +102,13 @@
     letter-spacing: -0.02em;
   }
 
-  /* Button fill hover: background swaps to a contrasting colour on hover.
-     The `transition-colors duration-300` already on each .btn-* class
-     animates the background-color swap. Plain CSS (no @apply of custom
-     classes in the same file — Tailwind v4 rejects that as circular). */
+  /* Button fill hover: background swaps to a contrasting colour on hover with
+     an explicit transition so the fill is visible. `transition-colors
+     duration-300` on each .btn-* class animates background-color; we declare
+     the hover colours here in plain CSS (no @apply of custom classes in the
+     same file — Tailwind v4 rejects that as circular). */
   .btn-primary:hover { background-color: #e91e8c; color: #ffffff; }
-  .btn-pink:hover    { background-color: #d62828; color: #ffffff; }
+  .btn-pink:hover    { background-color: #c2185b; color: #ffffff; }
   .btn-gold:hover    { background-color: #8a6d08; color: #ffffff; }
   .btn-outline:hover { background-color: #000000; border-color: transparent; color: #ffffff; }
 
@@ -117,8 +118,8 @@
     .btn-pink:hover,
     .btn-gold:hover,
     .btn-outline:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.12);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.18);
     }
     .btn-primary:active,
     .btn-pink:active,

@@ -199,7 +199,7 @@ function MegaMenuCategoryBody({ category }: { category: StorefrontNavigationItem
           </div>
           <Link
             href={`${category.href}?sort=newest`}
-            className="shrink-0 rounded-sm bg-brand-gold px-4 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-brand-black transition-colors hover:bg-white"
+            className="btn-gold shrink-0 rounded-sm text-[10px] px-4 py-2 tracking-[0.14em] text-brand-black"
           >
             Shop now
           </Link>
