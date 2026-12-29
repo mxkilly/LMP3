@@ -156,7 +156,7 @@ export default function HeroBanner() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href={safeHref(slide.link)} className="btn-pink px-8 py-3.5 text-xs sm:text-sm">{slide.ctaText}</Link>
               {slide.secondaryLink && slide.secondaryCtaText && (
-                <Link href={safeHref(slide.secondaryLink)} className="border border-white/40 px-8 py-3.5 text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-white/10 sm:text-sm">
+                <Link href={safeHref(slide.secondaryLink)} className="border-2 border-white px-8 py-3.5 text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-white hover:text-brand-black sm:text-sm">
                   {slide.secondaryCtaText}
                 </Link>
               )}

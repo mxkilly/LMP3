@@ -86,7 +86,7 @@ export default function Newsletter() {
                     className="w-full border border-white/15 bg-[#1c1c1c] py-3 pl-9 pr-3 text-sm text-white placeholder-white/25 outline-none transition-colors focus:border-brand-gold/60"
                   />
                 </div>
-                <button type="submit" disabled={loading} className="flex items-center justify-center gap-1.5 bg-brand-gold px-5 py-3 text-xs font-black uppercase tracking-widest text-black transition-colors hover:bg-brand-gold/90 disabled:opacity-60">
+                <button type="submit" disabled={loading} className="btn-gold gap-1.5 px-5 py-3 text-xs tracking-widest disabled:opacity-60">
                   {loading ? "…" : <><ArrowRight size={13} /> Join</>}
                 </button>
               </div>
