@@ -57,10 +57,8 @@ export default function PromoBanner({
         >
           <Link
             href={href}
-            className={`inline-block whitespace-nowrap px-8 py-3.5 text-sm font-bold uppercase tracking-widest transition-colors ${
-              light
-                ? "bg-brand-black text-white hover:bg-white hover:text-brand-black"
-                : "bg-white text-brand-black hover:bg-brand-black hover:text-white"
+            className={`btn-sweep btn-sweep-right inline-block whitespace-nowrap px-8 py-3.5 text-sm font-bold uppercase tracking-widest ${
+              light ? "bg-brand-black text-white" : "btn-sweep-ink bg-white text-brand-black"
             }`}
           >
             Shop Now

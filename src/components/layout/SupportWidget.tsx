@@ -143,7 +143,7 @@ export default function SupportWidget() {
         onClick={() => setOpen((value) => !value)}
         whileTap={{ scale: 0.92 }}
         whileHover={{ scale: 1.05 }}
-        className="flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full text-white shadow-xl"
+        className="support-fab flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full text-white shadow-xl"
         style={{
           background: open ? "#1a1a1a" : "linear-gradient(135deg, #E91E8C 0%, #C01A75 100%)",
           boxShadow: open ? "0 4px 20px rgba(0,0,0,0.4)" : "0 4px 20px rgba(233,30,140,0.4)",

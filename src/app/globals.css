@@ -203,6 +203,84 @@
     content: none;
   }
 
+  /* ---- Reusable directional-fill modifiers --------------------------
+     The bundled .btn-* variants bake in their own palette, so buttons
+     that keep their own colours (the floating controls, the hero
+     secondary CTA, the promo CTA…) can't use them. These modifiers add
+     ONLY the sweeping fill layer + the lift, leaving the element's own
+     background / border / text utilities in charge. Pick a direction and
+     a palette:
+       direction → .btn-sweep-left | -right | -diagonal
+       palette   → .btn-sweep-ink | -pink | -gold  (or omit for white-on-ink)
+     Colours flow through --fill (the sweep) and --fill-text (the hover
+     label), so the same mechanism colours any button. The element must be
+     positioned — `fixed`/`absolute` already qualify; static buttons need
+     `relative`. */
+  .btn-sweep {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    transition: color 0.35s ease, background-color 0.3s ease,
+      transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .btn-sweep::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--fill, #ffffff);
+    transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .btn-sweep:hover { color: var(--fill-text, #0d0d0d); }
+
+  .btn-sweep-left::before       { transform: translateX(-101%); }
+  .btn-sweep-left:hover::before { transform: translateX(0); }
+
+  .btn-sweep-right::before       { transform: translateX(101%); }
+  .btn-sweep-right:hover::before { transform: translateX(0); }
+
+  .btn-sweep-diagonal::before {
+    inset: -40%;
+    transform: translateX(-120%) rotate(20deg);
+    transition-duration: 0.5s;
+  }
+  .btn-sweep-diagonal:hover::before { transform: translateX(0) rotate(20deg); }
+
+  /* Palettes. Each only sets the custom properties the base reads. */
+  .btn-sweep-ink  { --fill: #0d0d0d; --fill-text: #ffffff; }
+  .btn-sweep-pink { --fill: #e91e8c; --fill-text: #ffffff; }
+  .btn-sweep-gold { --fill: #c9a84c; --fill-text: #0d0d0d; }
+
+  /* Fine-pointer lift + soft shadow, matching the bundled .btn-* feel. */
+  @media (hover: hover) and (pointer: fine) {
+    .btn-sweep:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.4);
+    }
+    .btn-sweep:active { transform: translateY(0); }
+  }
+
+  /* Floating support FAB — a circular, Framer Motion–driven button, so it
+     must NOT carry a CSS transform transition (that would fight the inline
+     transform Framer writes every frame). Only the ::before sweep and the
+     currentColor icon flip are added; the scale lift comes from Framer. */
+  .support-fab {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .support-fab::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #ffffff;
+    transform: translateX(-101%);
+    transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .support-fab:hover { color: #0d0d0d; }
+  .support-fab:hover::before { transform: translateX(0); }
+
   /* ── Uiverse.io buttons ─────────────────────────────────────────────
      Scoped class names so they can't collide with existing styles.
      Look, animation and behaviour match the originals; colours adapt to

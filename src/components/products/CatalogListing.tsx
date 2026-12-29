@@ -203,7 +203,7 @@ export default function CatalogListing({
               <Dialog.Close className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-gray-100" aria-label="Close filters"><X size={20} aria-hidden="true" /></Dialog.Close>
             </div>
             {filters}
-            <Dialog.Close className="mt-8 min-h-12 w-full bg-brand-black px-5 text-sm font-bold uppercase tracking-[0.14em] text-white hover:bg-brand-pink">View results</Dialog.Close>
+            <Dialog.Close className="btn-sweep btn-sweep-right btn-sweep-pink mt-8 min-h-12 w-full bg-brand-black px-5 text-sm font-bold uppercase tracking-[0.14em] text-white">View results</Dialog.Close>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

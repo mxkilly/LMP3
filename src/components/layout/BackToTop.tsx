@@ -33,7 +33,7 @@ export default function BackToTop() {
       type="button"
       onClick={scrollToTop}
       aria-label="Back to top"
-      className="fixed bottom-52 right-4 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-brand-black shadow-[0_5px_18px_rgba(0,0,0,0.16)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_7px_22px_rgba(0,0,0,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2 peer-data-[floating-control-open=true]:hidden lg:bottom-36"
+      className="btn-sweep btn-sweep-right btn-sweep-ink fixed bottom-52 right-4 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-brand-black shadow-[0_5px_18px_rgba(0,0,0,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black focus-visible:ring-offset-2 peer-data-[floating-control-open=true]:hidden lg:bottom-36"
     >
       <ChevronUp size={20} aria-hidden="true" />
     </button>

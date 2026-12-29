@@ -684,7 +684,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
                     <p className="text-sm font-black uppercase tracking-tight">Log In / Sign Up</p>
                     <p className="mt-1 text-xs leading-relaxed text-gray-500">Sign in to track orders and manage your account.</p>
                     <div className="mt-4 grid grid-cols-2 gap-2">
-                      <Link href="/auth/login" className="flex min-h-11 items-center justify-center rounded-full bg-brand-black px-4 text-xs font-bold text-white transition-colors hover:bg-brand-pink">Sign In</Link>
+                      <Link href="/auth/login" className="btn-sweep btn-sweep-right btn-sweep-pink flex min-h-11 items-center justify-center rounded-full bg-brand-black px-4 text-xs font-bold text-white">Sign In</Link>
                       <Link href="/auth/register" className="flex min-h-11 items-center justify-center rounded-full border border-gray-300 px-4 text-xs font-bold transition-colors hover:border-brand-black">Create Account</Link>
                     </div>
                     <p className="mt-3 text-[10px] leading-relaxed text-gray-500">
@@ -746,7 +746,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
                   <p className="text-base font-black">Your bag is empty.</p>
                   <p className="mt-2 text-xs text-gray-600">Have an account? Sign in to view your bag</p>
                   <div className="mt-5 grid grid-cols-2 gap-2">
-                    <Link href="/shop" className="flex min-h-11 items-center justify-center rounded-full bg-brand-black px-4 text-xs font-bold text-white transition-colors hover:bg-brand-pink">Start Shopping</Link>
+                    <Link href="/shop" className="btn-sweep btn-sweep-right btn-sweep-pink flex min-h-11 items-center justify-center rounded-full bg-brand-black px-4 text-xs font-bold text-white">Start Shopping</Link>
                     <Link href="/auth/login" className="flex min-h-11 items-center justify-center rounded-full border border-gray-300 px-4 text-xs font-bold transition-colors hover:border-brand-black">Sign In</Link>
                   </div>
                 </div>
@@ -766,7 +766,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
                   </ul>
                   <div className="border-t border-gray-100 p-5">
                     <div className="mb-4 flex items-center justify-between text-sm"><span className="text-gray-600">Subtotal</span><strong>{formatPrice(bagSubtotal)}</strong></div>
-                    <Link href="/cart" className="flex min-h-11 items-center justify-center rounded-full bg-brand-black px-5 text-xs font-bold text-white transition-colors hover:bg-brand-pink">View Bag</Link>
+                    <Link href="/cart" className="btn-sweep btn-sweep-right btn-sweep-pink flex min-h-11 items-center justify-center rounded-full bg-brand-black px-5 text-xs font-bold text-white">View Bag</Link>
                   </div>
                 </div>
               )}

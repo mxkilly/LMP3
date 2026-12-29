@@ -389,11 +389,11 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className="peer fixed bottom-36 right-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border border-white/20 bg-neutral-950 px-4 text-xs font-extrabold text-white shadow-[0_14px_36px_rgba(0,0,0,0.28)] transition-transform hover:-translate-y-0.5 hover:bg-brand-pink motion-reduce:transition-none motion-reduce:hover:translate-y-0 lg:bottom-20"
+          className="btn-sweep btn-sweep-left btn-sweep-gold group peer fixed bottom-36 right-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border border-white/20 bg-neutral-950 px-4 text-xs font-extrabold text-white shadow-[0_14px_36px_rgba(0,0,0,0.28)] lg:bottom-20"
           data-floating-control-open={open}
           aria-label={`Ask ${config.assistantName}, LAMPSI AI Style Assistant`}
         >
-          <Sparkles size={16} className="text-brand-gold" aria-hidden="true" /> Ask {config.assistantName}
+          <Sparkles size={16} className="text-brand-gold transition-colors group-hover:text-brand-black" aria-hidden="true" /> Ask {config.assistantName}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
