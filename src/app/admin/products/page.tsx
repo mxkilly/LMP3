@@ -450,7 +450,7 @@ export default function AdminProductsPage() {
               <button
                 type="button"
                 onClick={() => deleteProduct(deletingId)}
-                className="btn-primary bg-red-600 hover:bg-red-700 text-sm px-5 py-2.5 flex-1"
+                className="btn-primary btn-no-fill bg-red-600 hover:bg-red-700 text-sm px-5 py-2.5 flex-1"
               >
                 Delete
               </button>

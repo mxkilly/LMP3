@@ -102,67 +102,105 @@
     letter-spacing: -0.02em;
   }
 
-  /* ---- Bold inversion hover ------------------------------------------
-     The fill flips to its opposite colour so the change is unmistakable:
-     black ↔ white, gold ↔ black, pink ↔ white. Background, text colour and
-     a 2px outline (always reserved with an inset box-shadow so the hover
-     never shifts layout) animate together. Plain CSS — @apply of custom
-     classes in the same file is not allowed. */
+  /* ---- Directional fill hover ----------------------------------------
+     Each button variant sweeps its hover fill in from a different
+     direction so the interaction feels varied and alive:
+       • .btn-primary — fills from the LEFT
+       • .btn-pink    — fills from the RIGHT
+       • .btn-gold    — two halves arrive from both sides and MEET centre
+       • .btn-outline — wipes in on a DIAGONAL
+     The fill lives on a ::before (and ::after for the middle meet) layer
+     parked behind the label. `position: relative` + `isolation: isolate`
+     give the button its own stacking context so the z-index:-1 fill paints
+     above the base background but beneath the text. Plain CSS — @apply of
+     custom classes in the same file is not allowed. */
 
   .btn-primary,
   .btn-pink,
   .btn-gold,
   .btn-outline {
-    transition: background-color 0.3s ease, color 0.3s ease,
-      border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    transition: color 0.4s ease, background-color 0.3s ease, transform 0.3s ease,
+      box-shadow 0.3s ease;
   }
 
-  .btn-primary { box-shadow: inset 0 0 0 0 rgb(0 0 0 / 0); }
-  .btn-primary:hover {
-    background-color: #ffffff;
-    color: #0d0d0d;
-    box-shadow: inset 0 0 0 2px #0d0d0d;
+  /* Shared fill-layer geometry for the single-band (left / right) variants */
+  .btn-primary::before,
+  .btn-pink::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
   }
 
-  .btn-pink { box-shadow: inset 0 0 0 0 rgb(0 0 0 / 0); }
-  .btn-pink:hover {
-    background-color: #ffffff;
-    color: #e91e8c;
-    box-shadow: inset 0 0 0 2px #e91e8c;
-  }
+  /* LEFT — primary sweeps its white fill in from the left edge */
+  .btn-primary::before { background: #ffffff; transform: translateX(-101%); }
+  .btn-primary:hover   { color: #0d0d0d; }
+  .btn-primary:hover::before { transform: translateX(0); }
 
-  .btn-gold { box-shadow: inset 0 0 0 0 rgb(0 0 0 / 0); }
-  .btn-gold:hover {
-    background-color: #0d0d0d;
-    color: #c9a84c;
-    box-shadow: inset 0 0 0 2px #0d0d0d;
-  }
+  /* RIGHT — pink sweeps its white fill in from the right edge */
+  .btn-pink::before { background: #ffffff; transform: translateX(101%); }
+  .btn-pink:hover   { color: #e91e8c; }
+  .btn-pink:hover::before { transform: translateX(0); }
 
-  .btn-outline:hover {
-    background-color: #0d0d0d;
-    color: #ffffff;
+  /* MIDDLE — gold's black fill arrives from both sides and meets centre */
+  .btn-gold::before,
+  .btn-gold::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: -1;
+    background: #0d0d0d;
+    transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
   }
+  .btn-gold::before { left: 0;  width: 51%; transform: translateX(-101%); }
+  .btn-gold::after  { right: 0; width: 51%; transform: translateX(101%); }
+  .btn-gold:hover   { color: #c9a84c; }
+  .btn-gold:hover::before { transform: translateX(0); }
+  .btn-gold:hover::after  { transform: translateX(0); }
 
-  /* Fine-pointer lift. The lift shadow is combined with each button's
-     reserved outline so neither is lost. Gated to real mice/trackpads so
-     taps don't latch hover states. */
+  /* DIAGONAL — outline's black fill wipes in from the bottom-left on a
+     tilted band so the leading edge sweeps diagonally */
+  .btn-outline::before {
+    content: "";
+    position: absolute;
+    inset: -40%;
+    z-index: -1;
+    background: #0d0d0d;
+    transform: translateX(-120%) rotate(20deg);
+    transition: transform 0.5s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .btn-outline:hover   { color: #ffffff; }
+  .btn-outline:hover::before { transform: translateX(0) rotate(20deg); }
+
+  /* Fine-pointer lift + soft shadow so the hovered button feels physical.
+     Gated to real mice/trackpads so taps don't latch hover states. */
   @media (hover: hover) and (pointer: fine) {
     .btn-primary:hover,
     .btn-pink:hover,
     .btn-gold:hover,
     .btn-outline:hover {
       transform: translateY(-2px);
+      box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.4);
     }
-    .btn-primary:hover { box-shadow: inset 0 0 0 2px #0d0d0d, 0 12px 28px -10px rgb(0 0 0 / 0.35); }
-    .btn-pink:hover    { box-shadow: inset 0 0 0 2px #e91e8c, 0 12px 28px -10px rgb(233 30 140 / 0.4); }
-    .btn-gold:hover    { box-shadow: inset 0 0 0 2px #0d0d0d, 0 12px 28px -10px rgb(0 0 0 / 0.35); }
-    .btn-outline:hover { box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.35); }
     .btn-primary:active,
     .btn-pink:active,
     .btn-gold:active,
     .btn-outline:active {
       transform: translateY(0);
     }
+  }
+
+  /* Opt out of the directional fill for buttons that paint their own
+     background with utilities (e.g. the admin danger button keeps its
+     red hover). Must sit after the .btn-* rules so it wins the cascade. */
+  .btn-no-fill::before,
+  .btn-no-fill::after {
+    content: none;
   }
 
   /* ── Uiverse.io buttons ─────────────────────────────────────────────
