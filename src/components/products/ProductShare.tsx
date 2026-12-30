@@ -74,7 +74,7 @@ export default function ProductShare({ productId, slug, title }: { productId: st
 
   return (
     <Dialog.Root modal open={open} onOpenChange={setOpen}>
-      <button ref={triggerRef} type="button" onClick={() => void shareProduct()} className="inline-flex h-11 min-w-24 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-gray-300 px-4 text-xs font-bold transition-colors hover:border-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black">
+      <button ref={triggerRef} type="button" onClick={() => void shareProduct()} className="btn-sweep btn-sweep-left btn-sweep-ink inline-flex h-11 min-w-24 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-gray-300 px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-black">
         <Share2 size={16} aria-hidden="true" /> Share
       </button>
       <span className="sr-only" role="status" aria-live="polite">{copied ? "Canonical product link copied." : copyFailed ? "Could not copy the product link." : ""}</span>

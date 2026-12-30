@@ -562,10 +562,10 @@ export default function ProductPage() {
             <button
               type="button"
               onClick={handleWishlistToggle}
-              className={`min-h-14 min-w-14 rounded-full border-2 px-4 transition-colors ${
+              className={`min-h-14 min-w-14 rounded-full border-2 px-4 ${
                 wishlisted
                   ? "border-brand-red text-brand-red"
-                  : "border-gray-300 text-gray-600 hover:border-brand-red hover:text-brand-red"
+                  : "btn-sweep btn-sweep-left btn-sweep-pink border-gray-300 text-gray-600"
               }`}
               aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
               aria-pressed={wishlisted}
@@ -615,7 +615,7 @@ export default function ProductPage() {
               href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.site_name}, I'm interested in ${product.name} (${formatPrice(currentPrice)}).`)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="mb-6 flex items-center justify-center gap-2 border border-green-500 py-3 text-sm font-semibold text-green-600 transition-colors hover:bg-green-50"
+              className="btn-sweep btn-sweep-diagonal btn-sweep-whatsapp mb-6 flex items-center justify-center gap-2 border border-green-500 py-3 text-sm font-semibold text-green-600"
             >
               <MessageCircle size={16} /> Ask about this item on WhatsApp
             </a>

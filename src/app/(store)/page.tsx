@@ -143,8 +143,9 @@ export default async function HomePage() {
       <PromoBanner
         title="Trending in Ghana 🇬🇭"
         subtitle="What Accra, Kumasi & Takoradi are wearing right now"
-        bg="bg-brand-black"
+        bg="bg-brand-cream"
         href="/shop?sort=trending"
+        light
       />
 
       <ProductRow

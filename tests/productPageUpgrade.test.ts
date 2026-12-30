@@ -32,7 +32,8 @@ test("the premium composition is balanced, sticky on desktop, and preserves mobi
   assert.match(page, /ProductVisualization/);
   assert.match(page, /SizeFinder/);
   const mainIndex = page.indexOf("{/* Main content */}");
-  const relatedIndex = page.indexOf("{/* Related products */}");
+  // The heading carries a trailing clause, so match on the stable prefix.
+  const relatedIndex = page.indexOf("{/* Related products");
   assert.ok(mainIndex >= 0 && relatedIndex > mainIndex, "recommendations remain below the product decision area");
 });
 

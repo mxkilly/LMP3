@@ -250,6 +250,9 @@
   .btn-sweep-ink  { --fill: #0d0d0d; --fill-text: #ffffff; }
   .btn-sweep-pink { --fill: #e91e8c; --fill-text: #ffffff; }
   .btn-sweep-gold { --fill: #c9a84c; --fill-text: #0d0d0d; }
+  /* WhatsApp keeps its own identity, so its actions borrow the sweep
+     mechanism with the channel green instead of a brand token. */
+  .btn-sweep-whatsapp { --fill: #25d366; --fill-text: #ffffff; }
 
   /* Fine-pointer lift + soft shadow, matching the bundled .btn-* feel. */
   @media (hover: hover) and (pointer: fine) {

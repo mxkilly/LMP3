@@ -73,7 +73,7 @@ export default function ProductVisualization({
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next && status !== "READY") setStatus("IDLE"); }}>
       <Dialog.Trigger asChild>
-        <button type="button" className="mb-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-brand-black px-4 text-xs font-bold transition-colors hover:bg-brand-black hover:text-white"><Sparkles size={15} aria-hidden="true" /> View on AI Model</button>
+        <button type="button" className="btn-sweep btn-sweep-diagonal btn-sweep-gold mb-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-brand-black px-4 text-xs font-bold"><Sparkles size={15} aria-hidden="true" /> View on AI Model</button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="store-dialog-overlay fixed inset-0 z-[300] bg-black/60" />

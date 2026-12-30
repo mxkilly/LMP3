@@ -20,10 +20,11 @@ export default function PromoBanner({
 }: PromoBannerProps) {
   return (
     <section className={`${bg} py-10 relative overflow-hidden`}>
-      {/* Subtle glassmorphism overlay pattern */}
+      {/* Subtle glassmorphism overlay pattern — light bands need a dark
+          whisper of the same shape, or the texture disappears on cream. */}
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute -top-8 -right-8 h-40 w-40 rounded-full bg-white/5" />
-        <div className="absolute bottom-0 left-1/4 h-24 w-24 rounded-full bg-white/5" />
+        <div className={`absolute -top-8 -right-8 h-40 w-40 rounded-full ${light ? "bg-brand-black/[0.04]" : "bg-white/5"}`} />
+        <div className={`absolute bottom-0 left-1/4 h-24 w-24 rounded-full ${light ? "bg-brand-black/[0.04]" : "bg-white/5"}`} />
       </div>
 
       <div className="container-store relative flex flex-col sm:flex-row items-center justify-between gap-4">
