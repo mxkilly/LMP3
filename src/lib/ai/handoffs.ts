@@ -27,8 +27,9 @@ function safeFallbackSummary(reason: string, messages: Array<{ role: string; con
   return redactAiNotificationText(`Customer requested human support. Reason: ${reason}.${detail}`).slice(0, 900);
 }
 
-async function generateHandoffSummary(reason: string, messages: Array<{ role: string; content: string }>): Promise<string> {
+async function generateHandoffSummary(reason: string, messages: Array<{ role: string; content: string }>, useOpenAi: boolean): Promise<string> {
   const fallback = safeFallbackSummary(reason, messages);
+  if (!useOpenAi) return fallback;
   try {
     const transcript = messages.slice(-10).map((message) => `${message.role}: ${message.content.slice(0, 800)}`).join("\n");
     const response = await getOpenAiClient().responses.create({
@@ -151,7 +152,8 @@ export async function enrichAiHandoffSummary(handoffId: string) {
   });
   if (!handoff) return null;
   const messages = handoff.conversation.messages.reverse();
-  const summary = await generateHandoffSummary(handoff.reason, messages);
+  const selectedProvider = await prisma.siteSetting.findUnique({ where: { key: "ai_chat_provider" }, select: { value: true } }).catch(() => ({ value: "UNKNOWN" }));
+  const summary = await generateHandoffSummary(handoff.reason, messages, selectedProvider?.value === "OPENAI" || selectedProvider === null);
   if (summary === handoff.summary) return handoff.summary;
   const updated = await prisma.aiHandoff.update({ where: { id: handoff.id }, data: { summary } });
   return updated.summary;

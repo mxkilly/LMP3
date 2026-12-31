@@ -8,7 +8,15 @@ import { AI_OFFLINE_MESSAGE_MAX_LENGTH, type AiCapability, type AiSettingsInput 
 
 type SettingsPayload = {
   settings: AiSettingsInput;
-  provider: { model: string; configured: boolean };
+  provider: {
+    openai: { model: string; configured: boolean };
+    gemini: { model: string; configured: boolean };
+  };
+  backgroundRemoval: {
+    selected: "fal" | "removebg";
+    falConfigured: boolean;
+    removeBgConfigured: boolean;
+  };
   whatsapp: {
     configured: boolean;
     handoffTemplateConfigured: boolean;
@@ -68,7 +76,9 @@ function SettingsSection({ title, description, children }: { title: string; desc
 
 function ReadinessPanel({ payload }: { payload: SettingsPayload }) {
   const rows = [
-    { label: "OpenAI provider", ready: payload.provider.configured, detail: payload.provider.configured ? `Model: ${payload.provider.model}` : "Server key is not configured" },
+    { label: "OpenAI chat", ready: payload.provider.openai.configured, detail: payload.provider.openai.configured ? `Model: ${payload.provider.openai.model}` : "Server key is not configured" },
+    { label: "Gemini chat", ready: payload.provider.gemini.configured, detail: payload.provider.gemini.configured ? `Model: ${payload.provider.gemini.model}` : "Server key is not configured" },
+    { label: "fal image removal", ready: payload.backgroundRemoval.falConfigured, detail: payload.backgroundRemoval.selected === "fal" ? "Selected for background removal" : "Optional; not selected" },
     { label: "WhatsApp service", ready: payload.whatsapp.configured, detail: "Optional handoff alerts" },
     { label: "Handoff template", ready: payload.whatsapp.handoffTemplateApproved, detail: payload.whatsapp.handoffTemplateConfigured ? `Meta status: ${payload.whatsapp.templateApprovalStatus}` : "Template name is not configured" },
     { label: "Admin recipient", ready: payload.whatsapp.recipientConfigured, detail: payload.whatsapp.recipientConfigured ? "A valid recipient is saved" : "Add an Admin WhatsApp recipient" },
@@ -85,6 +95,34 @@ function ReadinessPanel({ payload }: { payload: SettingsPayload }) {
         </div>
       ))}
     </section>
+  );
+}
+
+function ProviderSection({ payload, errors, change }: { payload: SettingsPayload; errors: FieldErrors; change: ChangeSetting }) {
+  return (
+    <SettingsSection title="AI providers" description="Choose one provider for AZL. Switching does not transfer credits or automatically fall back to the other provider. Background removal is configured separately on the server.">
+      <label className="block max-w-lg text-sm font-semibold">
+        AZL chat and photo search
+        <select
+          value={payload.settings.chatProvider}
+          onChange={(event) => change("chatProvider", event.target.value as AiSettingsInput["chatProvider"])}
+          className="input-field mt-2 bg-white"
+          aria-invalid={Boolean(errors.chatProvider)}
+          aria-describedby={errors.chatProvider ? "chatProvider-error" : "chat-provider-help"}
+        >
+          <option value="OPENAI">OpenAI {payload.provider.openai.configured ? "— key configured" : "— key missing"}</option>
+          <option value="GEMINI">Google Gemini {payload.provider.gemini.configured ? "— key configured" : "— key missing"}</option>
+        </select>
+        <span id="chat-provider-help" className="mt-2 block text-xs leading-5 font-normal text-gray-500">
+          Secrets are set in deployment environment variables, never in this form. The assistant must also be enabled above; choose a funded, tested provider before saving.
+        </span>
+        <FieldError name="chatProvider" errors={errors} />
+      </label>
+      <p className="mt-4 text-xs leading-5 text-gray-500">
+        Background removal: {payload.backgroundRemoval.selected === "fal" ? "fal Bria RMBG 3.0" : "remove.bg (legacy)"}.
+        {" "}To switch manually, set BACKGROUND_REMOVAL_PROVIDER=fal and FAL_KEY on the preview deployment after validating output quality. fal does not power AZL chat.
+      </p>
+    </SettingsSection>
   );
 }
 
@@ -344,6 +382,7 @@ export default function AiSettingsForm({ capabilities }: { capabilities: AiCapab
           </label>
           <FieldError name="enabled" errors={fieldErrors} />
         </section>
+        <ProviderSection payload={payload} errors={fieldErrors} change={change} />
         <IdentitySection settings={payload.settings} errors={fieldErrors} change={change} />
         <AvailabilitySection settings={payload.settings} errors={fieldErrors} change={change} />
         <ControlsSection settings={payload.settings} errors={fieldErrors} change={change} capabilities={capabilities} />

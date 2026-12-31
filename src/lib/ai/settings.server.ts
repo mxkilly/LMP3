@@ -16,6 +16,7 @@ import {
 
 export const DEFAULT_OPENAI_ASSISTANT_MODEL = "gpt-5.6-terra";
 export const DEFAULT_OPENAI_ASSISTANT_FAST_MODEL = "gpt-5.6-luna";
+export const DEFAULT_GEMINI_ASSISTANT_MODEL = "gemini-3.1-flash-lite";
 
 export function getOpenAiModel(): string {
   return process.env.OPENAI_ASSISTANT_MODEL?.trim() || DEFAULT_OPENAI_ASSISTANT_MODEL;
@@ -27,6 +28,22 @@ export function getOpenAiFastModel(): string {
 
 export function isOpenAiConfigured(environment: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(environment.OPENAI_API_KEY?.trim());
+}
+
+export function getGeminiModel(): string {
+  return process.env.GEMINI_ASSISTANT_MODEL?.trim() || DEFAULT_GEMINI_ASSISTANT_MODEL;
+}
+
+export function isGeminiConfigured(environment: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(environment.GEMINI_API_KEY?.trim());
+}
+
+export function isSelectedAiProviderConfigured(provider: AiSettingsInput["chatProvider"], environment: NodeJS.ProcessEnv = process.env): boolean {
+  return provider === "GEMINI" ? isGeminiConfigured(environment) : isOpenAiConfigured(environment);
+}
+
+export function getSelectedAiModel(provider: AiSettingsInput["chatProvider"]): string {
+  return provider === "GEMINI" ? getGeminiModel() : getOpenAiModel();
 }
 
 export function isAiHandoffRetryWorkerConfigured(environment: NodeJS.ProcessEnv = process.env): boolean {
@@ -72,7 +89,7 @@ export async function getAiPublicConfig(now = new Date()) {
   ].slice(0, 5);
   return {
     enabled: input.enabled,
-    available: aiAvailable && isOpenAiConfigured(),
+    available: aiAvailable && isSelectedAiProviderConfigured(input.chatProvider),
     assistantName: input.assistantName,
     welcomeMessage: input.welcomeMessage,
     offlineMessage: input.offlineMessage,
@@ -114,8 +131,9 @@ export function validateAiSettingsUpdate(payload: unknown, environment: NodeJS.P
     return { ok: false, status: 400, error: "Enter a valid IANA business timezone.", fieldErrors: { timezone: "Use a timezone such as Africa/Accra." } };
   }
 
-  if (parsed.data.enabled && !isOpenAiConfigured(environment)) {
-    return { ok: false, status: 409, error: "Configure OPENAI_API_KEY before enabling the AI Assistant.", fieldErrors: { enabled: "The server-side OpenAI key is not configured." } };
+  if (parsed.data.enabled && !isSelectedAiProviderConfigured(parsed.data.chatProvider, environment)) {
+    const key = parsed.data.chatProvider === "GEMINI" ? "GEMINI_API_KEY" : "OPENAI_API_KEY";
+    return { ok: false, status: 409, error: `Configure ${key} before enabling the AI Assistant.`, fieldErrors: { chatProvider: `The server-side ${parsed.data.chatProvider} key is not configured.` } };
   }
 
   if (parsed.data.enabled && (environment.CRON_SECRET?.trim().length ?? 0) < 32) {

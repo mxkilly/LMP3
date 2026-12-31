@@ -12,6 +12,7 @@ export const AI_CAPABILITIES = [
 export type AiCapability = (typeof AI_CAPABILITIES)[number];
 export type AiHumanMode = "ALWAYS_AI" | "WHEN_HUMAN_OFFLINE" | "SCHEDULED";
 export type AiHumanStatus = "ONLINE" | "OFFLINE";
+export type AiChatProvider = "OPENAI" | "GEMINI";
 
 export const DEFAULT_AI_OFFLINE_MESSAGE = "Our style assistant is temporarily unavailable. You can continue shopping or contact LAMPSI support.";
 export const AI_OFFLINE_MESSAGE_MAX_LENGTH = 500;
@@ -31,6 +32,7 @@ export function normalizeAiOfflineMessage(value: unknown): string {
 
 export const AI_SETTING_DEFAULTS = {
   ai_enabled: "false",
+  ai_chat_provider: "OPENAI",
   ai_assistant_name: "Ava",
   ai_welcome_message: "Hi, I’m Ava, LAMPSI’s AI Style Assistant. Tell me what you’re shopping for or planning to sew, and I’ll help with custom ideas or live LAMPSI catalogue matches.",
   ai_offline_message: DEFAULT_AI_OFFLINE_MESSAGE,
@@ -56,6 +58,7 @@ export const AI_SETTING_KEYS = Object.keys(AI_SETTING_DEFAULTS) as AiSettingKey[
 
 export const aiSettingsInputSchema = z.object({
   enabled: z.boolean(),
+  chatProvider: z.enum(["OPENAI", "GEMINI"]),
   assistantName: z.string().trim().min(2).max(40),
   welcomeMessage: z.string().trim().min(10).max(500),
   offlineMessage: z.string()
@@ -110,6 +113,7 @@ export function aiSettingsToInput(settings: AiSettings): AiSettingsInput {
   if ((capabilities.includes("styling") || capabilities.includes("image_search")) && !capabilities.includes("catalog")) capabilities.push("catalog");
   return {
     enabled: settings.ai_enabled === "true",
+    chatProvider: settings.ai_chat_provider === "GEMINI" ? "GEMINI" : "OPENAI",
     assistantName: settings.ai_assistant_name,
     welcomeMessage: settings.ai_welcome_message,
     offlineMessage: normalizeAiOfflineMessage(settings.ai_offline_message),
@@ -135,6 +139,7 @@ export function aiSettingsToInput(settings: AiSettings): AiSettingsInput {
 export function aiInputToEntries(input: AiSettingsInput): ReadonlyArray<readonly [AiSettingKey, string]> {
   return [
     ["ai_enabled", String(input.enabled)],
+    ["ai_chat_provider", input.chatProvider],
     ["ai_assistant_name", input.assistantName],
     ["ai_welcome_message", input.welcomeMessage],
     ["ai_offline_message", input.offlineMessage],

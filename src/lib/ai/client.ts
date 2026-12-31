@@ -5,6 +5,7 @@ import OpenAI from "openai";
 const AI_PROVIDER_TIMEOUT_MS = 30_000;
 
 let openAiClient: OpenAI | null = null;
+let geminiClient: OpenAI | null = null;
 
 export class AiProviderUnavailableError extends Error {
   constructor(message = "The AI provider is not configured.") {
@@ -30,6 +31,21 @@ export function getOpenAiClient(): OpenAI {
   }
 
   return openAiClient;
+}
+
+/** Gemini's documented OpenAI-compatible Chat Completions endpoint, never Responses. */
+export function getGeminiClient(): OpenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new AiProviderUnavailableError();
+  if (!geminiClient) {
+    geminiClient = new OpenAI({
+      apiKey,
+      baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+      maxRetries: 1,
+      timeout: AI_PROVIDER_TIMEOUT_MS,
+    });
+  }
+  return geminiClient;
 }
 
 export function isAiProviderError(error: unknown): boolean {

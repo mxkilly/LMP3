@@ -48,6 +48,7 @@ test("AI persistence and outbound summaries redact payment grants, credentials, 
 
 test("AI settings default off and round-trip the Admin-configurable identity", () => {
   assert.equal(AI_SETTING_DEFAULTS.ai_enabled, "false");
+  assert.equal(AI_SETTING_DEFAULTS.ai_chat_provider, "OPENAI");
   const configured = settings({
     enabled: true,
     assistantName: "Naa",
@@ -61,6 +62,10 @@ test("AI settings default off and round-trip the Admin-configurable identity", (
   assert.equal(entries.ai_offline_message, configured.offlineMessage);
   assert.equal(aiSettingsToInput(mergeAiSettings(entries)).assistantName, "Naa");
   assert.equal(aiSettingsToInput(mergeAiSettings(entries)).offlineMessage, configured.offlineMessage);
+  assert.equal(aiSettingsToInput(mergeAiSettings({ ai_chat_provider: "invalid" })).chatProvider, "OPENAI");
+  assert.equal(aiSettingsToInput(mergeAiSettings({ ai_chat_provider: "GEMINI" })).chatProvider, "GEMINI");
+  assert.equal(Object.fromEntries(aiInputToEntries(settings({ chatProvider: "GEMINI" }))).ai_chat_provider, "GEMINI");
+  assert.equal(aiSettingsInputSchema.safeParse({ ...configured, chatProvider: "FAL" }).success, false);
   assert.equal(aiSettingsInputSchema.safeParse({ ...configured, capabilities: ["styling"] }).success, false);
 });
 
@@ -135,7 +140,7 @@ test("disabled customer AI endpoints fail closed and enabling requires server pr
   }
   assert.match(configRoute, /if \(!config\.enabled\)/);
   assert.match(configRoute, /status: 404/);
-  assert.match(settingsServer, /parsed\.data\.enabled && !isOpenAiConfigured/);
+  assert.match(settingsServer, /parsed\.data\.enabled && !isSelectedAiProviderConfigured\(parsed\.data\.chatProvider, environment\)/);
   assert.match(settingsServer, /parsed\.data\.enabled && \(environment\.CRON_SECRET/);
   assert.match(settingsServer, /status: 409/);
 });
@@ -165,8 +170,42 @@ test("the Responses provider is server-only, stateless, bounded, and never expos
   assert.match(settingsServer, /process\.env\.OPENAI_ASSISTANT_MODEL/);
   assert.match(settingsServer, /process\.env\.OPENAI_ASSISTANT_FAST_MODEL/);
   assert.match(handoffs, /model: getOpenAiFastModel\(\)/);
+  assert.match(handoffs, /if \(!useOpenAi\) return fallback/);
   assert.doesNotMatch(`${customerUi}\n${adminUi}`, /OPENAI_API_KEY|WHATSAPP_ACCESS_TOKEN|NEXT_PUBLIC_OPENAI/i);
   assert.doesNotMatch(`${client}\n${settingsServer}`, /NEXT_PUBLIC_OPENAI_API_KEY/);
+});
+
+test("manual Gemini selection preserves OpenAI default, routes text and images to the chosen key, and does not silently fall back", async () => {
+  const [settingsServer, chat, assistant, gemini, image, client, handoffs, adminRoute, adminUi, envCheck] = await Promise.all([
+    source("src/lib/ai/settings.server.ts"),
+    source("src/app/api/ai/chat/route.ts"),
+    source("src/lib/ai/assistant.ts"),
+    source("src/lib/ai/geminiAssistant.ts"),
+    source("src/lib/ai/imageAnalysis.ts"),
+    source("src/lib/ai/client.ts"),
+    source("src/lib/ai/handoffs.ts"),
+    source("src/app/api/admin/ai-assistant/settings/route.ts"),
+    source("src/components/admin/ai-assistant/AiSettingsForm.tsx"),
+    source("scripts/validate-production-env.mjs"),
+  ]);
+  assert.match(settingsServer, /isSelectedAiProviderConfigured\(input\.chatProvider\)/);
+  assert.match(chat, /getSelectedAiModel\(runtimeSettings\.input\.chatProvider\)/);
+  assert.match(chat, /provider: runtimeSettings\.input\.chatProvider/);
+  assert.match(assistant, /input\.settings\.chatProvider === "GEMINI"[\s\S]*runGeminiAssistantTurn/);
+  assert.match(client, /GEMINI_API_KEY/);
+  assert.match(client, /generativelanguage\.googleapis\.com\/v1beta\/openai\//);
+  assert.match(gemini, /MAX_TOOL_ROUNDS = 4/);
+  assert.match(gemini, /MAX_TOOL_CALLS = 8/);
+  assert.match(gemini, /input\.registry\.execute\(call\.function\.name, call\.function\.arguments\)/);
+  assert.ok(gemini.indexOf("if (!calls.length)") < gemini.indexOf("messages.push(choice.message)"));
+  assert.match(image, /input\.provider === "GEMINI"/);
+  assert.match(handoffs, /if \(!useOpenAi\) return fallback/);
+  assert.match(adminRoute, /openai: \{ model: getOpenAiModel\(\), configured: isOpenAiConfigured\(\) \}/);
+  assert.match(adminRoute, /gemini: \{ model: getGeminiModel\(\), configured: isGeminiConfigured\(\) \}/);
+  assert.match(adminUi, /value="GEMINI"/);
+  assert.doesNotMatch(adminUi, /GEMINI_API_KEY|OPENAI_API_KEY/);
+  assert.match(envCheck, /NEXT_PUBLIC_GEMINI_API_KEY/);
+  assert.match(envCheck, /NEXT_PUBLIC_FAL_KEY/);
 });
 
 test("customer image processing validates bytes and dimensions, remains transient, and conditionally reaches live catalog search", async () => {

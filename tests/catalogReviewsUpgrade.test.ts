@@ -75,7 +75,10 @@ test("processed images preserve originals at the full provider-supported size an
   }
   assert.match(removeBackgroundRoute, /formData\.append\("size", "50MP"\)/);
   assert.match(removeBackgroundRoute, /formData\.append\("format", "webp"\)/);
-  assert.doesNotMatch(removeBackgroundRoute, /sharp|canvas|quality\s*:/i);
+  assert.doesNotMatch(removeBackgroundRoute.split("const formData = new FormData()")[1], /sharp|canvas|quality\s*:/i);
+  assert.match(removeBackgroundRoute, /BACKGROUND_REMOVAL_PROVIDER \|\| "removebg"/);
+  assert.match(removeBackgroundRoute, /https:\/\/fal\.run\/bria\/rmbg-3/);
+  assert.match(removeBackgroundRoute, /limitInputPixels: 50_000_000/);
   assert.match(card, /productSwatchStyle/);
   assert.deepEqual(productSwatchStyle({ colorHex: "#112233" }), { backgroundColor: "#112233" });
   assert.match(productSwatchStyle({ colorHex: "#112233", swatchImageUrl: "https://example.com/swatch.webp" }).backgroundImage ?? "", /swatch\.webp/);

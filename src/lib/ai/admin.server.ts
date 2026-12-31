@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { isWhatsAppConfigured } from "@/lib/whatsappProtocol";
-import { getAiRuntimeSettings, getOpenAiModel, isAiHandoffRetryWorkerConfigured, isOpenAiConfigured } from "@/lib/ai/settings.server";
+import { getAiRuntimeSettings, getSelectedAiModel, isAiHandoffRetryWorkerConfigured, isSelectedAiProviderConfigured } from "@/lib/ai/settings.server";
 import { parseAiAdminMessagePresentation } from "@/lib/ai/adminPresentation";
 import { buildAiCommerceFunnel } from "@/lib/ai/analytics";
 
@@ -99,8 +99,8 @@ export async function getAiAdminOverview() {
 
   return {
     runtime,
-    providerConfigured: isOpenAiConfigured(),
-    model: getOpenAiModel(),
+    providerConfigured: isSelectedAiProviderConfigured(runtime.input.chatProvider),
+    model: getSelectedAiModel(runtime.input.chatProvider),
     whatsappConfigured: isWhatsAppConfigured(),
     handoffTemplateConfigured: Boolean(process.env.WHATSAPP_AI_HANDOFF_TEMPLATE_NAME?.trim()),
     handoffRetryWorkerConfigured: isAiHandoffRetryWorkerConfigured(),

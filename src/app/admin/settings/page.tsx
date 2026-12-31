@@ -994,15 +994,14 @@ export default function SettingsPage() {
                 Photo Background Removal
               </h2>
               <div className="bg-gray-50 border border-gray-200 p-4 text-sm space-y-2">
-                <p>Use <strong>remove.bg</strong> to automatically remove backgrounds from product images.</p>
+                <p>Background removal uses the selected server-side provider; remove.bg remains the default until a preview-only fal pilot is approved.</p>
                 <ol className="list-decimal ml-4 space-y-1 text-gray-600 text-xs">
-                  <li>Sign up at <strong>remove.bg</strong> (50 free images/month)</li>
-                  <li>Copy your API key from the dashboard</li>
-                  <li>Add <code className="bg-gray-200 px-1">REMOVE_BG_API_KEY=your_key</code> to <code>.env</code></li>
+                  <li>For the fal pilot, fund your fal account and set <code>FAL_KEY</code> server-side in the preview environment.</li>
+                  <li>Set <code>BACKGROUND_REMOVAL_PROVIDER=fal</code> only after confirming account access and output quality; otherwise the legacy route needs <code>REMOVE_BG_API_KEY</code>.</li>
                   <li>In product management, click &quot;Remove BG&quot; on any product image</li>
                 </ol>
                 <p className="text-xs text-gray-400">
-                  API endpoint: <code>POST /api/admin/image/remove-bg</code> — stores a transparent WebP at the highest provider-supported resolution (up to 50 MP) and returns its public Blob URL.
+                  API endpoint: <code>POST /api/admin/image/remove-bg</code> — stores a transparent WebP and returns its public Blob URL. fal output resolution varies; compare test images before switching.
                 </p>
               </div>
             </section>

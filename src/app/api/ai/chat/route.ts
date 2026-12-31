@@ -18,7 +18,7 @@ import {
   findCatalogMatchesForImage,
   shouldSeedCatalogForImage,
 } from "@/lib/ai/imageAnalysis";
-import { getOpenAiModel, getAiRuntimeSettings, isOpenAiConfigured } from "@/lib/ai/settings.server";
+import { getSelectedAiModel, getAiRuntimeSettings, isSelectedAiProviderConfigured } from "@/lib/ai/settings.server";
 import { hashClientAddress, redactCustomerMessage, resolveAiPrincipal } from "@/lib/ai/security";
 import type { AiOrderAuthorization } from "@/lib/ai/orderSupport";
 import { beginAiUsage, finishAiUsage } from "@/lib/ai/usage";
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
 
   const runtimeSettings = await getAiRuntimeSettings();
   if (!runtimeSettings.input.enabled) return jsonError("Not found.", 404);
-  if (!runtimeSettings.aiAvailable || !isOpenAiConfigured()) {
+  if (!runtimeSettings.aiAvailable || !isSelectedAiProviderConfigured(runtimeSettings.input.chatProvider)) {
     return jsonError(runtimeSettings.input.offlineMessage, 503);
   }
 
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
   const usage = await beginAiUsage({
     conversationId: conversation.id,
     principalHash: principal.principalHash,
-    model: getOpenAiModel(),
+    model: getSelectedAiModel(runtimeSettings.input.chatProvider),
     dailyLimit: runtimeSettings.input.dailyRequestLimit,
     message: userMessage,
     imageCount: validatedImage?.ok ? 1 : 0,
@@ -184,6 +184,7 @@ export async function POST(request: NextRequest) {
             image: validatedImage.image,
             customerQuestion: added.content,
             safetyIdentifier: principal.principalHash,
+            provider: runtimeSettings.input.chatProvider,
             signal: turnController.signal,
           }).finally(() => {
             validatedImage = null;

@@ -12,6 +12,7 @@ import type { AiConversationPreferences } from "@/lib/ai/conversations";
 import { getOpenAiClient } from "@/lib/ai/client";
 import { buildAssistantInstructions } from "@/lib/ai/instructions";
 import { getOpenAiModel } from "@/lib/ai/settings.server";
+import { runGeminiAssistantTurn } from "@/lib/ai/geminiAssistant";
 import {
   createAiToolRegistry,
   customStyleFromToolResult,
@@ -125,7 +126,6 @@ export async function runAiAssistantTurn(input: {
   signal?: AbortSignal;
   onEvent: (event: AiAssistantStreamEvent) => void;
 }): Promise<AiAssistantTurnResult> {
-  const client = getOpenAiClient();
   const registry = createAiToolRegistry({ capabilities: input.settings.capabilities, orderAuthorization: input.orderAuthorization });
   const instructions = buildAssistantInstructions({
     settings: input.settings,
@@ -176,6 +176,21 @@ export async function runAiAssistantTurn(input: {
   }
 
   try {
+    if (input.settings.chatProvider === "GEMINI") {
+      return await runGeminiAssistantTurn({
+        messages: modelInput as Array<{ role: "user" | "assistant"; content: string }>,
+        instructions,
+        registry,
+        maxOutputTokens: input.settings.maxOutputTokens,
+        recommendationCount: input.settings.recommendationCount,
+        presentation,
+        productMap,
+        usage,
+        signal: controller.signal,
+        onEvent: input.onEvent,
+      });
+    }
+    const client = getOpenAiClient();
     for (let round = 0; round <= AI_MAX_TOOL_ROUNDS; round += 1) {
       let completed: Response | null = null;
       let roundText = "";

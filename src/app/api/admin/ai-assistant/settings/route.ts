@@ -9,8 +9,10 @@ import {
 import {
   getAiSettings,
   getOpenAiModel,
+  getGeminiModel,
   isAiHandoffRetryWorkerConfigured,
   isOpenAiConfigured,
+  isGeminiConfigured,
   saveAiSettings,
   validateAiSettingsUpdate,
 } from "@/lib/ai/settings.server";
@@ -41,8 +43,13 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     settings,
     provider: {
-      model: getOpenAiModel(),
-      configured: isOpenAiConfigured(),
+      openai: { model: getOpenAiModel(), configured: isOpenAiConfigured() },
+      gemini: { model: getGeminiModel(), configured: isGeminiConfigured() },
+    },
+    backgroundRemoval: {
+      selected: process.env.BACKGROUND_REMOVAL_PROVIDER === "fal" ? "fal" : "removebg",
+      falConfigured: Boolean(process.env.FAL_KEY?.trim()),
+      removeBgConfigured: Boolean(process.env.REMOVE_BG_API_KEY?.trim()),
     },
     whatsapp: {
       configured: whatsappEnvironment.senderCredentialsConfigured,

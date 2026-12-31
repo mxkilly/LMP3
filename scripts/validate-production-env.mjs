@@ -52,20 +52,29 @@ if (present("ENABLE_UNSAFE_ONLINE_PAYMENTS")) {
 requirePair("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "distributed rate limiting");
 requirePair("NEXT_PUBLIC_TAWK_PROPERTY_ID", "NEXT_PUBLIC_TAWK_WIDGET_ID", "Tawk.to chat");
 
-if (present("NEXT_PUBLIC_OPENAI_API_KEY")) {
-  errors.push("Remove NEXT_PUBLIC_OPENAI_API_KEY. The AI provider key must be server-only as OPENAI_API_KEY.");
+for (const key of ["NEXT_PUBLIC_OPENAI_API_KEY", "NEXT_PUBLIC_GEMINI_API_KEY", "NEXT_PUBLIC_FAL_KEY"]) {
+  if (present(key)) errors.push(`Remove ${key}. AI provider keys must remain server-only.`);
 }
 for (const publicModelVariable of ["NEXT_PUBLIC_OPENAI_ASSISTANT_MODEL", "NEXT_PUBLIC_OPENAI_ASSISTANT_FAST_MODEL"]) {
   if (present(publicModelVariable)) errors.push(`Remove ${publicModelVariable}. AI model routing must remain server-only.`);
 }
-if (!present("OPENAI_API_KEY")) {
-  warnings.push("OPENAI_API_KEY is missing; keep the AI Assistant disabled in Admin until the server-side key is configured.");
+if (!present("OPENAI_API_KEY") && !present("GEMINI_API_KEY")) {
+  warnings.push("No AI chat key is configured; keep the AI Assistant disabled in Admin until the selected provider has a server-side key.");
 }
 if (present("OPENAI_ASSISTANT_MODEL") && !/^[a-z0-9][a-z0-9._-]{1,99}$/i.test(process.env.OPENAI_ASSISTANT_MODEL.trim())) {
   errors.push("OPENAI_ASSISTANT_MODEL must be a valid model identifier without spaces.");
 }
 if (present("OPENAI_ASSISTANT_FAST_MODEL") && !/^[a-z0-9][a-z0-9._-]{1,99}$/i.test(process.env.OPENAI_ASSISTANT_FAST_MODEL.trim())) {
   errors.push("OPENAI_ASSISTANT_FAST_MODEL must be a valid model identifier without spaces.");
+}
+if (present("GEMINI_ASSISTANT_MODEL") && !/^[a-z0-9][a-z0-9._-]{1,99}$/i.test(process.env.GEMINI_ASSISTANT_MODEL.trim())) {
+  errors.push("GEMINI_ASSISTANT_MODEL must be a valid model identifier without spaces.");
+}
+if (present("BACKGROUND_REMOVAL_PROVIDER") && !["fal", "removebg"].includes(process.env.BACKGROUND_REMOVAL_PROVIDER.trim())) {
+  errors.push("BACKGROUND_REMOVAL_PROVIDER must be fal or removebg.");
+}
+if (process.env.BACKGROUND_REMOVAL_PROVIDER?.trim() === "fal" && !present("FAL_KEY")) {
+  warnings.push("fal background removal is selected but FAL_KEY is missing; removal will remain unavailable.");
 }
 if (present("AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED") && !/^(true|false)$/i.test(process.env.AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED.trim())) {
   errors.push("AI_HANDOFF_WHATSAPP_RETRY_WORKER_ENABLED must be true or false.");

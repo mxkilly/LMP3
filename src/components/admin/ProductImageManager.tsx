@@ -396,7 +396,7 @@ export default function ProductImageManager({
 
       {process.env.NEXT_PUBLIC_REMOVE_BG_ENABLED !== "true" && (
         <p className="border border-purple-100 bg-purple-50 px-3 py-2 text-xs text-purple-700">
-          Background removal requires <code className="font-mono">REMOVE_BG_API_KEY</code>.
+          Background removal requires a configured provider and server key. Ask an administrator to enable the preview integration first.
         </p>
       )}
 
