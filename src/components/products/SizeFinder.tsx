@@ -32,6 +32,7 @@ export default function SizeFinder({
   measurements,
   availableSizes,
   onViewSizeGuide,
+  onSelectSize,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -41,6 +42,7 @@ export default function SizeFinder({
   measurements: ProductSizeMeasurementInput[];
   availableSizes: string[];
   onViewSizeGuide: () => void;
+  onSelectSize: (size: string) => void;
 }) {
   const [step, setStep] = useState<SizeFinderStep>("intro");
   const [body, setBody] = useState<Partial<Record<SizeBodyField, string>>>({});
@@ -168,6 +170,12 @@ export default function SizeFinder({
                 </div>
               )}
 
+              {result?.bestMatch && availableSizes.some(size => size.toLowerCase() === result.bestMatch?.toLowerCase()) && (
+                <button type="button" className="btn-primary min-h-12 w-full" onClick={() => {
+                  const size = availableSizes.find(value => value.toLowerCase() === result.bestMatch?.toLowerCase());
+                  if (size) { onSelectSize(size); closeFinder(); }
+                }}>Select size {result.bestMatch}</button>
+              )}
               <div className="grid gap-2 sm:grid-cols-2">
                 <button type="submit" className="btn-primary min-h-12">Find My Size</button>
                 <button type="button" onClick={showSizeGuide} className="btn-outline min-h-12">View Size Guide</button>

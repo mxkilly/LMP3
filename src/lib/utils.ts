@@ -45,24 +45,7 @@ export function pluralize(count: number, word: string): string {
 }
 
 // Ghana regions
-export const GHANA_REGIONS = [
-  "Greater Accra",
-  "Ashanti",
-  "Western",
-  "Central",
-  "Eastern",
-  "Northern",
-  "Upper East",
-  "Upper West",
-  "Volta",
-  "Brong-Ahafo",
-  "Savannah",
-  "Bono East",
-  "Ahafo",
-  "North East",
-  "Oti",
-  "Western North",
-];
+export { GHANA_REGIONS } from "./deliveryRegions";
 
 export const DELIVERY_FEES: Record<string, number> = {
   "Greater Accra": 15,

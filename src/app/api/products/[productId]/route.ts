@@ -3,17 +3,20 @@ import { getSession } from "@/lib/auth";
 import { rankDiscoveryProducts, type DiscoveryInterest, type DiscoveryProduct } from "@/lib/productDiscovery";
 import { discoveryIdentityHash, isValidDiscoverySessionId } from "@/lib/productDiscovery.server";
 import { prisma } from "@/lib/prisma";
+import { coverNote, lookCoverIds } from "@/lib/lookbook";
+import { outfitChoices, styleProfile } from "@/lib/styleEdits";
 
 const productInclude = {
   images: { orderBy: { position: "asc" } },
   variants: { where: { isActive: true } },
   category: { include: { parent: { include: { parent: true } } } },
-  reviews: { where: { isApproved: true }, orderBy: { createdAt: "desc" } },
+  reviews: { where: { isApproved: true }, select: { rating: true, fit: true } },
   sizeMeasurements: { orderBy: { sizeLabel: "asc" } },
   visualizations: { where: { status: "READY" }, orderBy: { updatedAt: "desc" } },
 } as const;
 
 const recommendationInclude = {
+  category: { select: { slug: true, name: true } },
   images: { orderBy: { position: "asc" }, take: 2 },
   variants: { where: { isActive: true } },
 } as const;
@@ -75,6 +78,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const candidateBase = {
       isActive: true,
+      category: { isActive: true },
       variants: { some: { isActive: true, stock: { gt: 0 } } },
     } as const;
     const scoped = await prisma.product.findMany({
@@ -89,7 +93,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       take: 40,
       include: recommendationInclude,
     });
+    const note = coverNote(product.images[0]?.id);
+    const profile = styleProfile(product, note);
     const candidates = [...scoped, ...fallback];
+    // Explicit pairings should survive the recency limit on generic suggestions.
+    if (profile.look) {
+      const paired = await prisma.product.findMany({
+        where: {
+          ...candidateBase,
+          id: { notIn: [product.id, ...candidates.map(item => item.id)] },
+          OR: [{ tags: { contains: `look:${profile.look}` } }, { images: { some: { id: { in: lookCoverIds(profile.look) } } } }],
+        },
+        take: 12, include: recommendationInclude,
+      });
+      candidates.push(...paired);
+    }
 
     const interest: DiscoveryInterest = { categoryScores: {}, tagScores: {}, colorScores: {}, purchasedProductIds: [] };
     const browserSessionId = request.headers.get("x-lampsi-discovery-session");
@@ -121,16 +139,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const candidateById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
-    const related = rankDiscoveryProducts({
+    const ranked = rankDiscoveryProducts({
       anchor: discoveryProduct(product),
       candidates: candidates.map(discoveryProduct),
       interest,
-    }).slice(0, 6).flatMap((entry) => {
+    }).flatMap((entry) => {
       const candidate = candidateById.get(entry.product.id);
       return candidate ? [candidate] : [];
     });
 
-    return NextResponse.json({ product, related });
+    const { outfit, similar } = outfitChoices<(typeof candidates)[number]>(product, ranked, coverNote);
+    const outfitIds = new Set(outfit.map(item => item.id));
+    const related = similar.length ? similar : ranked.filter(item => !outfitIds.has(item.id)).slice(0, 6);
+    return NextResponse.json({
+      product: { ...product, photoDetail: note?.detail, photoColour: profile.tone, occasions: profile.occasions },
+      related, outfit, hasSimilar: similar.length > 0,
+    });
   } catch (error) {
     console.error("[products/:productId]", error);
     return NextResponse.json({ error: "Failed to fetch product" }, { status: 500 });

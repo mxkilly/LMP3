@@ -34,7 +34,7 @@ function mapToGhanaRegion(state?: string): string {
   const match = GHANA_REGIONS.find(
     (r) => r.toLowerCase() === cleaned.toLowerCase()
   );
-  // Fallback: partial match (handles "Brong Ahafo" → "Brong-Ahafo")
+  if (/^brong[ -]ahafo$/i.test(cleaned)) return "Brong-Ahafo";
   if (!match) {
     const partial = GHANA_REGIONS.find((r) =>
       r.toLowerCase().replace(/[-\s]/g, "").includes(cleaned.toLowerCase().replace(/[-\s]/g, ""))

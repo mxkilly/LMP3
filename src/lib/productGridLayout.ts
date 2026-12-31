@@ -10,9 +10,9 @@ const PRODUCT_GRID_COLUMN_CLASSES: Record<ProductGridColumns, string> = {
 };
 
 const PRODUCT_GRID_DENSITY_CLASSES: Record<ProductGridDensity, string> = {
-  larger: "grid-cols-2 xl:grid-cols-3",
+  larger: "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3",
   standard: "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4",
-  dense: "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5",
+  dense: "grid-cols-3 sm:grid-cols-4 xl:grid-cols-5",
 };
 
 const PRODUCT_GRID_BASE_CLASS =
@@ -48,8 +48,8 @@ export function productCardImageSizes(
 ): string {
   if (columns === 1) return "(max-width: 639px) 100vw, 24rem";
   if (columns === 2) return "(max-width: 639px) 50vw, 21rem";
-  if (density === "larger") return "(max-width: 639px) 50vw, (max-width: 1279px) 33vw, 30vw";
-  if (density === "dense") return "(max-width: 639px) 50vw, (max-width: 1279px) 33vw, (max-width: 1535px) 25vw, 20vw";
+  if (density === "larger") return "(max-width: 639px) 100vw, (max-width: 1279px) 50vw, 30vw";
+  if (density === "dense") return "(max-width: 639px) 33vw, (max-width: 1279px) 25vw, 20vw";
   if (columns === 3) return "(max-width: 639px) 50vw, 33vw";
   if (columns === 5) return "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, (max-width: 1535px) 25vw, 20vw";
   return "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw";

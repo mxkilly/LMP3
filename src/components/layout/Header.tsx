@@ -1,5 +1,7 @@
 "use client";
 
+import { cartLineKey } from "@/lib/cartLine";
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
@@ -761,7 +763,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
                   </div>
                   <ul className="max-h-64 divide-y divide-gray-100 overflow-y-auto px-5">
                     {items.slice(0, 4).map((item) => (
-                      <li key={`${item.productId}:${item.variantId ?? "default"}`} className="py-3">
+                      <li key={cartLineKey(item)} className="py-3">
                         <p className="truncate text-sm font-semibold">{item.name}</p>
                         <p className="mt-0.5 text-xs text-gray-500">Qty {item.quantity}{item.size ? ` · ${item.size}` : ""}{item.color ? ` · ${item.color}` : ""}</p>
                       </li>

@@ -6,6 +6,7 @@ import { getAiRuntimeSettings } from "@/lib/ai/settings.server";
 import { resolveAiPrincipal } from "@/lib/ai/security";
 import { recordAiConversion } from "@/lib/ai/usage";
 import { LIMITS, rateLimit } from "@/lib/rateLimit";
+import { orderSize } from "@/lib/productVariants";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,7 @@ const requestSchema = z.object({
   conversationId: z.string().trim().min(8).max(100),
   productId: z.string().cuid(),
   variantId: z.string().cuid(),
+  size: z.string().max(100).optional(),
   quantity: z.number().int().min(1).max(10).default(1),
 }).strict();
 
@@ -46,11 +48,13 @@ export async function POST(request: NextRequest) {
     }
 
     const variant = inventory.variant;
+    const size = orderSize(variant.size ?? null, parsed.data.size);
+    if (size === undefined) return NextResponse.json({ error: "Choose a listed size." }, { status: 409 });
     const item = {
       productId: product.id,
       variantId: variant.id,
       quantity: parsed.data.quantity,
-      ...(variant.size ? { size: variant.size } : {}),
+      ...(size ? { size } : {}),
       ...(variant.color ? { color: variant.color } : {}),
       name: product.name,
       slug: product.slug,

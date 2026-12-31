@@ -707,6 +707,14 @@
 
 .quick-add-desktop { display: none; }
 .quick-add-touch { display: block; }
+@media (hover: hover) and (pointer: fine) {
+  .product-card-layout:not(:hover):not(:focus-within) .product-heart[aria-pressed="false"] { opacity: 0; }
+}
+@container product-card (max-width: 8.5rem) {
+  .product-badges { display: none; }
+  .product-heart { top: 2px; right: 2px; }
+  .product-card-layout > div:last-child { font-size: 0.8rem; overflow-wrap: anywhere; }
+}
 @container product-card (min-width: 18rem) {
   .quick-add-size-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }

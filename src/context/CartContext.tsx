@@ -10,6 +10,7 @@ import {
   ReactNode,
 } from "react";
 import type { LocalCartItem } from "@/types";
+import { cartLineKey, type CartLine } from "@/lib/cartLine";
 
 interface CartState {
   items: LocalCartItem[];
@@ -17,10 +18,10 @@ interface CartState {
 
 type CartAction =
   | { type: "ADD_ITEM"; payload: LocalCartItem }
-  | { type: "REMOVE_ITEM"; payload: { productId: string; variantId?: string } }
+  | { type: "REMOVE_ITEM"; payload: CartLine }
   | {
       type: "UPDATE_QTY";
-      payload: { productId: string; variantId?: string; quantity: number };
+      payload: CartLine & { quantity: number };
     }
   | { type: "CLEAR" }
   | { type: "HYDRATE"; payload: LocalCartItem[] };
@@ -30,16 +31,12 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     case "HYDRATE":
       return { items: action.payload };
     case "ADD_ITEM": {
-      const exists = state.items.find(
-        (i) =>
-          i.productId === action.payload.productId &&
-          i.variantId === action.payload.variantId
-      );
+      const key = cartLineKey(action.payload);
+      const exists = state.items.some(i => cartLineKey(i) === key);
       if (exists) {
         return {
           items: state.items.map((i) =>
-            i.productId === action.payload.productId &&
-            i.variantId === action.payload.variantId
+            cartLineKey(i) === key
               ? { ...i, ...action.payload, quantity: i.quantity + action.payload.quantity }
               : i
           ),
@@ -48,35 +45,14 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       return { items: [...state.items, action.payload] };
     }
     case "REMOVE_ITEM":
+    case "UPDATE_QTY": {
+      const key = cartLineKey(action.payload);
+      const quantity = action.type === "REMOVE_ITEM" ? 0 : action.payload.quantity;
+      if (quantity <= 0) return { items: state.items.filter(i => cartLineKey(i) !== key) };
       return {
-        items: state.items.filter(
-          (i) =>
-            !(
-              i.productId === action.payload.productId &&
-              i.variantId === action.payload.variantId
-            )
-        ),
+        items: state.items.map(i => cartLineKey(i) === key ? { ...i, quantity } : i),
       };
-    case "UPDATE_QTY":
-      if (action.payload.quantity <= 0) {
-        return {
-          items: state.items.filter(
-            (i) =>
-              !(
-                i.productId === action.payload.productId &&
-                i.variantId === action.payload.variantId
-              )
-          ),
-        };
-      }
-      return {
-        items: state.items.map((i) =>
-          i.productId === action.payload.productId &&
-          i.variantId === action.payload.variantId
-            ? { ...i, quantity: action.payload.quantity }
-            : i
-        ),
-      };
+    }
     case "CLEAR":
       return { items: [] };
     default:
@@ -100,8 +76,8 @@ interface CartContextValue {
   items: LocalCartItem[];
   hydrated: boolean;
   addItem: (item: LocalCartItem, notification?: CartNotification) => void;
-  removeItem: (productId: string, variantId?: string) => void;
-  updateQty: (productId: string, quantity: number, variantId?: string) => void;
+  removeItem: (line: CartLine) => void;
+  updateQty: (line: CartLine, quantity: number) => void;
   clearCart: () => void;
   totalItems: number;
   notification: CartNotification | null;
@@ -156,12 +132,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         items: state.items,
         hydrated,
         addItem,
-        removeItem: (productId, variantId) =>
-          dispatch({ type: "REMOVE_ITEM", payload: { productId, variantId } }),
-        updateQty: (productId, quantity, variantId) =>
+        removeItem: (line) =>
+          dispatch({ type: "REMOVE_ITEM", payload: line }),
+        updateQty: (line, quantity) =>
           dispatch({
             type: "UPDATE_QTY",
-            payload: { productId, variantId, quantity },
+            payload: { ...line, quantity },
           }),
         clearCart: () => dispatch({ type: "CLEAR" }),
         totalItems,

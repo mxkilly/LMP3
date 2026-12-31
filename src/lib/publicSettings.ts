@@ -37,6 +37,7 @@ export const PUBLIC_SETTING_DEFAULTS = {
   delivery_pickup: "0",
   free_delivery_threshold: "300",
   delivery_standard_estimate: "Estimated 2–5 business days",
+  delivery_regional_estimates: "{}",
   delivery_express_estimate: "Same-day or next-business-day where available",
   pickup_instructions: "Pickup is available after the store confirms the order is ready.",
   pay_on_delivery_instructions: "Pay when your order arrives. The store will confirm the accepted payment options before delivery.",

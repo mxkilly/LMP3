@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { shouldOptimizeHeroImage } from "@/lib/heroBanners";
+import ShopLook, { type LookSlide } from "./ShopLook";
 
 interface BannerSlide {
   id: string;
@@ -26,13 +27,13 @@ const FALLBACK_SLIDES: BannerSlide[] = [
     imageUrl: "https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=1400&h=780&fit=crop&auto=format&q=80", mobileImageUrl: null,
   },
   {
-    id: "trending", title: "Trending in\nAccra", subtitle: "What Accra, Kumasi & Takoradi are wearing.",
-    ctaText: "Shop Trending", link: "/shop?sort=trending", secondaryCtaText: "Under GH₵100", secondaryLink: "/shop?maxPrice=100",
+    id: "trending", title: "Trending\nnow", subtitle: "Find a new favourite for the weekend.",
+    ctaText: "Shop Trending", link: "/shop?isTrending=true", secondaryCtaText: "Shop Sale", secondaryLink: "/shop?sale=true",
     imageUrl: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1400&h=780&fit=crop&auto=format&q=80", mobileImageUrl: null,
   },
   {
-    id: "heritage", title: "Ankara &\nKente Vibes", subtitle: "Celebrate your roots. Ghana-inspired prints.",
-    ctaText: "Shop Ankara", link: "/category/ankara-inspired", secondaryCtaText: "Shop Kente", secondaryLink: "/category/kente-inspired",
+    id: "heritage", title: "The fabric\nedit", subtitle: "Choose a fabric for your next look.",
+    ctaText: "Shop fabrics", link: "/category/ankara", secondaryCtaText: "Shop all", secondaryLink: "/shop",
     imageUrl: "https://images.unsplash.com/photo-1509631179647-0177331693ae?w=1400&h=780&fit=crop&auto=format&q=80", mobileImageUrl: null,
   },
 ];
@@ -69,9 +70,9 @@ function HeroSlidePicture({ item, priority }: { item: BannerSlide; priority: boo
   );
 }
 
-export default function HeroBanner() {
+export default function HeroBanner({ looks }: { looks: LookSlide[] }) {
   const settings = usePublicSettings();
-  const [slides, setSlides] = useState<BannerSlide[]>(FALLBACK_SLIDES);
+  const [slides, setSlides] = useState<BannerSlide[]>(looks.length ? [] : FALLBACK_SLIDES);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
@@ -103,7 +104,7 @@ export default function HeroBanner() {
   }, []);
 
   useEffect(() => {
-    setActive((current) => current % slides.length);
+    setActive((current) => slides.length ? current % slides.length : 0);
   }, [slides.length]);
 
   useEffect(() => {
@@ -113,11 +114,12 @@ export default function HeroBanner() {
   }, [autoplayMs, pageVisible, paused, reducedMotion, slides.length]);
 
   const slide = slides[active];
+  if (!slides.length && looks.length) return <ShopLook looks={looks} />;
   if (!slide) return null;
 
   return (
     <section
-      className="relative h-[78vh] min-h-[520px] max-h-[820px] overflow-hidden bg-brand-black"
+      className="relative h-[64svh] min-h-[430px] max-h-[760px] overflow-hidden bg-brand-black md:h-[60svh] lg:h-[70svh]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -141,7 +143,7 @@ export default function HeroBanner() {
       </AnimatePresence>
 
       <div className="relative z-10 container-store flex h-full flex-col justify-center">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={slide.id}
             initial={reducedMotion ? false : { opacity: 0, y: 24 }}
@@ -151,7 +153,7 @@ export default function HeroBanner() {
             className="max-w-2xl"
           >
             <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.38em] text-brand-pink">{settings.site_name} GH — Featured drop</p>
-            <h1 className="whitespace-pre-line text-[clamp(1.8rem,9vw,3rem)] font-black uppercase leading-[0.95] tracking-tight text-white sm:text-6xl md:text-7xl">{slide.title}</h1>
+            <h1 className="whitespace-pre-line break-words text-[clamp(1.5rem,6.6vw,4.4rem)] font-black uppercase leading-[1.05] tracking-tight text-white">{slide.title}</h1>
             {slide.subtitle && <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/75 sm:text-base">{slide.subtitle}</p>}
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href={safeHref(slide.link)} className="btn-pink px-8 py-3.5 text-xs sm:text-sm">{slide.ctaText}</Link>

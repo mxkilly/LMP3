@@ -17,17 +17,27 @@ function normalized(value: string | null | undefined): string {
  *
  * Colours are never split: a colour name is not a list.
  */
-function sizeTokens(value: string | null | undefined): string[] {
+export function sizeTokens(value: string | null | undefined): string[] {
   const raw = normalized(value);
   if (!raw) return [];
-  if (!raw.includes(",")) return [raw];
+  const parts = raw.split(",").flatMap(part => {
+    const label = part.trim();
+    if (!label) return [];
+    const words = label.split(/\s+/);
+    // Split only unambiguous apparel lists. "Free size", "UK 10" and
+    // numeric ranges are individual labels, not inferred stock.
+    return words.every(word => /^(?:X{0,3}S|M|X{0,4}L|[2-9]XL)$/i.test(word)) ? words : [label];
+  });
+  return [...new Set(parts)];
+}
 
-  const parts = raw
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  return parts.length ? parts : [raw];
+// An undefined result requires a new choice. Null means there is no size.
+export function orderSize(variantSize: string | null, selection?: string): string | null | undefined {
+  const options = sizeTokens(variantSize);
+  const requested = normalized(selection);
+  if (!options.length) return requested ? undefined : null;
+  if (options.length === 1 && (!requested || requested === normalized(variantSize))) return options[0];
+  return options.find(option => option === requested);
 }
 
 /**

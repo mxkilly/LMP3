@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { addressRegions } from "@/lib/deliveryRegions";
 import { MapPin, Plus, Star, Trash2, X, Check } from "lucide-react";
 
 interface Address {
@@ -13,12 +14,6 @@ interface Address {
   region: string;
   isDefault: boolean;
 }
-
-const GHANA_REGIONS = [
-  "Greater Accra", "Ashanti", "Western", "Central", "Eastern",
-  "Northern", "Upper East", "Upper West", "Volta", "Brong-Ahafo",
-  "Savannah", "Bono East", "Ahafo", "North East", "Oti", "Western North",
-];
 
 const EMPTY_FORM = { name: "", phone: "", address: "", city: "", region: "Greater Accra", isDefault: false };
 
@@ -314,7 +309,7 @@ export default function AddressesPage() {
                     onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
                     className="input-field w-full"
                   >
-                    {GHANA_REGIONS.map((r) => (
+                    {addressRegions(form.region).map((r) => (
                       <option key={r} value={r}>{r}</option>
                     ))}
                   </select>

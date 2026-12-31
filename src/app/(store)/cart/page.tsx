@@ -1,5 +1,7 @@
 "use client";
 
+import { cartLineKey } from "@/lib/cartLine";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -170,7 +172,7 @@ export default function CartPage() {
 
             return (
               <div
-                key={`${item.productId}-${item.variantId}`}
+                key={cartLineKey(item)}
                 className="flex gap-4 border-b pb-4"
               >
                 {/* Image */}
@@ -208,7 +210,7 @@ export default function CartPage() {
                     <div className="flex items-center border border-gray-300">
                       <button
                         type="button"
-                        onClick={() => updateQty(item.productId, item.quantity - 1, item.variantId)}
+                        onClick={() => updateQty(item, item.quantity - 1)}
                         className="flex h-10 w-10 items-center justify-center hover:bg-gray-100"
                         aria-label="Decrease quantity"
                       >
@@ -217,7 +219,7 @@ export default function CartPage() {
                       <span className="px-3 text-sm font-semibold">{item.quantity}</span>
                       <button
                         type="button"
-                        onClick={() => updateQty(item.productId, item.quantity + 1, item.variantId)}
+                        onClick={() => updateQty(item, item.quantity + 1)}
                         className="flex h-10 w-10 items-center justify-center hover:bg-gray-100"
                         aria-label="Increase quantity"
                       >
@@ -227,7 +229,7 @@ export default function CartPage() {
 
                     <button
                       type="button"
-                      onClick={() => removeItem(item.productId, item.variantId)}
+                      onClick={() => removeItem(item)}
                       className="flex h-10 w-10 items-center justify-center text-gray-400 transition-colors hover:text-brand-red"
                       aria-label={`Remove ${product.name}`}
                     >

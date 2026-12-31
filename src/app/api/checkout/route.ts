@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { generateOrderNumber } from "@/lib/utils";
+import { orderSize } from "@/lib/productVariants";
 import { getSession } from "@/lib/auth";
 import { createOrderAccessToken } from "@/lib/orderAccess";
 import { rateLimit, getClientIp, LIMITS } from "@/lib/rateLimit";
@@ -130,15 +131,18 @@ export async function POST(req: NextRequest) {
       if (!variant) {
         throw new Error(`VARIANT_REQUIRED:${product.name}`);
       }
+      const size = orderSize(variant.size, item.size);
+      if (size === undefined) throw new Error(`VARIANT_REQUIRED:${product.name}`);
       if (variant.stock < item.quantity) {
         throw new Error(
-          `STOCK_SHORT:${product.name}:${variant.size ?? ""}:${variant.stock}`
+          `STOCK_SHORT:${product.name}:${size ?? ""}:${variant.stock}`
         );
       }
 
       const unitPrice = roundMoney(Number(variant.price ?? product.price));
       return {
         request: item,
+        size,
         product,
         variant,
         unitPrice,
@@ -245,12 +249,12 @@ export async function POST(req: NextRequest) {
           giftCardAmount,
           notes: data.notes ?? null,
           items: {
-            create: selectedItems.map(({ product, variant, request, unitPrice }) => ({
+            create: selectedItems.map(({ product, variant, request, unitPrice, size }) => ({
               productId: product.id,
               variantId: variant.id,
               name: product.name,
               price: unitPrice,
-              size: variant.size ?? null,
+              size,
               color: variant.color ?? null,
               quantity: request.quantity,
               imageUrl: product.images[0]?.url ?? null,

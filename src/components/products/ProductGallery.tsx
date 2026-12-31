@@ -24,6 +24,21 @@ export default function ProductGallery({ images, productId, productName, discoun
   const touchStart = useRef<number | null>(null);
   const safeIndex = Math.min(selected, Math.max(0, images.length - 1));
   const current = images[safeIndex];
+  const thumbnails = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const rail = thumbnails.current;
+    const thumb = rail?.children[safeIndex];
+    if (!rail || !thumb) return;
+    const frame = rail.getBoundingClientRect();
+    const item = thumb.getBoundingClientRect();
+    // Move only the thumbnail rail. Paging through a long gallery should
+    // neither move the page nor leave the selected thumbnail off screen.
+    rail.scrollBy({
+      left: Math.min(0, item.left - frame.left) + Math.max(0, item.right - frame.right),
+      top: Math.min(0, item.top - frame.top) + Math.max(0, item.bottom - frame.bottom),
+    });
+  }, [safeIndex]);
 
   const move = useCallback((direction: -1 | 1) => {
     if (images.length < 2) return;
@@ -121,7 +136,7 @@ export default function ProductGallery({ images, productId, productName, discoun
       <span className="sr-only" role="status" aria-live="polite">{saveStatus === "saving" ? "Preparing product photo." : saveStatus === "downloaded" ? "Product photo download started." : saveStatus === "error" ? "Product photo could not be saved." : ""}</span>
 
       {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide lg:col-start-1 lg:row-start-1 lg:max-h-[38rem] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0" aria-label="Product images">
+        <div ref={thumbnails} className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide lg:col-start-1 lg:row-start-1 lg:max-h-[38rem] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0" aria-label="Product images">
           {images.map((image, index) => (
             <button key={image.id} type="button" onClick={() => setSelected(index)} aria-current={safeIndex === index} aria-label={`Show image ${index + 1} of ${images.length}`} className="relative h-20 w-16 flex-shrink-0 overflow-hidden border-2 border-transparent transition-colors hover:border-gray-400 focus-visible:outline-2 focus-visible:outline-brand-pink aria-current:border-brand-black xl:h-24 xl:w-20">
               <Image src={image.url} alt="" fill quality={80} className="object-contain" sizes="80px" loading={index < 3 ? "eager" : "lazy"} />

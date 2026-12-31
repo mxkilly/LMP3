@@ -7,11 +7,11 @@
  * grid of tiles. Pauses on hover so the text stays readable.
  */
 const DETAILS = [
-  "NEW ARRIVALS DAILY",
-  "FREE SHIPPING OVER GH₵300",
+  "NEW ARRIVALS",
+  "SHOP BY OCCASION",
   "PAY ON DELIVERY",
-  "14-DAY RETURNS",
-  "CASH ON DELIVERY",
+  "DELIVERY & RETURNS",
+  "HUMAN SUPPORT",
   "SHOP WOMEN · CURVE+ · MEN",
 ];
 

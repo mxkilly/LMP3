@@ -11,6 +11,7 @@ import {
   canQuickAddSizeDirectly,
   findExactVariant,
   resolveDirectQuickAddVariant,
+  sizeTokens,
   uniqueVariantValues,
 } from "@/lib/productVariants";
 import { formatPrice, getDiscountPercent } from "@/lib/utils";
@@ -31,7 +32,7 @@ interface QuickAddPanelProps {
   selectedColor: string;
   setSelectedColor: (color: string) => void;
   addingVariantId: string | null;
-  onAdd: (variant: ProductVariant) => void;
+  onAdd: (variant: ProductVariant, size?: string) => void;
 }
 
 function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariantId, onAdd }: QuickAddPanelProps) {
@@ -115,7 +116,7 @@ function QuickAddPanel({ product, selectedColor, setSelectedColor, addingVariant
                 <button
                   key={size.value}
                   type="button"
-                  onClick={() => variant && onAdd(variant)}
+                  onClick={() => variant && onAdd(variant, size.value)}
                   disabled={unavailable || addingVariantId !== null}
                   className="relative min-h-11 rounded-sm border border-gray-400/50 bg-white/60 px-1.5 text-[11px] font-bold transition-colors hover:border-brand-black hover:bg-brand-black hover:text-white disabled:cursor-not-allowed disabled:bg-white/25 disabled:text-gray-400 disabled:line-through"
                 >
@@ -159,7 +160,7 @@ export default function ProductCard({
     [product.variants]
   );
 
-  function addExactVariant(variant: ProductVariant) {
+  function addExactVariant(variant: ProductVariant, size?: string) {
     if (addingVariantId || variant.stock <= 0) return;
     setAddingVariantId(variant.id);
     const unitPrice = Number(variant.price ?? product.price);
@@ -167,7 +168,7 @@ export default function ProductCard({
       productId: product.id,
       variantId: variant.id,
       quantity: 1,
-      size: variant.size ?? undefined,
+      size: size ?? sizeTokens(variant.size)[0],
       color: variant.color ?? undefined,
       name: product.name,
       slug: product.slug,
@@ -221,7 +222,7 @@ export default function ProductCard({
           )}
         </Link>
 
-        <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-col gap-1">
+        <div className="product-badges pointer-events-none absolute left-2 top-2 z-10 flex flex-col gap-1">
           {product.isNew && <span className="badge-new">New</span>}
           {discountPercent > 0 && <span className="badge-sale">-{discountPercent}%</span>}
           {product.isTrending && !product.isNew && <span className="badge-trending">Trending</span>}
@@ -230,7 +231,7 @@ export default function ProductCard({
         <button
           type="button"
           onClick={toggleWishlist}
-          className={`absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-sm transition-[opacity,color] md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 ${wishlisted ? "text-brand-red" : "text-gray-700 hover:text-brand-red"}`}
+          className={`product-heart absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-sm transition-[opacity,color] ${wishlisted ? "text-brand-red" : "text-gray-700 hover:text-brand-red"}`}
           aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
           aria-pressed={wishlisted}
         >
@@ -308,7 +309,7 @@ export default function ProductCard({
         )}
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="font-bold text-brand-black">{formatPrice(product.price)}</span>
-          {product.comparePrice && <span className="text-xs text-gray-600 line-through">{formatPrice(product.comparePrice)}</span>}
+          {discountPercent > 0 && <span className="text-xs text-gray-600 line-through">{formatPrice(product.comparePrice)}</span>}
           {discountPercent > 0 && <span className="text-[10px] font-bold text-brand-red">{discountPercent}% OFF</span>}
         </div>
         {variant === "strip" && directVariant && (

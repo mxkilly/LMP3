@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Upload, Loader2, ExternalLink, AlertTriangle } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import { useAdminNotifications } from "@/components/admin/AdminNotifications";
+import { GHANA_REGIONS, regionalEstimates } from "@/lib/deliveryRegions";
 
 const LEGAL_CONTACT_SETTING_KEYS = new Set([
   "contact_email",
@@ -222,6 +223,7 @@ interface Settings {
   delivery_pickup:          string;
   free_delivery_threshold:  string;
   delivery_standard_estimate: string;
+  delivery_regional_estimates: string;
   delivery_express_estimate: string;
   pickup_instructions:      string;
   pay_on_delivery_instructions: string;
@@ -278,6 +280,7 @@ const DEFAULTS: Settings = {
   delivery_pickup:          "0",
   free_delivery_threshold:  "300",
   delivery_standard_estimate: "Estimated 2–5 business days",
+  delivery_regional_estimates: "{}",
   delivery_express_estimate: "Same-day or next-business-day where available",
   pickup_instructions:      "Pickup is available after the store confirms the order is ready.",
   pay_on_delivery_instructions: "Pay when your order arrives. The store will confirm the accepted payment options before delivery.",
@@ -859,6 +862,20 @@ export default function SettingsPage() {
                   <label htmlFor="setting-delivery_express_estimate" className="block text-xs font-semibold mb-1">Express Delivery Estimate</label>
                   <input {...fieldProps("delivery_express_estimate")} className="input-field" value={settings.delivery_express_estimate} onChange={(e) => setStr("delivery_express_estimate", e.target.value)} maxLength={160} />
                 </div>
+                <details className="border-y py-3 sm:col-span-2">
+                  <summary className="cursor-pointer text-sm font-semibold">Standard delivery by region</summary>
+                  <p className="mt-2 text-xs text-gray-600">Add confirmed delivery windows for products and checkout. Blank regions use the general estimate. These entries do not change fees.</p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {GHANA_REGIONS.map(region => {
+                      const entries = regionalEstimates(settings.delivery_regional_estimates) ?? {};
+                      return <label key={region} className="text-xs font-semibold">{region}
+                        <input className="input-field mt-1 w-full" maxLength={80} value={entries[region] ?? ""} placeholder="General estimate"
+                          onChange={e => setStr("delivery_regional_estimates", JSON.stringify({ ...entries, [region]: e.target.value }))} />
+                      </label>;
+                    })}
+                  </div>
+                  <SettingsFieldError name="delivery_regional_estimates" errors={fieldErrors} />
+                </details>
                 <div className="sm:col-span-2">
                   <label htmlFor="setting-pickup_instructions" className="block text-xs font-semibold mb-1">Pickup Instructions</label>
                   <input {...fieldProps("pickup_instructions")} className="input-field" value={settings.pickup_instructions} onChange={(e) => setStr("pickup_instructions", e.target.value)} maxLength={300} />

@@ -34,13 +34,13 @@ export default function CatalogToolbar({
   const last = Math.min(page * show, total);
 
   return (
-    <div className="mb-6 flex flex-col gap-4 border-y border-gray-200 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-5 flex flex-col gap-2 border-y border-gray-200 py-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-xs font-semibold text-gray-500" aria-live="polite">
         {total === 0 ? "No products" : `Showing ${first}–${last} of ${total}`}
       </p>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="min-w-[10rem] flex-1 sm:flex-none">
+      <div className="flex flex-wrap items-end gap-2 sm:gap-3">
+        <label className="min-w-32 flex-1 sm:min-w-[10rem] sm:flex-none">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500">Sort</span>
           <select
             value={sort}
@@ -53,7 +53,7 @@ export default function CatalogToolbar({
           </select>
         </label>
 
-        <label className="min-w-[6rem] flex-1 sm:flex-none">
+        <label className="hidden min-w-[6rem] sm:block">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500">Show</span>
           <select
             value={show}

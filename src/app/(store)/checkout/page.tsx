@@ -1,11 +1,14 @@
 "use client";
 
+import { cartLineKey } from "@/lib/cartLine";
+
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCart } from "@/context/CartContext";
-import { formatPrice, GHANA_REGIONS } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
+import { addressRegions, standardEstimate } from "@/lib/deliveryRegions";
 import { calculateDeliveryFee, roundMoney } from "@/lib/commerceRules";
 import { settingNumber } from "@/lib/publicSettings";
 import type { Product } from "@/types";
@@ -44,6 +47,7 @@ const FEE_DEFAULTS: DeliveryFees = {
 };
 
 const DELIVERY_COPY_DEFAULTS = {
+  delivery_regional_estimates: "{}",
   delivery_standard_estimate: "Estimated 2–5 business days",
   delivery_express_estimate: "Same-day or next-business-day where available",
   pickup_instructions: "Pickup is available after the store confirms the order is ready.",
@@ -145,6 +149,7 @@ export default function CheckoutPage() {
             free_delivery_threshold: settingNumber(s.free_delivery_threshold, FEE_DEFAULTS.free_delivery_threshold, { min: 0 }),
           });
           setDeliveryCopy({
+            delivery_regional_estimates: s.delivery_regional_estimates || "{}",
             delivery_standard_estimate: s.delivery_standard_estimate || DELIVERY_COPY_DEFAULTS.delivery_standard_estimate,
             delivery_express_estimate: s.delivery_express_estimate || DELIVERY_COPY_DEFAULTS.delivery_express_estimate,
             pickup_instructions: s.pickup_instructions || DELIVERY_COPY_DEFAULTS.pickup_instructions,
@@ -311,7 +316,7 @@ export default function CheckoutPage() {
     freeDeliveryThreshold: fees.free_delivery_threshold,
   });
   const deliveryMethods = [
-    { id: "standard", label: "Standard Delivery", desc: deliveryCopy.delivery_standard_estimate },
+    { id: "standard", label: "Standard Delivery", desc: standardEstimate(form.region, deliveryCopy).text },
     { id: "express", label: "Express Delivery", desc: deliveryCopy.delivery_express_estimate },
     { id: "pickup", label: "Pickup Point", desc: deliveryCopy.pickup_instructions },
   ];
@@ -547,15 +552,14 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">
-                    Region
-                  </label>
+                  <label className="block text-xs font-semibold mb-1" htmlFor="delivery-region">Region</label>
                   <select
+                    id="delivery-region"
                     className="input-field"
                     value={form.region}
                     onChange={(e) => update("region", e.target.value)}
                   >
-                    {GHANA_REGIONS.map((r) => (
+                    {addressRegions(form.region).map((r) => (
                       <option key={r}>{r}</option>
                     ))}
                   </select>
@@ -765,7 +769,7 @@ export default function CheckoutPage() {
                 const price = variant?.price ?? product.price;
                 return (
                   <div
-                    key={`${item.productId}-${item.variantId}`}
+                    key={cartLineKey(item)}
                     className="flex justify-between text-sm gap-2"
                   >
                     <span className="text-gray-700 truncate">

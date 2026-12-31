@@ -6,6 +6,7 @@ import {
 } from "@/lib/publicSettings";
 import { getSocialGallerySource, isAllowedGalleryPermalink } from "@/lib/socialGallery";
 import { authorizeAdminSettingsWrite } from "@/lib/adminSettingsAccess";
+import { regionalEstimates } from "@/lib/deliveryRegions";
 
 const LEGAL_CONTACT_SETTING_KEYS = new Set<string>([
   "contact_email",
@@ -99,6 +100,9 @@ function validateHttpUrlOrPath(key: string, value: string): string | null {
 
 function validateSetting(key: string, raw: string): string | null {
   const value = raw.trim();
+  if (key === "delivery_regional_estimates" && !regionalEstimates(value)) {
+    return "Enter up to 80 characters for each supported delivery region.";
+  }
   if (BOOLEAN_KEYS.has(key) && !["true", "false"].includes(value)) {
     return "Choose enabled or disabled.";
   }

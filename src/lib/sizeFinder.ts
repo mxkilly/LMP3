@@ -1,3 +1,5 @@
+import { sizeTokens } from "./productVariants.ts";
+
 export type FitPreference = "fitted" | "regular" | "relaxed";
 export type SizeBodyField = "chestCm" | "bustCm" | "waistCm" | "hipsCm";
 
@@ -98,7 +100,7 @@ export function invalidSizeMeasurementLabels(
   // already treats these as separate sizes, so Admin must accept measurements
   // for each individual size instead of requiring the joined string.
   const variantSizes = new Set(
-    variants.flatMap((variant) => (variant.size ?? "").split(",").map(normalizedSize).filter(Boolean)),
+    variants.flatMap((variant) => sizeTokens(variant.size).map(normalizedSize)),
   );
   return measurements
     .map((row) => row.sizeLabel.trim())

@@ -9,7 +9,6 @@ import {
   MessageCircle,
   ChevronRight,
   Star,
-  Truck,
   RotateCcw,
   Shield,
   Minus,
@@ -25,6 +24,9 @@ import ProductGrid from "@/components/products/ProductGrid";
 import ProductGallery from "@/components/products/ProductGallery";
 import ProductShare from "@/components/products/ProductShare";
 import ProductReviews from "@/components/products/ProductReviews";
+import DeliveryPreview from "@/components/products/DeliveryPreview";
+import FitDetails from "@/components/products/FitDetails";
+import { EDIT_TITLES } from "@/lib/styleEdits";
 import SizeFinder from "@/components/products/SizeFinder";
 import ProductVisualization from "@/components/products/ProductVisualization";
 import SizeGuideModal from "@/components/ui/SizeGuideModal";
@@ -73,6 +75,8 @@ export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
   const [product, setProduct] = useState<Product | null>(null);
   const [related, setRelated] = useState<Product[]>([]);
+  const [outfit, setOutfit] = useState<Product[]>([]);
+  const [hasSimilar, setHasSimilar] = useState(false);
   const [recentlyViewed, setRecentlyViewed] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -107,7 +111,10 @@ export default function ProductPage() {
       headers: discoveryRequestHeaders(),
     })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(response.status === 404 ? "Product not found." : "Unable to load this product.")))
-      .then(({ product: p, related: rel }) => {
+      .then(({ product: p, related: rel, outfit, hasSimilar }) => {
+        if (controller.signal.aborted) return;
+        setOutfit(outfit ?? []);
+        setHasSimilar(Boolean(hasSimilar));
         setProduct(p);
         setRelated(rel || []);
         const firstAvailable = p?.variants.find((variant: Product["variants"][number]) => variant.stock > 0) ?? p?.variants[0];
@@ -376,7 +383,7 @@ export default function ProductPage() {
         <ProductGallery images={product.images} productId={product.id} productName={product.name} discountPercent={discountPercent} />
 
         {/* Details */}
-        <div className="flex flex-col md:sticky md:top-24 md:self-start">
+        <div className="flex min-w-0 flex-col md:sticky md:top-24 md:self-start">
           {/* Name + rating */}
           <div className="mb-2">
             {currentCategory && <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.24em] text-brand-pink">LAMPSI / {currentCategory.name}</p>}
@@ -399,7 +406,7 @@ export default function ProductPage() {
               </div>
             )}
             <div className="flex items-start justify-between gap-3">
-              <h1 className="min-w-0 text-2xl font-black leading-tight text-brand-black sm:text-3xl lg:text-[2.15rem]">{product.name}</h1>
+              <h1 className="min-w-0 break-words text-xl font-black leading-tight text-brand-black sm:text-2xl xl:text-[2rem]">{product.name}</h1>
               <ProductShare productId={product.id} slug={product.slug} title={product.name} />
             </div>
           </div>
@@ -419,6 +426,11 @@ export default function ProductPage() {
             )}
           </div>
 
+          {product.photoDetail && <p className="mb-3 text-sm leading-6 text-gray-700"><strong>In the photo:</strong> {product.photoDetail}</p>}
+          {(outfit.length > 0 || hasSimilar) && <div className="mb-2 flex flex-wrap gap-x-5 text-xs font-bold underline underline-offset-4">
+            {outfit.length > 0 && <a className="inline-flex min-h-10 items-center" href="#outfit">Complete the look</a>}
+            {hasSimilar && <a className="inline-flex min-h-10 items-center" href="#similar">Shop similar</a>}
+          </div>}
           <ProductVisualization
             enabled={settings.ai_product_visualization_enabled === "true"}
             productId={product.id}
@@ -517,6 +529,15 @@ export default function ProductPage() {
             </div>
           )}
 
+          {sizes.length > 0 && genericSizeFinderSupported(categoryPath.map(category => category.name), product.name) &&
+            <div className="mb-4">
+              <FitDetails product={product} selected={selectedSize} whatsapp={whatsappNumber}
+                sizes={sizes.filter(size => size.available && size.compatible).map(size => size.value)}
+                onReviews={() => {
+                  setActiveTab("reviews");
+                  document.getElementById("product-information")?.scrollIntoView({ block: "start" });
+                }} />
+            </div>}
           {/* Quantity */}
           <div className="mb-5">
             <p className="text-xs font-bold uppercase tracking-widest mb-2">Qty</p>
@@ -625,11 +646,7 @@ export default function ProductPage() {
 
           {/* Delivery and return details are linked to the published policies. */}
           <div className="mb-6 divide-y divide-gray-200 border-y border-gray-200">
-            <Link href="/delivery-policy" className="group flex min-h-16 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-brand-pink">
-              <Truck size={20} className="shrink-0 text-brand-black" aria-hidden="true" />
-              <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Delivery estimate</span><span className="mt-0.5 block text-sm font-semibold text-brand-black">{settings.delivery_standard_estimate}</span></span>
-              <ChevronRight size={16} className="shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-            </Link>
+            <DeliveryPreview settings={settings} subtotal={currentPrice * quantity} whatsapp={whatsappNumber} />
             <Link href="/refund-cancellation-policy" className="group flex min-h-16 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-brand-pink">
               <RotateCcw size={20} className="shrink-0 text-brand-black" aria-hidden="true" />
               <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Returns &amp; refunds</span><span className="mt-0.5 block text-sm font-semibold text-brand-black">See our {settings.returns_window_days}-day return policy</span></span>
@@ -642,7 +659,7 @@ export default function ProductPage() {
           </div>
 
           {/* Tabs: details / reviews */}
-          <div className="border-t">
+          <div className="scroll-mt-32 border-t" id="product-information">
             <div className="flex">
               {(["details", "reviews"] as const).map((tab) => (
                 <button
@@ -664,8 +681,13 @@ export default function ProductPage() {
                   <details className="group py-1" open>
                     <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-bold text-gray-900 marker:content-none">Product Details <span className="text-lg font-normal transition-transform group-open:rotate-45">+</span></summary>
                     <div className="space-y-3 pb-4">
-                      {product.description ? <p>{product.description}</p> : <p className="text-gray-400">No additional product description is available.</p>}
-                      {product.tags && <div className="flex flex-wrap gap-1.5">{product.tags.split(",").map((tag) => <span key={tag} className="bg-gray-100 px-2 py-1 text-xs text-gray-600">{tag.trim()}</span>)}</div>}
+                      {product.description && <p>{product.description}</p>}
+                      {currentCategory && <p>Collection: <Link className="font-semibold underline" href={`/category/${currentCategory.slug}`}>{currentCategory.name}</Link></p>}
+                      {sizes.length > 0 && <p>Listed sizes: {sizes.map(option => option.value).join(" · ")}</p>}
+                      {colors.length > 0 && <p>Colours: {colors.map(option => option.value).join(" · ")}</p>}
+                      {!colors.length && product.photoColour && <p>Photo colour: {product.photoColour}. Confirm the shade with support before ordering.</p>}
+                      {product.occasions?.map(label => <Link key={label} className="mr-4 inline-flex min-h-10 items-center text-xs font-bold underline" href={`/shop?occasion=${encodeURIComponent(label)}`}>Shop {EDIT_TITLES[label]} →</Link>)}
+                      {product.tags && <div className="flex flex-wrap gap-1.5">{product.tags.split(",").filter(tag => !/^\s*(look|photo):/i.test(tag)).map((tag) => <span key={tag} className="bg-gray-100 px-2 py-1 text-xs text-gray-600">{tag.trim()}</span>)}</div>}
                     </div>
                   </details>
                   {(product.fabric || product.careGuide) && (
@@ -695,17 +717,19 @@ export default function ProductPage() {
       </div>
 
       {/* Related products — complete the look */}
+      {outfit.length > 0 && (
+        <section id="outfit" className="mt-12 scroll-mt-32 border-t border-gray-200 pt-8">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[.2em] text-brand-pink">Complete the look</p>
+          <h2 className="section-heading mb-6">Style it with</h2>
+          <ProductGrid products={outfit} priorityCount={0} />
+        </section>
+      )}
       {related.length > 0 && (
-        <div className="mt-16">
-          <div className="flex items-end justify-between gap-4 mb-7">
-            <div className="flex flex-col gap-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-black text-[10px] font-bold uppercase tracking-wider text-white">
-                Complete the Look
-              </span>
-              <h2 className="section-heading">Style it with</h2>
-            </div>
+        <div id="similar" className="mt-12 scroll-mt-32">
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <h2 className="section-heading">{hasSimilar ? "Similar styles" : "You may also like"}</h2>
             <Link
-              href="/shop"
+              href={currentCategory ? `/category/${currentCategory.slug}` : "/shop"}
               className="text-xs font-bold uppercase tracking-widest text-brand-black border-b border-brand-black pb-0.5 transition-colors whitespace-nowrap hover:text-brand-pink hover:border-brand-pink"
             >
               View all →
@@ -739,6 +763,7 @@ export default function ProductPage() {
         measurements={product.sizeMeasurements ?? []}
         availableSizes={sizes.filter((size) => size.available && size.compatible).map((size) => size.value)}
         onViewSizeGuide={() => setSizeGuideOpen(true)}
+        onSelectSize={selectSize}
       />
       <SizeGuideModal open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
 

@@ -15,6 +15,8 @@ import {
 } from "@/lib/productImages";
 import ProductImageManager from "@/components/admin/ProductImageManager";
 import { useAdminNotifications } from "@/components/admin/AdminNotifications";
+import { COLOUR_SWATCHES, EDIT_TITLES, OCCASIONS } from "@/lib/styleEdits";
+import { sizeTokens } from "@/lib/productVariants";
 
 interface Category {
   id: string;
@@ -419,6 +421,28 @@ export default function ProductForm({ productId }: { productId?: string }) {
             <input className="input-field w-full" value={form.tags}
               onChange={(e) => setField("tags", e.target.value)}
               placeholder="ankara, summer, trending" />
+            <fieldset className="mt-4">
+              <legend className="text-xs font-semibold">Shop by occasion</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {OCCASIONS.map(label => {
+                  const tags = form.tags.split(",").map(tag => tag.trim()).filter(Boolean);
+                  const rest = tags.filter(tag => tag.toLowerCase() !== label.toLowerCase());
+                  const checked = rest.length !== tags.length;
+                  return <button key={label} type="button" aria-pressed={checked}
+                    className="min-h-10 border px-3 text-xs font-semibold aria-pressed:bg-black aria-pressed:text-white"
+                    onClick={() => setField("tags", (checked ? rest : [...tags, label]).join(", "))}>{EDIT_TITLES[label]}</button>;
+                })}
+              </div>
+            </fieldset>
+            <label className="mt-4 block text-xs font-semibold">Photo colour (only for items without colour variants)
+              <select className="input-field mt-1 w-full"
+                value={form.tags.split(",").map(tag => tag.trim().toLowerCase()).find(tag => tag.startsWith("photo:")) || ""}
+                onChange={e => setField("tags", [...form.tags.split(",").map(tag => tag.trim()).filter(tag => !/^photo:/i.test(tag)), e.target.value].filter(Boolean).join(", "))}>
+                <option value="">Use original photo notes if available</option>
+                {Object.keys(COLOUR_SWATCHES).map(tone => <option key={tone} value={`photo:${tone.toLowerCase()}`}>{tone}</option>)}
+              </select>
+            </label>
+            <p className="mt-2 text-xs leading-5 text-gray-600">To style pieces together, give them the same unique tag, e.g. <code>look:city-blue</code>. Use a different tag for each outfit.</p>
           </div>
         </div>
 
@@ -533,6 +557,16 @@ export default function ProductForm({ productId }: { productId?: string }) {
           <h2 className="text-xs font-bold uppercase tracking-widest text-gray-500">Size &amp; Fit Measurements</h2>
            <p className="mt-1 text-xs leading-relaxed text-gray-500">Optional. Add one row per size (e.g. S, then M), including sizes listed together in a variant. Enter full garment circumference in centimetres, not laid-flat width. Length and inseam are linear measurements.</p>
         </div>
+        <button type="button" className="min-h-10 text-xs font-bold underline" onClick={() => {
+          const labels = new Set(form.sizeMeasurements.map(row => row.sizeLabel.trim().toLowerCase()));
+          const additions = form.variants.flatMap(v => sizeTokens(v.size)).filter(label => {
+            if (labels.has(label.toLowerCase())) return false;
+            labels.add(label.toLowerCase());
+            return true;
+          }).map(sizeLabel => ({ ...EMPTY_MEASUREMENT, sizeLabel, rowKey: crypto.randomUUID() }));
+          if (additions.length) setField("sizeMeasurements", [...form.sizeMeasurements, ...additions]);
+          else notifications.warning("Enter variant sizes first, or use the existing rows below.");
+        }}>Create missing rows from listed sizes</button>
         {form.sizeMeasurements.length > 0 && (
           <div className="max-w-full overflow-x-auto overscroll-x-contain">
             <table className="w-full min-w-[68rem] text-sm">

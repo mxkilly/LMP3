@@ -8,6 +8,7 @@ import { useCart } from "@/context/CartContext";
 import type { LocalCartItem } from "@/types";
 import type { AiCatalogProduct } from "@/lib/ai/types";
 import { rememberAiProductClick } from "@/lib/ai/attribution.client";
+import { sizeTokens } from "@/lib/productVariants";
 
 const GHS_FORMATTER = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
@@ -18,6 +19,18 @@ function money(value: number): string {
 function variantLabel(variant: AiCatalogProduct["inventory"]["variants"][number]): string {
   const option = [variant.size, variant.color].filter(Boolean).join(" · ") || "Standard";
   return `${option} — ${money(variant.unitPrice)} (${variant.stock} available)`;
+}
+
+function CatalogPrice({ price }: { price: AiCatalogProduct["price"] }) {
+  return (
+    <div className="mt-1 flex flex-wrap items-baseline gap-2">
+      <span className="text-sm font-bold text-brand-pink">{price.isRange ? "From " : ""}{money(price.min)}</span>
+      {price.compareAt != null && price.compareAt > price.min && (
+        <span className="text-[11px] text-neutral-500 line-through">{money(price.compareAt)}</span>
+      )}
+      {!!price.discountPercent && <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] font-bold text-brand-pink">-{price.discountPercent}%</span>}
+    </div>
+  );
 }
 
 export default function AiProductCard({
@@ -39,10 +52,12 @@ export default function AiProductCard({
   const [adding, setAdding] = useState(false);
   const [feedback, setFeedback] = useState("");
   const selected = useMemo(() => variants.find((variant) => variant.id === variantId) ?? null, [variantId, variants]);
-  const price = product.price.isRange ? `From ${money(product.price.min)}` : money(product.price.min);
+  const [size, setSize] = useState("");
+  const sizes = sizeTokens(selected?.size);
+  const needsSize = sizes.length > 1 && !sizes.includes(size);
 
   async function addToBag() {
-    if (!interactionReady || !conversationId || !selected || adding || addingRef.current) return;
+    if (!interactionReady || !conversationId || !selected || needsSize || adding || addingRef.current) return;
     addingRef.current = true;
     setAdding(true);
     setFeedback("");
@@ -50,7 +65,7 @@ export default function AiProductCard({
       const response = await fetch("/api/ai/cart-item", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId, productId: product.id, variantId: selected.id, quantity: 1 }),
+        body: JSON.stringify({ conversationId, productId: product.id, variantId: selected.id, quantity: 1, size: size || undefined }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null) as { error?: string } | null;
@@ -92,13 +107,7 @@ export default function AiProductCard({
         </div>
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-sm font-extrabold leading-snug text-neutral-950">{product.name}</p>
-          <div className="mt-1 flex flex-wrap items-baseline gap-2">
-            <span className="text-sm font-bold text-brand-pink">{price}</span>
-            {product.price.compareAt && product.price.compareAt > product.price.min && (
-              <span className="text-[11px] text-neutral-500 line-through">{money(product.price.compareAt)}</span>
-            )}
-            {product.price.discountPercent && <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] font-bold text-brand-pink">-{product.price.discountPercent}%</span>}
-          </div>
+          <CatalogPrice price={product.price} />
           <p className="mt-1 text-[11px] text-emerald-700">In stock · {product.inventory.availableSizes.length ? `${product.inventory.availableSizes.join(", ")} sizes` : "available"}</p>
           <Link
             href={product.canonicalPath}
@@ -126,6 +135,7 @@ export default function AiProductCard({
               value={variantId}
               onChange={(event) => {
                 setVariantId(event.target.value);
+                setSize("");
                 setFeedback("");
                 onVariantSelect?.(product.id, event.target.value);
               }}
@@ -137,10 +147,16 @@ export default function AiProductCard({
             </select>
           </label>
         )}
+        {sizes.length > 1 && <select aria-label={`Size for ${product.name}`} value={size}
+          className="mb-2 min-h-11 w-full border border-neutral-300 bg-white px-3 text-sm"
+          onChange={event => { setSize(event.target.value); setFeedback(""); }}>
+          <option value="">Choose size</option>
+          {sizes.map(label => <option key={label}>{label}</option>)}
+        </select>}
         <button
           type="button"
           onClick={addToBag}
-          disabled={!interactionReady || !conversationId || !selected || adding}
+          disabled={!interactionReady || !conversationId || !selected || adding || needsSize}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-white transition-colors hover:bg-brand-pink disabled:cursor-not-allowed disabled:opacity-45"
           aria-label={`Add selected ${product.name} option to bag`}
         >

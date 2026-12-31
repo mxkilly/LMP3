@@ -1,12 +1,13 @@
 "use client";
 
+import { COLOUR_SWATCHES, EDIT_TITLES, type StyleFacets } from "@/lib/styleEdits";
 export type CatalogCategoryOption = {
   name: string;
   slug: string;
   depth: number;
 };
 
-const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
+const SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL", "4XL"];
 const PRICE_RANGES = [
   { label: "Under GH₵50", min: "0", max: "50" },
   { label: "GH₵50 – 100", min: "50", max: "100" },
@@ -20,6 +21,7 @@ export default function CatalogFilters({
   minPrice,
   maxPrice,
   size,
+  color, occasion, inStock, facets, hasFilters,
   categories,
   showCategories,
   onChange,
@@ -29,12 +31,17 @@ export default function CatalogFilters({
   minPrice: string;
   maxPrice: string;
   size: string;
+  color: string;
+  occasion: string;
+  inStock: boolean;
+  facets: StyleFacets;
+  hasFilters: boolean;
   categories: CatalogCategoryOption[];
   showCategories: boolean;
   onChange: (updates: Record<string, string>) => void;
   onClear: () => void;
 }) {
-  const hasFilters = Boolean((showCategories && category) || minPrice || maxPrice || size);
+  const sizes = [...SIZES.filter(value => facets.sizes.includes(value)), ...facets.sizes.filter(value => !SIZES.includes(value))];
 
   return (
     <div className="space-y-7">
@@ -47,10 +54,40 @@ export default function CatalogFilters({
         )}
       </div>
 
-      <fieldset>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 border-y border-gray-200 text-sm font-semibold">
+        <input type="checkbox" className="h-4 w-4 accent-brand-black" checked={inStock} onChange={() => onChange({ inStock: inStock ? "" : "true" })} />
+        In stock only
+      </label>
+      {facets.occasions.length > 0 && (
+        <fieldset>
+          <legend className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700">Occasion</legend>
+          {facets.occasions.map(({ label }) => (
+            <label key={label} className="flex min-h-10 cursor-pointer items-center gap-3 text-sm">
+              <input type="checkbox" checked={occasion === label} onChange={() => onChange({ occasion: occasion === label ? "" : label })} className="h-4 w-4 accent-brand-black" />
+              {EDIT_TITLES[label]}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {facets.colors.length > 0 && (
+        <fieldset>
+          <legend className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700">Colour</legend>
+          <p className="mb-2 text-xs leading-5 text-gray-600">Includes photo colours when no shade is listed. Check options on the item.</p>
+          <div className="grid grid-cols-2">
+            {facets.colors.map(value => (
+              <button key={value} type="button" aria-pressed={color === value} onClick={() => onChange({ color: value === color ? "" : value })}
+                className="flex min-h-11 items-center gap-2 break-all px-1 text-left text-xs font-medium hover:bg-gray-50 aria-pressed:bg-gray-100 aria-pressed:font-bold">
+                <span className="h-5 w-5 shrink-0 rounded-full border border-black/15" style={{ background: COLOUR_SWATCHES[value] || "#eee" }} />
+                {value}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {sizes.length > 0 && <fieldset>
         <legend className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-gray-700">Size</legend>
         <div className="flex flex-wrap gap-2">
-          {SIZES.map((value) => {
+          {sizes.map((value) => {
             const selected = size === value;
             return (
               <button
@@ -65,7 +102,7 @@ export default function CatalogFilters({
             );
           })}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <fieldset>
         <legend className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700">Price</legend>

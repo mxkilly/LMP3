@@ -5,7 +5,8 @@ import HeaderTicker from "@/components/home/HeaderTicker";
 import CategoryGrid from "@/components/home/CategoryGrid";
 import ProductRow from "@/components/home/ProductRow";
 import Newsletter from "@/components/home/Newsletter";
-import PromoBanner from "@/components/home/PromoBanner";
+import { coverNote } from "@/lib/lookbook";
+import { styleProfile, styleGroup } from "@/lib/styleEdits";
 import SocialGallery from "@/components/home/SocialGallery";
 import { getPublicSettings } from "@/lib/siteSettings.server";
 import { getHomepageCategories } from "@/lib/categoryData";
@@ -90,7 +91,7 @@ async function getHomeProducts() {
     prisma.product.findMany({
       where: {
         isActive: true,
-        comparePrice: { not: null },
+        comparePrice: { gt: prisma.product.fields.price },
       },
       orderBy: { createdAt: "desc" },
       take: hotDealsLimit,
@@ -119,17 +120,43 @@ async function getHomeProducts() {
   };
 }
 
+async function getLooks() {
+  const items = await prisma.product.findMany({
+    where: { isActive: true, category: { isActive: true }, variants: { some: { isActive: true, stock: { gt: 0 } } }, images: { some: {} } },
+    select: {
+      name: true, slug: true, price: true, tags: true, category: { select: { slug: true } },
+      images: { orderBy: { position: "asc" }, take: 1, select: { id: true, url: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  const styled = items.map(item => ({ ...item, group: styleGroup(item), ...styleProfile(item, coverNote(item.images[0]?.id)) }));
+  return [
+    { id: "scarlet", title: "After hours", groups: ["dresses", "shoes", "bags"] },
+    { id: "tailored", title: "Sharp lines", groups: ["shirts", "bottoms", "watches"] },
+    { id: "indigo", title: "In denim", groups: ["dresses", "bags", "shoes"] },
+    { id: "rose", title: "Soft pink", groups: ["dresses", "shoes", "bags"] },
+  ].flatMap(({ id, title, groups }) => {
+    const [lead, ...extras] = groups.map(group => styled.find(item => item.look === id && item.group === group));
+    if (!lead || !lead.occasions.length || !extras.some(Boolean)) return [];
+    const pieces = [lead, ...extras].flatMap(item => item ? [{
+      name: item.name, slug: item.slug, image: item.images[0].url, price: Number(item.price),
+    }] : []);
+    return [{ title, occasion: lead.occasions[0], pieces }];
+  });
+}
+
 export default async function HomePage() {
-  const [{ newIn, trending, deals, featured }, categories, settings] = await Promise.all([
+  const [{ newIn, trending, deals, featured }, categories, settings, looks] = await Promise.all([
     getHomeProducts(),
     getHomepageCategories(),
     getPublicSettings(),
+    getLooks(),
   ]);
   const showHero = heroDisplayEnabled(settings.storefront_hero_enabled);
 
   return (
     <>
-      {showHero && <HeroBanner />}
+      {showHero && <HeroBanner looks={looks} />}
       <HeaderTicker />
       <ShopShortcuts />
       <CategoryGrid categories={categories} />
@@ -142,17 +169,9 @@ export default async function HomePage() {
         accentColor="#C9A84C"
       />
 
-      <PromoBanner
-        title="Trending in Ghana 🇬🇭"
-        subtitle="What Accra, Kumasi & Takoradi are wearing right now"
-        bg="bg-brand-cream"
-        href="/shop?isTrending=true"
-        light
-      />
-
       <ProductRow
         title="Trending Now"
-        subtitle="Most Wanted"
+        subtitle="The trend edit"
         products={trending}
         viewAllHref="/shop?isTrending=true"
         accentColor="#D62828"
@@ -160,23 +179,15 @@ export default async function HomePage() {
 
       <ProductRow
         title="Hot Deals"
-        subtitle="Limited Time"
+        subtitle="Reduced prices"
         products={deals}
         viewAllHref="/shop?sale=true"
         accentColor="#D62828"
       />
 
-      <PromoBanner
-        title="Under GH₵100 🔥"
-        subtitle="Looks that don't break the bank"
-        bg="bg-brand-gold"
-        href="/shop?maxPrice=100"
-        light
-      />
-
       <ProductRow
-        title="Influencer Picks"
-        subtitle="As Seen on Social"
+        title="Featured styles"
+        subtitle="LAMPSI selects"
         products={featured}
         viewAllHref="/shop?isFeatured=true"
         accentColor="#C9A84C"

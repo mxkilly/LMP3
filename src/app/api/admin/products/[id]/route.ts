@@ -149,17 +149,26 @@ export async function PATCH(
       if (Object.keys(scalarData).length) await tx.product.update({ where: { id }, data: scalarData });
 
       if (data.images !== undefined) {
+        // Keep reviewed photo identities on edits to stock, text or order.
+        // Only reuse IDs belonging to this product and this exact image URL.
+        const previous = await tx.productImage.findMany({ where: { productId: id }, select: { id: true, url: true } });
+        const retained = new Map(previous.map(image => [image.url, image.id]));
         await tx.productImage.deleteMany({ where: { productId: id } });
         if (data.images.length) {
           await tx.productImage.createMany({
-            data: data.images.map((image, position) => ({
-              productId: id,
-              url: image.url,
-              originalUrl: image.originalUrl || null,
-              backgroundRemoved: image.backgroundRemoved ?? false,
-              alt: image.alt ?? data.name ?? existing.name,
-              position,
-            })),
+            data: data.images.map((image, position) => {
+              const imageId = retained.get(image.url);
+              retained.delete(image.url);
+              return {
+                ...(imageId ? { id: imageId } : {}),
+                productId: id,
+                url: image.url,
+                originalUrl: image.originalUrl || null,
+                backgroundRemoved: image.backgroundRemoved ?? false,
+                alt: image.alt ?? data.name ?? existing.name,
+                position,
+              };
+            }),
           });
         }
       }

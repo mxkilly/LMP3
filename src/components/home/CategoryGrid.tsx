@@ -41,16 +41,6 @@ function CategoryMedia({ category }: { category: HomepageCategory }) {
     return () => window.clearInterval(interval);
   }, [category.images, pageVisible]);
 
-  if (category.images.length === 0) {
-    return (
-      <div className="absolute inset-0 flex items-center justify-center bg-brand-black" aria-hidden="true">
-        <span className="border border-white/20 px-4 py-3 text-3xl font-black uppercase tracking-[0.2em] text-white/30">
-          {category.name.slice(0, 2)}
-        </span>
-      </div>
-    );
-  }
-
   const nextIndex = (activeIndex + 1) % category.images.length;
   const renderedIndexes = [...new Set([previousIndex, activeIndex, nextIndex].filter((index): index is number => index !== null))];
   return renderedIndexes.map((index) => (
@@ -60,7 +50,7 @@ function CategoryMedia({ category }: { category: HomepageCategory }) {
       alt=""
       fill
       className={`object-cover transition-transform duration-1000 ease-out ${index === activeIndex ? "z-10 scale-100 opacity-100" : "z-0 scale-105 opacity-0"}`}
-      sizes="(max-width: 640px) 50vw, 25vw"
+      sizes="(max-width: 767px) 50vw, 25vw"
       aria-hidden="true"
       loading="lazy"
     />
@@ -68,16 +58,17 @@ function CategoryMedia({ category }: { category: HomepageCategory }) {
 }
 
 export default function CategoryGrid({ categories }: { categories: HomepageCategory[] }) {
-  const featuredIndex = categories.findIndex((category) => category.images.length > 0);
+  const illustrated = categories.filter(category => category.images.length);
+  if (!illustrated.length) return null;
   return (
-    <section className="bg-white py-16 border-t border-gray-100">
+    <section className="border-t border-gray-100 bg-white py-9 sm:py-12">
       <div className="container-store">
-        <ScrollReveal className="mb-8 flex items-end justify-between gap-4">
+        <ScrollReveal className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand-black mb-1">
-              New arrivals by department
+              Departments
             </p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold uppercase text-brand-black tracking-tight leading-tight" style={{ fontFamily: "var(--font-display)", letterSpacing: "-0.02em" }}>
+            <h2 className="section-heading">
               Shop by Category
             </h2>
           </div>
@@ -89,19 +80,19 @@ export default function CategoryGrid({ categories }: { categories: HomepageCateg
           </Link>
         </ScrollReveal>
 
-        <ScrollReveal stagger className="grid auto-rows-[250px] grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4">
-          {categories.map((cat, i) => (
-            <div key={cat.id} className={i === featuredIndex ? "sm:col-span-2 sm:row-span-2" : ""}>
-              <Link href={`/category/${cat.slug}`} className="group relative block h-full overflow-hidden bg-brand-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-pink">
+        <ScrollReveal stagger className={`grid grid-cols-2 gap-3 lg:gap-4 ${illustrated.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
+          {illustrated.map(cat => (
+            <div key={cat.id} className="min-w-0">
+              <Link href={`/category/${cat.slug}`} className="group relative block aspect-[3/4] overflow-hidden bg-brand-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-pink">
                 <CategoryMedia category={cat} />
                 {cat.images.length > 0 && <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/85 via-black/15 to-transparent transition-opacity duration-300 group-hover:opacity-90" />}
-                <div className="absolute inset-x-0 bottom-0 z-20 p-5 sm:p-6">
-                  <div className="mb-3 h-0.5 w-8 bg-brand-pink transition-[width] duration-300 group-hover:w-16" />
-                  <span className="block text-xl font-black uppercase leading-tight tracking-tight text-white sm:text-2xl" style={{ fontFamily: "var(--font-display)" }}>
+                <div className="absolute inset-x-0 bottom-0 z-20 p-3 lg:p-5">
+                  <div className="mb-2 h-0.5 w-7 bg-brand-pink transition-[width] duration-300 group-hover:w-14" />
+                  <span className="block break-words text-[clamp(.8rem,3.4vw,1.25rem)] font-black uppercase leading-tight tracking-tight text-white md:text-[clamp(.85rem,1.5vw,1.35rem)]" style={{ fontFamily: "var(--font-display)" }}>
                     {cat.homepageLabel || cat.name}
                   </span>
                   <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-white/80 transition-colors duration-200 group-hover:text-white">
-                    Explore {cat.name} →
+                    {cat.homepageSubtitle || "Shop now"} →
                   </span>
                 </div>
               </Link>

@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveActiveCategoryScope } from "@/lib/categoryData";
 import type { Prisma } from "@prisma/client";
+import { filterStyles, type StyleFacets } from "@/lib/styleEdits";
+import { coverNote } from "@/lib/lookbook";
+import { sizeTokens } from "@/lib/productVariants";
 
 export async function GET(req: NextRequest) {
   try {
@@ -55,7 +58,8 @@ export async function GET(req: NextRequest) {
       if (!resolvedCategory) {
         return NextResponse.json({ products: [], total: 0, page, limit, category: null });
       }
-      where.categoryId = { in: resolvedCategory.categoryIds };
+      if (resolvedCategory.fallbackIds) where.id = { in: resolvedCategory.fallbackIds };
+      else where.categoryId = { in: resolvedCategory.categoryIds };
     }
     if (search) {
       where.OR = [
@@ -67,10 +71,28 @@ export async function GET(req: NextRequest) {
     if (isNew) where.isNew = true;
     if (isTrending) where.isTrending = true;
     if (isFeatured) where.isFeatured = true;
-    // Sale: products with a comparePrice (discount applied)
-    if (sale || category === "sale") where.comparePrice = { not: null };
-    // Size: filter by variant size availability
-    if (size) where.variants = { some: { size, stock: { gt: 0 } } };
+    if (sale || category === "sale") where.comparePrice = { gt: prisma.product.fields.price };
+    const color = searchParams.get("color")?.trim() || "";
+    const occasion = searchParams.get("occasion") || "";
+    const within = searchParams.get("within")?.trim().slice(0, 100) || "";
+    const inStock = searchParams.get("inStock") === "true";
+    let facets: StyleFacets | undefined;
+    if (searchParams.get("facets") === "true" || size || color || occasion || within || inStock) {
+      // Project metadata before pagination so filters span all results, including
+      // older rows with multiple sizes in one variant. Only hydrate one page.
+      const rows = await prisma.product.findMany({
+        where, orderBy: { createdAt: "desc" },
+        select: {
+          id: true, name: true, tags: true, category: { select: { slug: true } },
+          fabric: true, description: true,
+          variants: { where: { isActive: true }, select: { color: true, size: true, stock: true } },
+          images: { orderBy: { position: "asc" }, take: 1, select: { id: true, url: true } },
+        },
+      });
+      const result = filterStyles(rows, { size, color, occasion, within, inStock }, coverNote, sizeTokens);
+      facets = result.facets;
+      if (result.matches.length !== rows.length) where.id = { in: result.matches.map(row => row.id) };
+    }
 
     const orderBy: Prisma.ProductOrderByWithRelationInput | Prisma.ProductOrderByWithRelationInput[] =
       sort === "price-asc"
@@ -86,20 +108,25 @@ export async function GET(req: NextRequest) {
     const [products, total] = await Promise.all([
       prisma.product.findMany({
         where,
-        orderBy,
+        orderBy: [...(Array.isArray(orderBy) ? orderBy : [orderBy]), { id: "asc" }],
         skip,
         take: limit,
         include: {
           images: { orderBy: { position: "asc" }, take: 2 },
           variants: { where: { isActive: true } },
           category: { select: { name: true, slug: true } },
+          reviews: { where: { isApproved: true }, select: { rating: true } },
         },
       }),
       prisma.product.count({ where }),
     ]);
 
     return NextResponse.json({
-      products,
+      products: products.map(({ reviews, ...product }) => ({
+        ...product,
+        ratingSummary: reviews.length ? { count: reviews.length, average: reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length } : null,
+      })),
+      facets,
       total,
       page,
       limit,

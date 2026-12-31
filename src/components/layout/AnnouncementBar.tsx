@@ -44,7 +44,7 @@ export default function AnnouncementBar() {
   }, [autoplayMs, items.length, reducedMotion, visible]);
 
   if (!visible || items.length === 0) return null;
-  const item = items[index];
+  const item = items[index] ?? items[0];
 
   return (
     <div className="relative bg-brand-pink-dark px-4 py-2.5 text-white" role="region" aria-label="Store announcements">

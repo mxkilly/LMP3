@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { COLLECTIONS, collectionMatch } from "@/lib/styleEdits";
+import { cache } from "react";
 import {
   buildCategoryTree,
   collectCategoryAndDescendantIds,
@@ -70,8 +72,26 @@ export async function getStorefrontNavigation() {
 }
 
 export async function resolveActiveCategoryScope(requestedSlug: string, subcategorySlug?: string | null) {
-  return resolveCategoryScope(await getCategoryRecords(), requestedSlug, subcategorySlug);
+  const scope = resolveCategoryScope(await getCategoryRecords(), requestedSlug, subcategorySlug);
+  if (!scope) return null;
+  const fallbackIds = await getFallbackIds(scope.selected.slug, scope.categoryIds);
+  return { ...scope, fallbackIds };
 }
+
+// Some featured departments are empty because the products are filed under a
+// broader parent. Derive both the tile and the destination from the same set.
+async function getFallbackIds(slug: string, categoryIds: string[]) {
+  if (!Object.hasOwn(COLLECTIONS, slug)) return null;
+  const native = await prisma.product.findFirst({ where: { isActive: true, categoryId: { in: categoryIds } }, select: { id: true } });
+  if (native) return null;
+  const items = await fallbackCatalog();
+  return items.filter(item => collectionMatch(slug, item)).map(item => item.id);
+}
+
+const fallbackCatalog = cache(() => prisma.product.findMany({
+    where: { isActive: true, category: { isActive: true } },
+    select: { id: true, name: true, tags: true, category: { select: { slug: true } } },
+}));
 
 export async function getHomepageCategories() {
   const allCategories = await getCategoryRecords();
@@ -81,8 +101,9 @@ export async function getHomepageCategories() {
 
   return Promise.all(homepageCategories.map(async (category) => {
     const categoryIds = collectCategoryAndDescendantIds(allCategories, category.id);
+    const fallbackIds = await getFallbackIds(category.slug, categoryIds);
     const products = await prisma.product.findMany({
-      where: { isActive: true, categoryId: { in: categoryIds }, images: { some: {} } },
+      where: { isActive: true, ...(fallbackIds ? { id: { in: fallbackIds } } : { categoryId: { in: categoryIds } }), images: { some: {} } },
       orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
       take: MAX_HOMEPAGE_CATEGORY_IMAGES * 2,
       select: { images: { orderBy: { position: "asc" }, take: 1, select: { url: true } } },

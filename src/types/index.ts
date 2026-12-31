@@ -61,6 +61,10 @@ export interface Product {
   images: ProductImage[];
   variants: ProductVariant[];
   sizeMeasurements?: ProductSizeMeasurement[];
+  photoDetail?: string;
+  photoColour?: string;
+  occasions?: string[];
+  reviews?: { rating: number; fit?: string | null }[];
   visualizations?: ProductVisualizationRecord[];
   isActive: boolean;
   isFeatured: boolean;

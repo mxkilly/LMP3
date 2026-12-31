@@ -20,17 +20,10 @@ function ShopContent() {
     : searchParams.get("isTrending") === "true" ? "trending"
     : searchParams.get("isFeatured") === "true" || searchParams.get("featured") === "true" ? "featured" : "all";
   return (
-    <main className="container-catalog py-7 sm:py-10">
-      <header className="mb-7 border-b border-gray-200 pb-6 sm:mb-9 sm:pb-8">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-brand-pink">LAMPSI / THE COLLECTION</p>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="section-heading">Shop All</h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-600">Explore the latest styles. Start with an edit, then make it yours with filters.</p>
-          </div>
-          <span className="hidden text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500 sm:block">Find your next look ↗</span>
-        </div>
-        <nav className="mt-6 flex gap-2 overflow-x-auto pb-1 scrollbar-hide" aria-label="Browse shop edits">
+    <main className="container-catalog py-5 sm:py-8">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-gray-200 pb-4">
+        <h1 className="section-heading">{selectedEdit === "all" ? "Shop All" : shopEdits.find(item => item.key === selectedEdit)?.label}</h1>
+        <nav className="flex max-w-full gap-2 overflow-x-auto py-1 scrollbar-hide" aria-label="Browse shop edits">
           {shopEdits.map((edit) => (
             <Link
               key={edit.key}

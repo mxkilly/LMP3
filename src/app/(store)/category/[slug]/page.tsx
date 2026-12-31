@@ -17,7 +17,7 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
   bags: { title: "Bags & Accessories", description: "Handbags, backpacks & more", heroImg: "/categories/bags.svg", heroColor: "#C9A84C" },
   "ankara-inspired": { title: "Ankara-Inspired", description: "Beautiful African print designs", heroImg: "/categories/ankara-inspired.svg", heroColor: "#B45309" },
   "kente-inspired": { title: "Kente-Inspired", description: "Celebrate Ghana's heritage", heroImg: "/categories/kente-inspired.svg", heroColor: "#047857" },
-  sale: { title: "Sale", description: "Up to 70% off — while stocks last", heroImg: "/categories/sale.svg", heroColor: "#DC2626" },
+  sale: { title: "Sale", description: "Shop reduced prices", heroImg: "/categories/sale.svg", heroColor: "#DC2626" },
   dresses: { title: "Dresses", description: "Midi, maxi, mini & party dresses", heroImg: "/categories/dresses.svg", heroColor: "#E91E8C" },
 };
 

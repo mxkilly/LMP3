@@ -1,5 +1,7 @@
 "use client";
 
+import { cartLineKey } from "@/lib/cartLine";
+
 import { useEffect, useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import Image from "next/image";
@@ -71,7 +73,7 @@ export default function CartToast() {
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
             {lines.map((line) => (
-              <div key={`${line.productId}-${line.variantId ?? "default"}`} className="grid grid-cols-[72px_minmax(0,1fr)] gap-3">
+              <div key={cartLineKey(line)} className="grid grid-cols-[72px_minmax(0,1fr)] gap-3">
                 <div className="relative aspect-[3/4] overflow-hidden rounded-sm bg-gray-100">
                   {line.imageUrl ? <Image src={line.imageUrl} alt="" fill className="object-cover" sizes="72px" /> : <ShoppingBag className="absolute inset-0 m-auto text-gray-300" size={22} />}
                 </div>
@@ -83,11 +85,11 @@ export default function CartToast() {
                   <p className="mt-1 text-sm font-bold">{formatPrice(line.unitPrice)}</p>
                   <div className="mt-2 flex items-center justify-between gap-3">
                     <div className="flex items-center rounded-sm border border-gray-300">
-                      <button type="button" onClick={() => updateQty(line.productId, line.quantity - 1, line.variantId)} className="flex h-10 w-10 items-center justify-center hover:bg-gray-100" aria-label={`Decrease ${line.name} quantity`}><Minus size={13} /></button>
+                      <button type="button" onClick={() => updateQty(line, line.quantity - 1)} className="flex h-10 w-10 items-center justify-center hover:bg-gray-100" aria-label={`Decrease ${line.name} quantity`}><Minus size={13} /></button>
                       <span className="min-w-7 text-center text-xs font-bold" aria-label={`Quantity ${line.quantity}`}>{line.quantity}</span>
-                      <button type="button" onClick={() => updateQty(line.productId, line.quantity + 1, line.variantId)} className="flex h-10 w-10 items-center justify-center hover:bg-gray-100" aria-label={`Increase ${line.name} quantity`}><Plus size={13} /></button>
+                      <button type="button" onClick={() => updateQty(line, line.quantity + 1)} className="flex h-10 w-10 items-center justify-center hover:bg-gray-100" aria-label={`Increase ${line.name} quantity`}><Plus size={13} /></button>
                     </div>
-                    <button type="button" onClick={() => { removeItem(line.productId, line.variantId); if (items.length === 1) clearNotification(); }} className="flex h-10 w-10 items-center justify-center text-gray-500 hover:text-brand-red" aria-label={`Remove ${line.name}`}><Trash2 size={16} /></button>
+                    <button type="button" onClick={() => { removeItem(line); if (items.length === 1) clearNotification(); }} className="flex h-10 w-10 items-center justify-center text-gray-500 hover:text-brand-red" aria-label={`Remove ${line.name}`}><Trash2 size={16} /></button>
                   </div>
                 </div>
               </div>
