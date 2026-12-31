@@ -73,10 +73,10 @@ export default function CatalogFilters({
         <fieldset>
           <legend className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-gray-700">Colour</legend>
           <p className="mb-2 text-xs leading-5 text-gray-600">Includes photo colours when no shade is listed. Check options on the item.</p>
-          <div className="grid grid-cols-2">
+          <div className="grid grid-cols-2 gap-x-1">
             {facets.colors.map(value => (
               <button key={value} type="button" aria-pressed={color === value} onClick={() => onChange({ color: value === color ? "" : value })}
-                className="flex min-h-11 items-center gap-2 break-all px-1 text-left text-xs font-medium hover:bg-gray-50 aria-pressed:bg-gray-100 aria-pressed:font-bold">
+                className={`flex min-h-11 items-center gap-2 break-words px-1 text-left text-xs font-medium hover:bg-gray-50 aria-pressed:bg-gray-100 aria-pressed:font-bold ${value.length > 8 ? "col-span-2" : ""}`}>
                 <span className="h-5 w-5 shrink-0 rounded-full border border-black/15" style={{ background: COLOUR_SWATCHES[value] || "#eee" }} />
                 {value}
               </button>

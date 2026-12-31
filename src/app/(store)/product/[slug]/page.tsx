@@ -426,7 +426,7 @@ export default function ProductPage() {
             )}
           </div>
 
-          {product.photoDetail && <p className="mb-3 text-sm leading-6 text-gray-700"><strong>In the photo:</strong> {product.photoDetail}</p>}
+          {product.photoDetail && <p className="mb-3 text-sm leading-6 text-gray-700"><strong>{product.images.length > 1 ? "Cover photo:" : "In the photo:"}</strong> {product.photoDetail}</p>}
           {(outfit.length > 0 || hasSimilar) && <div className="mb-2 flex flex-wrap gap-x-5 text-xs font-bold underline underline-offset-4">
             {outfit.length > 0 && <a className="inline-flex min-h-10 items-center" href="#outfit">Complete the look</a>}
             {hasSimilar && <a className="inline-flex min-h-10 items-center" href="#similar">Shop similar</a>}
@@ -685,7 +685,7 @@ export default function ProductPage() {
                       {currentCategory && <p>Collection: <Link className="font-semibold underline" href={`/category/${currentCategory.slug}`}>{currentCategory.name}</Link></p>}
                       {sizes.length > 0 && <p>Listed sizes: {sizes.map(option => option.value).join(" · ")}</p>}
                       {colors.length > 0 && <p>Colours: {colors.map(option => option.value).join(" · ")}</p>}
-                      {!colors.length && product.photoColour && <p>Photo colour: {product.photoColour}. Confirm the shade with support before ordering.</p>}
+                      {!colors.length && product.photoColour && <p>Cover photo colour: {product.photoColour}. Confirm the shade with support before ordering.</p>}
                       {product.occasions?.map(label => <Link key={label} className="mr-4 inline-flex min-h-10 items-center text-xs font-bold underline" href={`/shop?occasion=${encodeURIComponent(label)}`}>Shop {EDIT_TITLES[label]} →</Link>)}
                       {product.tags && <div className="flex flex-wrap gap-1.5">{product.tags.split(",").filter(tag => !/^\s*(look|photo):/i.test(tag)).map((tag) => <span key={tag} className="bg-gray-100 px-2 py-1 text-xs text-gray-600">{tag.trim()}</span>)}</div>}
                     </div>
