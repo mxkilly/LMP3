@@ -93,7 +93,7 @@ test("category page forwards legacy subcategory URLs and resets stale results", 
   assert.match(page, /subcategory \? \{ sub: subcategory \}/);
   assert.match(page, /\[slug, subcategory\]/);
   assert.match(page, /category\?\.selected/);
-  assert.match(listing, /new URLSearchParams\(JSON\.parse\(baseParamsKey\)/);
+  assert.match(listing, /catalogRequestParams\(Object\.fromEntries\(JSON\.parse\(baseParamsKey\)/);
 });
 
 test("all product write paths share the 30-image validation and CSV supports every image", async () => {

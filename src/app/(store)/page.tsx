@@ -10,6 +10,7 @@ import SocialGallery from "@/components/home/SocialGallery";
 import { getPublicSettings } from "@/lib/siteSettings.server";
 import { getHomepageCategories } from "@/lib/categoryData";
 import { heroDisplayEnabled } from "@/lib/heroBanners";
+import ShopShortcuts from "@/components/home/ShopShortcuts";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPublicSettings();
@@ -130,13 +131,14 @@ export default async function HomePage() {
     <>
       {showHero && <HeroBanner />}
       <HeaderTicker />
+      <ShopShortcuts />
       <CategoryGrid categories={categories} />
 
       <ProductRow
         title="New In"
         subtitle="Just Dropped"
         products={newIn}
-        viewAllHref="/shop?sort=newest"
+        viewAllHref="/shop?isNew=true"
         accentColor="#C9A84C"
       />
 
@@ -144,7 +146,7 @@ export default async function HomePage() {
         title="Trending in Ghana 🇬🇭"
         subtitle="What Accra, Kumasi & Takoradi are wearing right now"
         bg="bg-brand-cream"
-        href="/shop?sort=trending"
+        href="/shop?isTrending=true"
         light
       />
 
@@ -152,7 +154,7 @@ export default async function HomePage() {
         title="Trending Now"
         subtitle="Most Wanted"
         products={trending}
-        viewAllHref="/shop?sort=trending"
+        viewAllHref="/shop?isTrending=true"
         accentColor="#D62828"
       />
 
@@ -176,7 +178,7 @@ export default async function HomePage() {
         title="Influencer Picks"
         subtitle="As Seen on Social"
         products={featured}
-        viewAllHref="/shop?featured=true"
+        viewAllHref="/shop?isFeatured=true"
         accentColor="#C9A84C"
       />
 

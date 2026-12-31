@@ -68,6 +68,7 @@ function CategoryMedia({ category }: { category: HomepageCategory }) {
 }
 
 export default function CategoryGrid({ categories }: { categories: HomepageCategory[] }) {
+  const featuredIndex = categories.findIndex((category) => category.images.length > 0);
   return (
     <section className="bg-white py-16 border-t border-gray-100">
       <div className="container-store">
@@ -90,17 +91,17 @@ export default function CategoryGrid({ categories }: { categories: HomepageCateg
 
         <ScrollReveal stagger className="grid auto-rows-[250px] grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4">
           {categories.map((cat, i) => (
-            <div key={cat.id} className={i === 0 ? "sm:col-span-2 sm:row-span-2" : ""}>
-              <Link href={`/category/${cat.slug}`} className="group relative overflow-hidden block h-full rounded-xl border border-gray-200 bg-white transition-shadow duration-300 hover:shadow-[0_20px_40px_-12px_rgba(0,0,0,0.10)]">
+            <div key={cat.id} className={i === featuredIndex ? "sm:col-span-2 sm:row-span-2" : ""}>
+              <Link href={`/category/${cat.slug}`} className="group relative block h-full overflow-hidden bg-brand-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-pink">
                 <CategoryMedia category={cat} />
-                <div className="absolute inset-0 bg-white/60 group-hover:bg-white/40 transition-[background-color] duration-500" />
-                <div className="absolute inset-x-0 bottom-0 p-5">
-                  <div className="mb-2 h-0.5 w-8 bg-brand-black transition-[width] duration-300 group-hover:w-16" />
-                  <span className="block text-brand-black font-black text-xl uppercase tracking-wider drop-shadow-sm" style={{ fontFamily: "var(--font-display)" }}>
-                    {cat.name}
+                {cat.images.length > 0 && <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/85 via-black/15 to-transparent transition-opacity duration-300 group-hover:opacity-90" />}
+                <div className="absolute inset-x-0 bottom-0 z-20 p-5 sm:p-6">
+                  <div className="mb-3 h-0.5 w-8 bg-brand-pink transition-[width] duration-300 group-hover:w-16" />
+                  <span className="block text-xl font-black uppercase leading-tight tracking-tight text-white sm:text-2xl" style={{ fontFamily: "var(--font-display)" }}>
+                    {cat.homepageLabel || cat.name}
                   </span>
-                  <span className="block text-gray-500 text-[11px] font-semibold tracking-wider mt-1 uppercase group-hover:text-brand-pink transition-colors duration-200">
-                    {cat.homepageLabel || `Shop ${cat.name}`} →
+                  <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.16em] text-white/80 transition-colors duration-200 group-hover:text-white">
+                    Explore {cat.name} →
                   </span>
                 </div>
               </Link>

@@ -10,6 +10,7 @@ import {
   parseCatalogShow,
   parseCatalogSort,
 } from "@/lib/catalogControls";
+import { catalogRequestParams } from "@/lib/catalogQuery";
 import type { Product } from "@/types";
 import ProductGrid from "@/components/products/ProductGrid";
 import CatalogFilters, { type CatalogCategoryOption } from "@/components/products/CatalogFilters";
@@ -63,6 +64,10 @@ export default function CatalogListing({
   const minPrice = searchParams.get("minPrice") ?? "";
   const maxPrice = searchParams.get("maxPrice") ?? "";
   const size = searchParams.get("size") ?? "";
+  const isNew = searchParams.get("isNew") === "true";
+  const isTrending = searchParams.get("isTrending") === "true";
+  const isFeatured = searchParams.get("isFeatured") === "true" || searchParams.get("featured") === "true";
+  const sale = searchParams.get("sale") === "true";
   const baseParamsKey = useMemo(
     () => JSON.stringify(Object.entries(baseParams).sort(([a], [b]) => a.localeCompare(b))),
     [baseParams],
@@ -93,14 +98,9 @@ export default function CatalogListing({
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams(JSON.parse(baseParamsKey) as Array<[string, string]>);
-    params.set("sort", sort);
-    params.set("limit", String(show));
-    params.set("page", String(page));
-    if (showCategoryFilter && category) params.set("category", category);
-    if (minPrice) params.set("minPrice", minPrice);
-    if (maxPrice) params.set("maxPrice", maxPrice);
-    if (size) params.set("size", size);
+    const params = catalogRequestParams(Object.fromEntries(JSON.parse(baseParamsKey) as Array<[string, string]>), {
+      sort, show, page, category, minPrice, maxPrice, size, isNew, isTrending, isFeatured, sale,
+    });
 
     setLoading(true);
     setLoadError("");
@@ -128,11 +128,11 @@ export default function CatalogListing({
       });
 
     return () => controller.abort();
-  }, [baseParamsKey, category, maxPrice, minPrice, onResponseMeta, page, retryKey, show, showCategoryFilter, size, sort]);
+  }, [baseParamsKey, category, isFeatured, isNew, isTrending, maxPrice, minPrice, onResponseMeta, page, retryKey, sale, show, showCategoryFilter, size, sort]);
 
   const totalPages = Math.max(1, Math.ceil(total / show));
-  const hasFilters = Boolean((showCategoryFilter && category) || minPrice || maxPrice || size);
-  const clearFilters = () => updateQuery({ category: "", minPrice: "", maxPrice: "", size: "" });
+  const hasFilters = Boolean((showCategoryFilter && category) || minPrice || maxPrice || size || isNew || isTrending || isFeatured || sale);
+  const clearFilters = () => updateQuery({ category: "", minPrice: "", maxPrice: "", size: "", isNew: "", isTrending: "", isFeatured: "", featured: "", sale: "" });
   const filters = (
     <CatalogFilters
       category={category}
@@ -166,6 +166,21 @@ export default function CatalogListing({
         </aside>
 
         <div className="min-w-0">
+          {hasFilters && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-gray-600">Your edit:</span>
+              {[
+                ...(isNew ? ["New arrivals"] : []),
+                ...(isTrending ? ["Trending"] : []),
+                ...(isFeatured ? ["Featured"] : []),
+                ...(sale ? ["On sale"] : []),
+                ...(category ? [categories.find((item) => item.slug === category)?.name || category] : []),
+                ...(size ? [`Size ${size}`] : []),
+                ...(minPrice || maxPrice ? [`Price ${minPrice || "0"}–${maxPrice || "any"}`] : []),
+              ].map((label) => <span key={label} className="border border-gray-200 bg-gray-50 px-2.5 py-1.5 font-medium text-gray-700">{label}</span>)}
+              <button type="button" onClick={clearFilters} className="min-h-11 px-2 font-bold underline underline-offset-4 hover:text-brand-pink">Clear filters</button>
+            </div>
+          )}
           <CatalogToolbar total={total} page={page} show={show} sort={sort} density={density} onChange={updateQuery} />
 
           {loadError && (

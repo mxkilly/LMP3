@@ -379,6 +379,7 @@ export default function ProductPage() {
         <div className="flex flex-col md:sticky md:top-24 md:self-start">
           {/* Name + rating */}
           <div className="mb-2">
+            {currentCategory && <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.24em] text-brand-pink">LAMPSI / {currentCategory.name}</p>}
             {(avgRating > 0) && (
               <div className="flex items-center gap-1 mb-2">
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -398,13 +399,13 @@ export default function ProductPage() {
               </div>
             )}
             <div className="flex items-start justify-between gap-3">
-              <h1 className="min-w-0 text-2xl font-black leading-snug text-brand-black sm:text-3xl">{product.name}</h1>
+              <h1 className="min-w-0 text-2xl font-black leading-tight text-brand-black sm:text-3xl lg:text-[2.15rem]">{product.name}</h1>
               <ProductShare productId={product.id} slug={product.slug} title={product.name} />
             </div>
           </div>
 
           {/* Price */}
-          <div className="flex items-center gap-3 mb-4">
+          <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-gray-200 pb-5">
             <span className="text-2xl font-bold text-brand-black">
               {formatPrice(currentPrice)}
             </span>
@@ -622,18 +623,22 @@ export default function ProductPage() {
             </a>
           )}
 
-          {/* Delivery info chips */}
-          <div className="grid grid-cols-3 gap-3 mb-6 border-t pt-5">
-            {[
-              { icon: Truck, text: settings.delivery_standard_estimate },
-              { icon: RotateCcw, text: `${settings.returns_window_days}-day returns` },
-              { icon: Shield, text: "Secure checkout" },
-            ].map(({ icon: Icon, text }) => (
-              <div key={text} className="flex flex-col items-center gap-1 text-center">
-                <Icon size={18} className="text-gray-500" />
-                <span className="text-[10px] text-gray-500">{text}</span>
-              </div>
-            ))}
+          {/* Delivery and return details are linked to the published policies. */}
+          <div className="mb-6 divide-y divide-gray-200 border-y border-gray-200">
+            <Link href="/delivery-policy" className="group flex min-h-16 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-brand-pink">
+              <Truck size={20} className="shrink-0 text-brand-black" aria-hidden="true" />
+              <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Delivery estimate</span><span className="mt-0.5 block text-sm font-semibold text-brand-black">{settings.delivery_standard_estimate}</span></span>
+              <ChevronRight size={16} className="shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </Link>
+            <Link href="/refund-cancellation-policy" className="group flex min-h-16 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-brand-pink">
+              <RotateCcw size={20} className="shrink-0 text-brand-black" aria-hidden="true" />
+              <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Returns &amp; refunds</span><span className="mt-0.5 block text-sm font-semibold text-brand-black">See our {settings.returns_window_days}-day return policy</span></span>
+              <ChevronRight size={16} className="shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </Link>
+            <div className="flex min-h-14 items-center gap-3 py-3">
+              <Shield size={20} className="shrink-0 text-brand-black" aria-hidden="true" />
+              <span className="text-sm font-semibold text-gray-700">Secure checkout · Human support available</span>
+            </div>
           </div>
 
           {/* Tabs: details / reviews */}
@@ -739,7 +744,7 @@ export default function ProductPage() {
 
       {/* Sticky mobile add-to-cart bar */}
       {stickyVisible && canAddToCart && (
-        <div className="fixed bottom-0 left-0 right-0 z-[100] md:hidden bg-white/80 backdrop-blur-xl border-t border-white/60 p-3 shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.25)] animate-scale-in">
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-gray-200 bg-white p-3 shadow-[0_-10px_32px_-16px_rgba(0,0,0,0.25)] lg:hidden">
           <div className="flex items-center gap-3">
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-gray-500 truncate">{product.name}</p>

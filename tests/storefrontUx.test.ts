@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { cartDisplaySubtotal, freeDeliveryProgress } from "../src/lib/cartPresentation.ts";
+import { catalogRequestParams } from "../src/lib/catalogQuery.ts";
 import { nextGalleryIndex } from "../src/lib/productGallery.ts";
 import { canonicalProductUrl, productShareLinks } from "../src/lib/productShare.ts";
 import { canQuickAddSizeDirectly, findExactVariant, resolveDirectQuickAddVariant, uniqueVariantValues } from "../src/lib/productVariants.ts";
@@ -91,6 +92,48 @@ test("share links use the canonical product URL without SDKs", () => {
   assert.match(links.facebook, /^https:\/\/www\.facebook\.com\/sharer/);
   assert.match(links.x, /^https:\/\/twitter\.com\/intent\/tweet/);
   assert.equal("snapchat" in links, false);
+});
+
+test("shop edit links request their matching catalog filters", async () => {
+  const [home, shortcuts, shop, listing] = await Promise.all([
+    source("src/app/(store)/page.tsx"),
+    source("src/components/home/ShopShortcuts.tsx"),
+    source("src/app/(store)/shop/page.tsx"),
+    source("src/components/products/CatalogListing.tsx"),
+  ]);
+  for (const [query, key] of [
+    ["isNew=true", "isNew"], ["isTrending=true", "isTrending"],
+    ["isFeatured=true", "isFeatured"], ["sale=true", "sale"],
+  ]) {
+    assert.ok(home.includes(`/shop?${query}`) || shortcuts.includes(`/shop?${query}`));
+    assert.ok(shop.includes(`/shop?${query}`), `Shop edit ${query} is reachable`);
+    assert.ok(listing.includes(`searchParams.get("${key}")`), `Catalog reads ${key}`);
+  }
+  assert.match(listing, /catalogRequestParams\(/);
+
+  const params = catalogRequestParams({}, {
+    sort: "newest", show: 24, page: 2, category: "dresses", size: "M",
+    minPrice: "50", maxPrice: "100", isNew: true, isTrending: true,
+    isFeatured: true, sale: true,
+  });
+  assert.deepEqual(Object.fromEntries(params), {
+    sort: "newest", limit: "24", page: "2", category: "dresses", minPrice: "50",
+    maxPrice: "100", size: "M", isNew: "true", isTrending: "true",
+    isFeatured: "true", sale: "true",
+  });
+  assert.equal(catalogRequestParams({ category: "women" }, {
+    sort: "newest", show: 20, page: 1, category: "",
+  }).get("category"), "women", "category pages retain their fixed catalog scope");
+});
+
+test("sticky product action sits above mobile navigation at matching breakpoints", async () => {
+  const [product, nav] = await Promise.all([
+    source("src/app/(store)/product/[slug]/page.tsx"),
+    source("src/components/layout/MobileNav.tsx"),
+  ]);
+  assert.match(nav, /fixed bottom-0[^"]*lg:hidden/);
+  assert.match(product, /fixed inset-x-0 bottom-\[calc\(3\.5rem\+env\(safe-area-inset-bottom\)\)\][^"]*lg:hidden/);
+  assert.match(product, /stickyVisible && canAddToCart/);
 });
 
 test("storefront UX contracts keep one drawer, branded neutral skeletons, and reduced motion", async () => {

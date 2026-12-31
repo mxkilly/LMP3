@@ -94,9 +94,9 @@ export default function ProductGallery({ images, productId, productName, discoun
   }
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className={images.length > 1 ? "min-w-0 space-y-3 lg:grid lg:grid-cols-[64px_minmax(0,1fr)] lg:items-start lg:gap-3 lg:space-y-0 xl:grid-cols-[80px_minmax(0,1fr)]" : "min-w-0 space-y-3"}>
       <div
-        className="group relative aspect-[3/4] touch-pan-y overflow-hidden bg-gray-100"
+        className={`group relative aspect-[3/4] touch-pan-y overflow-hidden bg-gray-100 ${images.length > 1 ? "lg:col-start-2 lg:row-start-1" : ""}`}
         onTouchStart={(event) => beginSwipe(event.touches[0].clientX)}
         onTouchEnd={(event) => endSwipe(event.changedTouches[0].clientX)}
       >
@@ -121,9 +121,9 @@ export default function ProductGallery({ images, productId, productName, discoun
       <span className="sr-only" role="status" aria-live="polite">{saveStatus === "saving" ? "Preparing product photo." : saveStatus === "downloaded" ? "Product photo download started." : saveStatus === "error" ? "Product photo could not be saved." : ""}</span>
 
       {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide" aria-label="Product images">
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide lg:col-start-1 lg:row-start-1 lg:max-h-[38rem] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0" aria-label="Product images">
           {images.map((image, index) => (
-            <button key={image.id} type="button" onClick={() => setSelected(index)} aria-current={safeIndex === index} aria-label={`Show image ${index + 1} of ${images.length}`} className="relative h-24 w-20 flex-shrink-0 overflow-hidden border-2 border-transparent transition-colors aria-current:border-brand-black">
+            <button key={image.id} type="button" onClick={() => setSelected(index)} aria-current={safeIndex === index} aria-label={`Show image ${index + 1} of ${images.length}`} className="relative h-20 w-16 flex-shrink-0 overflow-hidden border-2 border-transparent transition-colors hover:border-gray-400 focus-visible:outline-2 focus-visible:outline-brand-pink aria-current:border-brand-black xl:h-24 xl:w-20">
               <Image src={image.url} alt="" fill quality={80} className="object-contain" sizes="80px" loading={index < 3 ? "eager" : "lazy"} />
             </button>
           ))}
