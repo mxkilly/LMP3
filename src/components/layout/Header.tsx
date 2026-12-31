@@ -583,7 +583,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
         }`}
       >
         <div className="container-store">
-          <div className="flex h-16 items-center justify-between gap-4">
+          <div className="flex h-16 items-center justify-between gap-2 sm:gap-4">
           {/* Mobile menu toggle */}
           <Dialog.Trigger asChild>
             <button
@@ -632,7 +632,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
           </div>
 
           {/* Right actions */}
-          <div className="flex items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               onClick={() => setSearchOpen(true)}
               className="p-2.5 hover:text-brand-pink transition-colors cursor-pointer"
@@ -641,7 +641,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
               <Search size={20} />
             </button>
 
-            <Link href="/wishlist" className="relative p-2.5 hover:text-brand-pink transition-colors" aria-label={wishlistCount > 0 ? `Wishlist ${wishlistCount} saved` : "Wishlist"}>
+            <Link href="/wishlist" className="relative hidden p-2.5 hover:text-brand-pink transition-colors sm:block" aria-label={wishlistCount > 0 ? `Wishlist ${wishlistCount} saved` : "Wishlist"}>
               <Heart size={20} />
               {wishlistCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-pink text-[10px] font-bold">

@@ -51,7 +51,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   if (maintenanceMode && !MAINTENANCE_PUBLIC_PATHS.has(requestPath)) redirect("/maintenance");
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       <Header categories={navigation} />
       <main className="flex-1 pt-16 pb-16 lg:pb-0">
         <AnnouncementBar />
@@ -61,7 +61,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <TrustBadges />
       <Footer />
       <MobileNav />
-      <SupportWidget />
+      <SupportWidget hideOnMobile={Boolean(aiConfig?.enabled)} />
       {aiConfig?.enabled && (
         <AiAssistant
           config={{

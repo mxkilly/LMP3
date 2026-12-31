@@ -28,7 +28,7 @@ declare global {
   }
 }
 
-export default function SupportWidget() {
+export default function SupportWidget({ hideOnMobile = false }: { hideOnMobile?: boolean }) {
   const settings = usePublicSettings();
   const [open, setOpen] = useState(false);
   const [tawkLoaded, setTawkLoaded] = useState(false);
@@ -76,7 +76,7 @@ export default function SupportWidget() {
 
   return (
     <div
-      className="peer fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2 lg:bottom-6"
+      className={`peer fixed bottom-20 right-4 z-40 flex-col items-end gap-2 lg:bottom-6 ${hideOnMobile ? "hidden lg:flex" : "flex"}`}
       data-floating-control-open={open}
     >
       <AnimatePresence>

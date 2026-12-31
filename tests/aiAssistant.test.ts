@@ -346,13 +346,16 @@ test("the assistant is confined to the shared public store layout and ships acce
     source("src/components/ai/AiHumanSupportDialog.tsx"),
   ]);
   assert.match(storeLayout, /aiConfig\?\.enabled && \([\s\S]*<AiAssistant/);
+  assert.match(storeLayout, /<SupportWidget hideOnMobile=\{Boolean\(aiConfig\?\.enabled\)\}/);
   assert.doesNotMatch(adminLayout, /<AiAssistant\s+config=/);
   assert.match(adminLayout, /requireAdmin\(\)/);
   assert.match(ui, /@radix-ui\/react-dialog/);
   assert.match(ui, /sm:w-\[430px\]/);
   assert.match(ui, /aria-live="polite"/);
   assert.match(ui, /motion-reduce:animate-none/);
-  assert.match(ui, /aria-label={`Ask \$\{config\.assistantName\}/);
+  assert.match(ui, /aria-label=\{config\.available \? `Ask \$\{config\.assistantName\}/);
+  assert.match(ui, /: `Open Human Support through \$\{config\.assistantName\}`\}/);
+  assert.match(ui, /config\.available \? `Ask \$\{config\.assistantName\}` : "Human Support"/);
   assert.match(supportDialog, /@radix-ui\/react-dialog/);
   assert.match(supportDialog, /<Dialog\.Title/);
   assert.match(supportDialog, /<Dialog\.Description/);

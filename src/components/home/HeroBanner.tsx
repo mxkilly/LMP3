@@ -151,7 +151,7 @@ export default function HeroBanner() {
             className="max-w-2xl"
           >
             <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.38em] text-brand-pink">{settings.site_name} GH — Featured drop</p>
-            <h1 className="whitespace-pre-line text-5xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-6xl md:text-7xl">{slide.title}</h1>
+            <h1 className="whitespace-pre-line text-[clamp(1.8rem,9vw,3rem)] font-black uppercase leading-[0.95] tracking-tight text-white sm:text-6xl md:text-7xl">{slide.title}</h1>
             {slide.subtitle && <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/75 sm:text-base">{slide.subtitle}</p>}
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href={safeHref(slide.link)} className="btn-pink px-8 py-3.5 text-xs sm:text-sm">{slide.ctaText}</Link>

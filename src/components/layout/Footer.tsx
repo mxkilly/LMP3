@@ -59,12 +59,12 @@ export default function Footer() {
 
   return (
     <footer className="bg-brand-black text-white">
-      <div className="container-store flex flex-col gap-6 pb-5 pt-8 sm:flex-row sm:items-center">
+      <div className="container-store flex flex-col gap-2 pb-3 pt-5 sm:flex-row sm:items-center sm:gap-6 sm:pb-5 sm:pt-8">
         <div className="flex-1">
           <Link href="/" className="inline-block" aria-label={`${settings.site_name} home`}>
-            <Image src={logo} alt={settings.site_name} width={230} height={77} className="mb-3 h-12 w-auto object-contain" unoptimized={logo.startsWith("http")} />
+            <Image src={logo} alt={settings.site_name} width={230} height={77} className="mb-1 h-10 w-auto object-contain sm:mb-3 sm:h-12" unoptimized={logo.startsWith("http")} />
           </Link>
-          <p className="mb-4 max-w-[260px] text-xs leading-relaxed text-gray-400">{settings.site_tagline}</p>
+          <p className="mb-2 max-w-[260px] text-xs leading-relaxed text-gray-400 sm:mb-4">{settings.site_tagline}</p>
           {showSocial && <SocialHoverCard />}
         </div>
 
@@ -72,7 +72,7 @@ export default function Footer() {
           type="button"
           onClick={() => setShowLinks((value) => !value)}
           aria-expanded={showLinks}
-          className="group flex cursor-pointer items-center gap-2 self-start text-[10px] font-bold uppercase tracking-[0.25em] text-brand-gold/70 transition-colors hover:text-brand-gold sm:self-auto"
+          className="group flex min-h-8 cursor-pointer items-center gap-2 self-start text-[10px] font-bold uppercase tracking-[0.25em] text-brand-gold/70 transition-colors hover:text-brand-gold sm:min-h-0 sm:self-auto"
         >
           Site Links
           <ChevronDown size={11} className={`transition-transform duration-300 ${showLinks ? "rotate-180" : ""}`} />
@@ -80,7 +80,7 @@ export default function Footer() {
       </div>
 
       <nav className="border-y border-white/10" aria-label="Legal policies">
-        <ul className="container-store grid grid-cols-2 gap-x-4 gap-y-3 py-4 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-7">
+        <ul className="container-store grid grid-cols-2 gap-x-4 gap-y-2 py-2 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-7 sm:py-4">
           {LEGAL_LINKS.map((link) => (
             <li key={link.href}>
               <Link href={link.href} className="text-[11px] font-semibold text-gray-300 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white hover:decoration-brand-gold">
@@ -113,8 +113,8 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="container-store flex flex-col items-center justify-between gap-3 py-4 sm:flex-row">
-          <Image src={mark} alt="" width={32} height={32} className="h-7 w-7 object-contain opacity-70" unoptimized={mark.startsWith("http")} />
+        <div className="container-store flex flex-col items-center justify-between gap-1 py-2 sm:flex-row sm:gap-3 sm:py-4">
+          <Image src={mark} alt="" width={32} height={32} className="h-6 w-6 object-contain opacity-70 sm:h-7 sm:w-7" unoptimized={mark.startsWith("http")} />
           {showPayment && (
             <div className="flex flex-wrap gap-1.5">
               {process.env.NEXT_PUBLIC_PAYSTACK_ENABLED === "true" && <CardBadge />}
