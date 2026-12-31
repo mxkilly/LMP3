@@ -74,6 +74,7 @@ test("checkout waits for saved cart hydration before redirecting an empty bag", 
   assert.match(checkout, /const \{ items, hydrated, clearCart \} = useCart\(\)/);
   assert.match(checkout, /useEffect\(\(\) => \{\s*if \(!hydrated\) return;\s*if \(items\.length === 0\) \{\s*router\.replace\("\/cart"\)/);
   assert.match(checkout, /\}, \[hydrated, items, router\]\)/);
+  assert.match(checkout, /Right: summary[\s\S]*<div className="min-w-0">/);
 });
 
 test("gallery navigation wraps safely with thirty images", () => {

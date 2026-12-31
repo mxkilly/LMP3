@@ -735,7 +735,7 @@ export default function CheckoutPage() {
         </div>
 
         {/* ── Right: summary ─────────────────────────────────────────── */}
-        <div>
+        <div className="min-w-0">
           {/* Trust badges */}
           <div className="mb-4 backdrop-blur-sm bg-brand-black/95 border border-white/10 p-4 rounded-sm flex flex-wrap gap-3 text-white">
             <div className="flex items-center gap-2 text-xs">
