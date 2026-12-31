@@ -115,6 +115,12 @@ export interface StorefrontNavigationItem {
   special?: "sale";
   highlighted: boolean;
   image?: string | null;
+  edit?: {
+    picks: { name: string; slug: string; image: string }[];
+    colours: string[];
+    occasions: string[];
+    styles: { name: string; href: string }[];
+  };
   children: StorefrontNavigationItem[];
 }
 

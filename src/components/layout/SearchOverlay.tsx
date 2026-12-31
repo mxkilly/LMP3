@@ -1,307 +1,171 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { X, Search, TrendingUp } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { ArrowRight, ArrowUpRight, Search, X } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import { CloseOnNavigation, MenuLink as Link } from "./DepartmentContext";
 import { formatPrice } from "@/lib/utils";
+import { RECENTLY_VIEWED_KEY, recentProductIds } from "@/lib/productDiscovery.client";
+import type { StorefrontNavigationItem } from "@/lib/storefrontNavigation";
+import { EDIT_TITLES } from "@/lib/styleEdits";
+import { editTitle } from "./DepartmentEdit";
 
-interface SearchResult {
-  id: string;
-  name: string;
-  slug: string;
-  price: number;
-  comparePrice: number | null;
-  images: { url: string }[];
-  category: { name: string };
+type SearchProduct = { id: string; name: string; slug: string; price: number; images: { url: string }[] };
+type SearchResponse = { products: SearchProduct[]; total: number };
+
+function ProductLinks({ products }: { products: SearchProduct[] }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {products.map(p => (
+        <Link key={p.id} href={`/product/${p.slug}`} className="group flex items-center gap-4">
+          {p.images[0] && <Image src={p.images[0].url} alt="" width={72} height={90} className="h-[90px] w-[72px] shrink-0 bg-stone-100 object-cover object-top" />}
+          <div className="text-sm">
+            <p className="line-clamp-2 font-semibold group-hover:underline">{p.name}</p>
+            <p className="mt-1 text-xs font-bold text-[#831744]">{formatPrice(p.price)}</p>
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
 }
 
-interface SearchOverlayProps {
-  open: boolean;
-  onClose: () => void;
+function RecentProducts() {
+  const [products, setProducts] = useState<SearchProduct[]>([]);
+  useEffect(() => {
+    const ids = recentProductIds().slice(0, 6);
+    if (!ids.length) return;
+    const controller = new AbortController();
+    fetch(`/api/products?ids=${encodeURIComponent(ids.join(","))}`, { signal: controller.signal })
+      .then(response => response.ok ? response.json() : { products: [] })
+      .then(data => { if (!controller.signal.aborted) setProducts(data.products); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  if (!products.length) return null;
+  return (
+    <section className="mb-7">
+      <div className="flex items-baseline justify-between">
+        <h3 className={editTitle}>Recently viewed</h3>
+        <button type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4" onClick={() => {
+          localStorage.removeItem(RECENTLY_VIEWED_KEY);
+          window.dispatchEvent(new Event(RECENTLY_VIEWED_KEY));
+          setProducts([]);
+        }}>Clear history</button>
+      </div>
+      <ProductLinks products={products} />
+    </section>
+  );
 }
 
-const TABS = ["Women", "Men", "Curve+", "Kids", "Shoes", "Ankara", "Sale"];
+function Suggestions({ categories }: { categories: StorefrontNavigationItem[] }) {
+  const occasions = Array.from(new Set(categories.flatMap(c => c.edit?.occasions ?? [])));
+  const photos = categories.flatMap(c => {
+    const image = c.image || c.edit?.picks[0]?.image;
+    return image && !c.special ? [{ ...c, image }] : [];
+  }).slice(0, 6);
+  return (
+    <>
+      <RecentProducts />
+      <div className="mb-6 flex flex-wrap gap-2">
+        {[{ name: "New arrivals", href: "/shop?sort=newest" }, ...occasions.map(key => ({
+          name: EDIT_TITLES[key], href: `/shop?occasion=${key}`,
+        }))].map(link => (
+          <Link key={link.href} href={link.href} className="flex min-h-11 items-center gap-3 rounded-full bg-[#fff1f6] px-4 text-xs font-bold text-[#75143e] hover:bg-[#fbdce9]">
+            {link.name} <ArrowUpRight size={14} aria-hidden />
+          </Link>
+        ))}
+      </div>
+      <h3 className={editTitle}>Shop departments</h3>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+        {photos.map(c => (
+          <Link key={c.id} href={c.href} className="group">
+            <div className="relative aspect-[4/5] overflow-hidden bg-stone-100">
+              <Image src={c.image} fill alt="" sizes="(max-width:640px) 45vw, 210px" className="object-cover object-top transition-transform duration-300 motion-safe:group-hover:scale-105" />
+            </div>
+            <span className="mt-2 flex items-center justify-between text-sm font-bold group-hover:underline">{c.name}<ArrowUpRight size={16} aria-hidden /></span>
+          </Link>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-x-6 text-sm font-semibold">
+        {categories.filter(c => !photos.some(p => p.id === c.id)).map(c => (
+          <Link key={c.id} href={c.href} className="py-3 hover:underline">{c.name}</Link>
+        ))}
+        <Link className="py-3 underline underline-offset-4" href="/shop">Shop all</Link>
+      </div>
+    </>
+  );
+}
 
-const HOT_SEARCHES = [
-  "ankara dress", "bodycon", "two piece set", "jumpsuit",
-  "party wear", "kente styles", "lace dress", "streetwear",
-  "wedding guest", "mini skirt",
-];
-
-const TOP_SEARCHES = [
-  { rank: 1, label: "Dresses",      img: "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 2, label: "Matching Sets", img: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 3, label: "Jumpsuits",    img: "https://images.unsplash.com/photo-1509631179647-0177331693ae?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 4, label: "Ankara Tops",  img: "https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=80&h=80&fit=crop&auto=format&q=75" },
-];
-
-const TRENDING = [
-  { rank: 1, label: "Satin Gowns",     img: "https://images.unsplash.com/photo-1566479179817-4f0c84eb1cf2?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 2, label: "Cargo Pants",     img: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 3, label: "Crop Tops",       img: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 4, label: "Wide-Leg Jeans",  img: "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=80&h=80&fit=crop&auto=format&q=75" },
-];
-
-const OCCASIONS = [
-  { rank: 1, label: "Graduation",   img: "https://images.unsplash.com/photo-1553361371-9b22f78e8b1d?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 2, label: "Date Night",   img: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 3, label: "Church Looks", img: "https://images.unsplash.com/photo-1548438294-1ad5d5f4f063?w=80&h=80&fit=crop&auto=format&q=75" },
-  { rank: 4, label: "Club Ready",   img: "https://images.unsplash.com/photo-1551803091-e20673f15770?w=80&h=80&fit=crop&auto=format&q=75" },
-];
-
-export default function SearchOverlay({ open, onClose }: SearchOverlayProps) {
-  const [query, setQuery]         = useState("");
-  const [activeTab, setActiveTab] = useState("Women");
-  const [results, setResults]     = useState<SearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const debounceRef               = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inputRef                  = useRef<HTMLInputElement>(null);
-  const router                    = useRouter();
-
-  const doSearch = useCallback((q: string) => {
-    if (!q.trim()) { setResults([]); return; }
-    setSearching(true);
-    fetch(`/api/products?q=${encodeURIComponent(q.trim())}&limit=6`)
-      .then((r) => r.json())
-      .then(({ products }) => setResults(products || []))
-      .catch(() => setResults([]))
-      .finally(() => setSearching(false));
-  }, []);
-
-  function handleQueryChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const val = e.target.value;
-    setQuery(val);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!val.trim()) { setResults([]); return; }
-    debounceRef.current = setTimeout(() => doSearch(val), 280);
-  }
+function SearchPanel({ categories, onClose }: { categories: StorefrontNavigationItem[]; onClose: () => void }) {
+  const [input, setInput] = useState("");
+  const query = input.trim();
+  const [response, setResponse] = useState<SearchResponse | "error" | null>(null);
+  const router = useRouter();
+  const href = `/search?q=${encodeURIComponent(query)}`;
 
   useEffect(() => {
-    let focusTimer: ReturnType<typeof setTimeout> | undefined;
-    if (open) {
-      focusTimer = setTimeout(() => inputRef.current?.focus(), 80);
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      if (focusTimer) clearTimeout(focusTimer);
-      document.body.style.overflow = "";
-    };
-  }, [open]);
-
-  useEffect(() => () => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-  }, []);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    if (open) window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  function handleSearch(e?: React.FormEvent) {
-    e?.preventDefault();
-    const q = query.trim();
-    if (!q) return;
-    router.push(`/search?q=${encodeURIComponent(q)}`);
-    onClose();
-    setQuery("");
-  }
-
-  function goToCategory(cat: string) {
-    router.push(`/category/${cat.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
-    onClose();
-  }
-
-  function goToSearch(term: string) {
-    router.push(`/search?q=${encodeURIComponent(term)}`);
-    onClose();
-    setQuery("");
-  }
-
-  if (!open) return null;
+    if (!query) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await fetch(`/api/products?search=${encodeURIComponent(query)}&limit=6`, { signal: controller.signal });
+        if (!result.ok) throw new Error("Search unavailable");
+        const data = await result.json();
+        if (!controller.signal.aborted) setResponse(data);
+      } catch {
+        if (!controller.signal.aborted) setResponse("error");
+      }
+    }, 240);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query]);
 
   return (
-    <div className="fixed inset-0 z-[200] flex flex-col" role="dialog" aria-modal="true" aria-label="Search">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={onClose} />
-
-      {/* Panel */}
-      <div className="relative search-overlay-enter bg-[#111111] border-b border-white/10 w-full shadow-2xl">
-        {/* Search bar row */}
-        <div className="container-store py-5 flex items-center gap-4">
-          <Search size={20} className="text-white/40 flex-shrink-0" />
-          <form onSubmit={handleSearch} className="flex-1">
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={handleQueryChange}
-              placeholder="Search products…"
-              className="w-full bg-transparent text-white text-xl font-medium placeholder-white/25 outline-none"
-              style={{ fontFamily: "var(--font-syne)" }}
-            />
+    <CloseOnNavigation close={onClose}>
+      <div className="sticky top-0 z-10 bg-brand-black text-white">
+        <div className="container-store flex items-center gap-3 py-3 sm:py-5">
+          <form className="flex min-w-0 flex-1 items-center gap-3 border-b border-white/50 focus-within:border-brand-gold" role="search"
+            onSubmit={event => { event.preventDefault(); if (query) { router.push(href); onClose(); } }}>
+            <input type="search" value={input} maxLength={100} aria-label="Search products" placeholder="Search styles, colours, fabrics…"
+              className="h-12 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/70 sm:text-xl"
+              onChange={event => { if (event.target.value.trim() !== query) setResponse(null); setInput(event.target.value); }} />
+            <button type="submit" className="grid size-11 shrink-0 place-items-center" aria-label="Submit search"><Search size={21} /></button>
           </form>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 text-white/40 hover:text-white transition-colors cursor-pointer flex-shrink-0"
-            aria-label="Close search"
-          >
-            <X size={22} />
-          </button>
-        </div>
-
-        {/* Category tabs */}
-        <div className="border-t border-white/8">
-          <div className="container-store flex gap-0 overflow-x-auto scrollbar-hide">
-            {TABS.map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => { setActiveTab(tab); goToCategory(tab); }}
-                className={`flex-shrink-0 px-5 py-3 text-[11px] font-bold uppercase tracking-[0.18em] border-b-2 transition-colors cursor-pointer ${
-                  activeTab === tab
-                    ? "border-brand-pink text-white"
-                    : "border-transparent text-white/40 hover:text-white/80"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Body */}
-        <div className="container-store py-6 pb-8">
-
-          {/* Live results — shown when user types */}
-          {query.trim() && (
-            <div className="mb-7">
-              {searching ? (
-                <div className="flex items-center gap-2 text-white/40 text-xs py-2">
-                  <div className="h-3.5 w-3.5 border-2 border-white/30 border-t-white/70 rounded-full animate-spin" />
-                  Searching…
-                </div>
-              ) : results.length > 0 ? (
-                <>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-white/30 mb-3">
-                    Results for &ldquo;{query}&rdquo;
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {results.map((p) => (
-                      <Link
-                        key={p.id}
-                        href={`/product/${p.slug}`}
-                        onClick={() => { onClose(); setQuery(""); setResults([]); }}
-                        className="flex gap-3 group hover:bg-white/5 p-2 -m-2 transition-colors"
-                      >
-                        <div className="relative w-12 h-14 flex-shrink-0 overflow-hidden bg-white/8">
-                          {p.images[0] && (
-                            <Image
-                              src={p.images[0].url}
-                              alt={p.name}
-                              fill
-                              className="object-cover"
-                              sizes="48px"
-                            />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-white/80 group-hover:text-white transition-colors leading-tight line-clamp-2">
-                            {p.name}
-                          </p>
-                          <p className="text-[10px] text-white/40 mt-0.5">{p.category.name}</p>
-                          <p className="text-xs font-bold text-brand-gold mt-0.5">
-                            {formatPrice(p.price)}
-                          </p>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSearch}
-                    className="mt-4 text-xs text-brand-pink hover:text-white transition-colors cursor-pointer underline"
-                  >
-                    See all results for &ldquo;{query}&rdquo; →
-                  </button>
-                </>
-              ) : (
-                <div className="text-white/40 text-xs py-2">
-                  No results found for &ldquo;{query}&rdquo;. Try a different search.
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Hot Searches + editorial content — hidden when user is typing */}
-          {!query.trim() && (
-            <>
-              <div className="mb-7">
-                <div className="flex items-center gap-2 mb-3">
-                  <TrendingUp size={13} className="text-brand-pink" />
-                  <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-white/40">Hot Searches</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {HOT_SEARCHES.map((term) => (
-                    <button
-                      key={term}
-                      type="button"
-                      onClick={() => goToSearch(term)}
-                      className="cursor-pointer rounded-sm border border-white/12 bg-white/4 px-3 py-1.5 text-[11px] font-medium capitalize text-white/70 transition-[border-color,color,background-color] duration-150 hover:border-brand-pink hover:bg-brand-pink/10 hover:text-white"
-                    >
-                      {term}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 3-column grid: Top Searches | Trending | Occasions */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
-                {([
-                  { title: "Top Searches", items: TOP_SEARCHES },
-                  { title: "Trending",     items: TRENDING },
-                  { title: "Occasions",    items: OCCASIONS },
-                ] as const).map(({ title, items }) => (
-                  <div key={title}>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-white/30 mb-4">{title}</p>
-                    <div className="space-y-3">
-                      {items.map((item) => (
-                        <button
-                          key={item.rank}
-                          type="button"
-                          onClick={() => goToSearch(item.label)}
-                          className="flex items-center gap-3 w-full group cursor-pointer hover:opacity-80 transition-opacity"
-                        >
-                          <span className="text-[11px] font-black text-white/20 w-4 flex-shrink-0 text-right">{item.rank}</span>
-                          <div className="relative w-10 h-10 flex-shrink-0 overflow-hidden bg-white/8 rounded-sm">
-                            <Image
-                              src={item.img}
-                              alt={item.label}
-                              fill
-                              className="object-cover"
-                              sizes="40px"
-                            />
-                          </div>
-                          <span className="text-sm font-medium text-white/75 group-hover:text-white transition-colors text-left leading-tight">
-                            {item.label}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          <Dialog.Close className="grid size-11 shrink-0 place-items-center" aria-label="Close search"><X size={23} /></Dialog.Close>
         </div>
       </div>
-    </div>
+      <div className="container-store py-6 sm:py-8">
+        {query && <div role="status" className="mb-6 text-sm">
+          {response === null ? "Searching…" : response === "error" ? "Search is unavailable. Please try again." :
+            response.total ? <>
+              <h3 className={editTitle}>{response.total} {response.total === 1 ? "match" : "matches"}</h3>
+              <ProductLinks products={response.products} />
+              <Link className="mt-5 inline-flex min-h-11 items-center gap-4 bg-[#431127] px-5 text-sm font-bold text-white" href={href}>
+                View all results <ArrowRight size={17} aria-hidden />
+              </Link>
+            </> : <>No matches for “{query}”. Try fewer words or browse a department.</>}
+        </div>}
+        {(!query || response === "error" || response?.total === 0) && <Suggestions categories={categories} />}
+      </div>
+    </CloseOnNavigation>
+  );
+}
+
+export default function SearchOverlay({ open, categories, onClose }: {
+  open: boolean; categories: StorefrontNavigationItem[]; onClose: () => void;
+}) {
+  return (
+    <Dialog.Root open={open} onOpenChange={value => { if (!value) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[200] bg-black/60" />
+        <Dialog.Content aria-describedby={undefined}
+          onCloseAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLButtonElement>('header button[aria-label="Search"]')?.focus(); }}
+          className="fixed inset-x-0 top-0 z-[201] max-h-[94dvh] overflow-y-auto overscroll-contain bg-white text-brand-black shadow-xl">
+          <Dialog.Title className="sr-only">Search LAMPSI</Dialog.Title>
+          <SearchPanel categories={categories} onClose={onClose} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

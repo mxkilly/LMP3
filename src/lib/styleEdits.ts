@@ -52,6 +52,33 @@ export type StyleVariant = { size: string | null; color: string | null; stock: n
 export type StyleFilter = { size: string; color: string; occasion: string; within: string; inStock: boolean };
 export type StyleFacets = { colors: string[]; sizes: string[]; occasions: { label: string; image?: string }[] };
 
+// Use the same words in previews, search results and collection refinements.
+const fashionTerms = new Map(Object.entries({
+  dresses: "dress", heels: "heel", shirts: "shirt", tops: "top", shoes: "shoe",
+  bags: "bag", suits: "suit", sets: "set", watches: "watch", skirts: "skirt",
+  sandals: "sandal", colours: "colour", jumpsuits: "jumpsuit", pieces: "piece",
+}));
+
+export function styleWords(text: string) {
+  return text.toLowerCase().split(/[\s-]+/).filter(Boolean).map(word => fashionTerms.get(word) ?? word);
+}
+
+const styleShortcuts = [
+  ["Denim", "denim"], ["Two pieces", "two piece"], ["Skirts", "skirt"], ["Heels", "heel"],
+  ["Shirts", "shirt"], ["Suits", "suit"], ["Watches", "watch"], ["Polo", "polo"],
+  ["Jeans", "jeans"], ["Sandals", "sandal"], ["Footwear", "footwear"], ["Silk", "silk"],
+  ["Senator", "senator"], ["Woven bags", "woven"], ["Travel bags", "travel"],
+];
+
+export function departmentShortcuts(names: string[], existing: string[], href: string) {
+  const text = names.map(name => name.toLowerCase().replaceAll("-", " "));
+  return styleShortcuts.flatMap(([name, term]) => {
+    if (existing.some(label => label.toLowerCase() === name.toLowerCase())) return [];
+    if (!text.some(value => value.includes(term))) return [];
+    return [{ name, href: `${href}${href.includes("?") ? "&" : "?"}within=${encodeURIComponent(term)}` }];
+  }).slice(0, Math.max(0, 6 - existing.length));
+}
+
 export function filterStyles<T extends StyleSource & {
   variants: StyleVariant[]; fabric: string | null; description: string | null;
   images: { id: string; url: string }[];
@@ -59,7 +86,7 @@ export function filterStyles<T extends StyleSource & {
   const colors = new Set<string>();
   const sizes = new Set<string>();
   const occasions = new Map<string, string | undefined>();
-  const words = filter.within.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = styleWords(filter.within);
   const wantedColor = filter.color.toLowerCase();
   const matches = rows.filter(row => {
     const photo = row.images[0];
@@ -68,9 +95,9 @@ export function filterStyles<T extends StyleSource & {
     // A photographed tone is a browsing aid only. Never substitute it for a named variant.
     const tone = row.variants.some(v => v.color?.trim()) ? undefined : profile.tone;
     if (words.length) {
-      const text = [row.name, row.fabric, row.description, row.tags, tone, ...profile.occasions,
+      const text = [row.name, row.category.slug.replaceAll("-", " "), row.fabric, row.description, row.tags, tone, ...profile.occasions,
         ...profile.occasions.map(label => EDIT_TITLES[label]), ...available.map(v => v.color)].join(" ").toLowerCase();
-      if (!words.every(word => text.includes(word))) return false;
+      if (!words.every(word => word === "men" ? /\bmen\b/.test(text) : text.includes(word))) return false;
     }
     // Each facet honours the other selections, so a chosen colour exposes
     // only its in-stock sizes, while alternate colours remain discoverable.

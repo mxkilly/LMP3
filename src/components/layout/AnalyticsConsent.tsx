@@ -4,7 +4,7 @@ import Script from "next/script";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
-import { DISCOVERY_CONSENT_KEY } from "@/lib/productDiscovery.client";
+import { DISCOVERY_CONSENT_KEY, RECENTLY_VIEWED_KEY } from "@/lib/productDiscovery.client";
 
 type Consent = "granted" | "denied" | null;
 
@@ -24,6 +24,7 @@ export default function AnalyticsConsent() {
 
   function choose(value: Exclude<Consent, null>) {
     window.localStorage.setItem(DISCOVERY_CONSENT_KEY, value);
+    if (value === "denied") window.localStorage.removeItem(RECENTLY_VIEWED_KEY);
     setConsent(value);
   }
 

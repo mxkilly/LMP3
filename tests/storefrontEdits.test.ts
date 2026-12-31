@@ -6,7 +6,7 @@ import { addressRegions, deliveryAnnouncement, regionalEstimates, standardEstima
 import { coverNote } from "../src/lib/lookbook.ts";
 import { orderSize, sizeTokens } from "../src/lib/productVariants.ts";
 import { invalidSizeMeasurementLabels } from "../src/lib/sizeFinder.ts";
-import { collectionMatch, filterStyles, outfitChoices, styleProfile } from "../src/lib/styleEdits.ts";
+import { collectionMatch, departmentShortcuts, filterStyles, outfitChoices, styleProfile } from "../src/lib/styleEdits.ts";
 
 const dress = {
   id: "dress", name: "Classy denim dress", tags: "", category: { slug: "women" },
@@ -15,6 +15,23 @@ const dress = {
   variants: [{ color: null, size: "S, M, L, XL, 2XL", stock: 3 }],
 };
 const filters = { size: "", color: "", within: "", occasion: "", inStock: false };
+
+test("department shortcuts only advertise matching styles and preserve the destination", () => {
+  const links = departmentShortcuts(["Black two-piece suit", "Casual shirts", "Evening suit"], ["Shirts"], "/category/men");
+  assert.deepEqual(links, [
+    { name: "Two pieces", href: "/category/men?within=two%20piece" },
+    { name: "Suits", href: "/category/men?within=suit" },
+  ]);
+  assert.deepEqual(departmentShortcuts([], [], "/category/women"), []);
+});
+
+test("multi-word search matches singular names, photo colours and department boundaries", () => {
+  const search = (within: string) => filterStyles([dress], { ...filters, within }, coverNote, sizeTokens).matches;
+  assert.deepEqual(search("Blue dresses"), [dress]);
+  assert.deepEqual(search("women denim"), [dress]);
+  assert.deepEqual(search("men denim"), []);
+  assert.deepEqual(search("pink dresses"), []);
+});
 
 test("collection searches retain category and find photo edits without creating variants", () => {
   const edit = { ...filters, size: "M", color: "Blue", occasion: "Brunch", within: "DRESS denim" };

@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import { COLLECTIONS, collectionMatch } from "@/lib/styleEdits";
+import { COLLECTIONS, collectionMatch, departmentShortcuts, filterStyles, styleProfile } from "@/lib/styleEdits";
+import { coverNote } from "@/lib/lookbook";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import {
   buildCategoryTree,
@@ -17,6 +19,7 @@ import {
   parseStorefrontNavigationConfig,
   resolveConfiguredStorefrontNavigation,
   STOREFRONT_NAVIGATION_SETTING_KEY,
+  type StorefrontNavigationItem,
 } from "@/lib/storefrontNavigation";
 
 export interface CategoryRecord extends CategoryTreeRecord {
@@ -66,10 +69,66 @@ export async function getStorefrontNavigation() {
     prisma.siteSetting.findUnique({ where: { key: STOREFRONT_NAVIGATION_SETTING_KEY } }),
   ]);
   const config = parseStorefrontNavigationConfig(setting?.value);
-  return config
+  const navigation = config
     ? resolveConfiguredStorefrontNavigation(config, records).navigation
     : buildStorefrontNavigation(records);
+  // A merchandising failure must not take down navigation or the store layout.
+  return navigationEdits(navigation, records.map(({ id, parentId, slug, isActive }) =>
+    ({ id, parentId, slug, isActive })), Boolean(config)).catch(() => navigation);
 }
+
+// Cache just the small public edit. Changes to the admin menu/tree change the
+// cache key immediately. Stock, pricing and checkout always use the live APIs.
+const navigationEdits = unstable_cache(async (
+  navigation: StorefrontNavigationItem[],
+  tree: Pick<CategoryRecord, "id" | "parentId" | "slug" | "isActive">[],
+  configured: boolean,
+) => {
+  const products = await prisma.product.findMany({
+    where: { isActive: true, category: { isActive: true } },
+    orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }, { id: "asc" }],
+    select: {
+      categoryId: true, category: { select: { slug: true } }, name: true, slug: true, tags: true,
+      price: true, comparePrice: true,
+      images: { orderBy: { position: "asc" }, take: 1, select: { id: true, url: true } },
+      variants: { where: { isActive: true }, select: { color: true, stock: true } },
+    },
+  });
+  if (!products.length) return navigation;
+  const bySlug = new Map(tree.map(row => [row.slug, row.id]));
+  function department(slug: string) {
+    if (slug === "sale") return products.filter(p => Number(p.comparePrice) > Number(p.price));
+    const id = bySlug.get(slug);
+    if (!id) return [];
+    const ids = new Set(collectCategoryAndDescendantIds(tree, id));
+    const native = products.filter(p => ids.has(p.categoryId));
+    return native.length || !Object.hasOwn(COLLECTIONS, slug) ? native : products.filter(p => collectionMatch(slug, p));
+  }
+
+  return navigation.map(item => {
+    const rows = item.href.startsWith("/shop") ? products : department(item.slug);
+    if (!rows.length) return item;
+    const children = configured ? item.children : item.children.filter(child => department(child.slug).length);
+    const available = rows.filter(p => p.variants.some(v => v.stock > 0));
+    const { facets } = filterStyles(available.map(p => ({
+      ...p, description: null, fabric: null, variants: p.variants.map(v => ({ ...v, size: null })),
+    })), { size: "", color: "", occasion: "", within: "", inStock: true }, coverNote, () => []);
+    // Prefer reviewed outfit leads over accessories; only select within this department.
+    const rank = (p: typeof products[number]) => {
+      const look = styleProfile(p, coverNote(p.images[0]?.id)).look;
+      return look && /\b(dress|suits?|shirt|jeans)\b/i.test(p.name) ? 2 : look ? 1 : 0;
+    };
+    const picks = available.filter(p => p.images.length).sort((a, b) => rank(b) - rank(a))
+      .slice(0, 2).map(p => ({ name: p.name, slug: p.slug, image: p.images[0].url }));
+    return {
+      ...item, children,
+      edit: {
+        picks, colours: facets.colors, occasions: facets.occasions.map(o => o.label),
+        styles: configured ? [] : departmentShortcuts(available.map(p => p.name), children.map(c => c.name), item.href),
+      },
+    };
+  });
+}, ["storefront-navigation-edits-v1"], { revalidate: 120 });
 
 export async function resolveActiveCategoryScope(requestedSlug: string, subcategorySlug?: string | null) {
   const scope = resolveCategoryScope(await getCategoryRecords(), requestedSlug, subcategorySlug);

@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     const category = searchParams.get("category");
     const subcategory = searchParams.get("sub");
     const sort = searchParams.get("sort") || "newest";
-    const search = searchParams.get("search");
+    const search = searchParams.get("search")?.trim().slice(0, 100);
     const parsedMinPrice = Number.parseFloat(searchParams.get("minPrice") || "0");
     const parsedMaxPrice = Number.parseFloat(searchParams.get("maxPrice") || "999999");
     const minPrice = Number.isFinite(parsedMinPrice) ? Math.max(0, parsedMinPrice) : 0;
@@ -61,20 +61,13 @@ export async function GET(req: NextRequest) {
       if (resolvedCategory.fallbackIds) where.id = { in: resolvedCategory.fallbackIds };
       else where.categoryId = { in: resolvedCategory.categoryIds };
     }
-    if (search) {
-      where.OR = [
-        { name: { contains: search } },
-        { description: { contains: search } },
-        { tags: { contains: search } },
-      ];
-    }
     if (isNew) where.isNew = true;
     if (isTrending) where.isTrending = true;
     if (isFeatured) where.isFeatured = true;
     if (sale || category === "sale") where.comparePrice = { gt: prisma.product.fields.price };
     const color = searchParams.get("color")?.trim() || "";
     const occasion = searchParams.get("occasion") || "";
-    const within = searchParams.get("within")?.trim().slice(0, 100) || "";
+    const within = [search, searchParams.get("within")?.trim().slice(0, 100)].filter(Boolean).join(" ");
     const inStock = searchParams.get("inStock") === "true";
     let facets: StyleFacets | undefined;
     if (searchParams.get("facets") === "true" || size || color || occasion || within || inStock) {

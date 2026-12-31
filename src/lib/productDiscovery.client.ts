@@ -4,6 +4,7 @@ import type { ProductInteractionType } from "./productDiscovery";
 
 export const DISCOVERY_CONSENT_KEY = "lampsi_analytics_consent";
 export const DISCOVERY_SESSION_KEY = "lampsi_discovery_session";
+export const RECENTLY_VIEWED_KEY = "lampsi_recently_viewed";
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type UuidFactory = () => string;
@@ -19,6 +20,20 @@ function browserStorage(): StorageLike | null {
 
 export function analyticsConsentGranted(storage: StorageLike | null = browserStorage()): boolean {
   return storage?.getItem(DISCOVERY_CONSENT_KEY) === "granted";
+}
+
+export function recentProductIds(currentId?: string): string[] {
+  try {
+    if (!analyticsConsentGranted()) return [];
+    const saved: unknown = JSON.parse(localStorage.getItem(RECENTLY_VIEWED_KEY) || "[]");
+    const ids = Array.isArray(saved) ? saved.filter((id): id is string =>
+      typeof id === "string" && /^[\w-]{1,100}$/.test(id) && id !== currentId) : [];
+    const recent = Array.from(new Set(ids)).slice(0, 10);
+    if (currentId) localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify([currentId, ...recent].slice(0, 10)));
+    return recent;
+  } catch {
+    return [];
+  }
 }
 
 export function discoverySessionId(

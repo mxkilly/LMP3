@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import AnnouncementBar from "@/components/layout/AnnouncementBar";
 import Header from "@/components/layout/Header";
+import { DepartmentProvider } from "@/components/layout/DepartmentContext";
 import Footer from "@/components/layout/Footer";
 import MobileNav from "@/components/layout/MobileNav";
 import SupportWidget from "@/components/layout/SupportWidget";
@@ -55,7 +56,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <Header categories={navigation} />
       <main className="flex-1 pt-16 pb-16 lg:pb-0">
         <AnnouncementBar />
-        {children}
+        <DepartmentProvider categories={navigation}>{children}</DepartmentProvider>
       </main>
       <AdSection />
       <TrustBadges />

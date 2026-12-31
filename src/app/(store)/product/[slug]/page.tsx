@@ -39,19 +39,11 @@ import { productSwatchStyle } from "@/lib/productSwatches";
 import { getAiProductClickAttribution, recordAiClickThroughAddToBag } from "@/lib/ai/attribution.client";
 import {
   analyticsConsentGranted,
+  recentProductIds,
+  RECENTLY_VIEWED_KEY,
   discoveryRequestHeaders,
   recordProductInteraction,
 } from "@/lib/productDiscovery.client";
-
-const RECENTLY_VIEWED_KEY = "lampsi_recently_viewed";
-
-function trackRecentlyViewed(productId: string) {
-  try {
-    const stored = JSON.parse(localStorage.getItem(RECENTLY_VIEWED_KEY) || "[]") as string[];
-    const updated = [productId, ...stored.filter((id) => id !== productId)].slice(0, 10);
-    localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(updated));
-  } catch {}
-}
 
 function trackProductVisit(productId: string) {
   try {
@@ -101,11 +93,18 @@ export default function ProductPage() {
   const { toggle, isWishlisted } = useWishlist();
 
   useEffect(() => {
+    const clear = () => setRecentlyViewed([]);
+    window.addEventListener(RECENTLY_VIEWED_KEY, clear);
+    return () => window.removeEventListener(RECENTLY_VIEWED_KEY, clear);
+  }, []);
+
+  useEffect(() => {
     if (!slug) return;
     const controller = new AbortController();
     setLoading(true);
     setLoadError("");
     setProduct(null);
+    setRecentlyViewed([]);
     fetch(`/api/products/${encodeURIComponent(slug)}`, {
       signal: controller.signal,
       headers: discoveryRequestHeaders(),
@@ -131,20 +130,16 @@ export default function ProductPage() {
         setSelectedColor(firstAvailable?.color ?? "");
 
         if (p?.id) {
-          trackRecentlyViewed(p.id);
           trackProductVisit(p.id);
-          // Load recently viewed products (excluding current)
-          try {
-            const ids = (JSON.parse(localStorage.getItem(RECENTLY_VIEWED_KEY) || "[]") as string[])
-              .filter((id) => id !== p.id)
-              .slice(0, 6);
-            if (ids.length > 0) {
-              fetch(`/api/products?ids=${encodeURIComponent(ids.join(","))}&limit=6`, { signal: controller.signal })
-                .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unable to load recently viewed products.")))
-                .then(({ products }) => setRecentlyViewed(products || []))
-                .catch(() => {});
-            }
-          } catch {}
+          const ids = recentProductIds(p.id).slice(0, 6);
+          if (ids.length > 0) {
+            fetch(`/api/products?ids=${encodeURIComponent(ids.join(","))}&limit=6`, { signal: controller.signal })
+              .then(response => response.ok ? response.json() : { products: [] })
+              .then(({ products }) => {
+                if (!controller.signal.aborted && recentProductIds().length) setRecentlyViewed(products || []);
+              })
+              .catch(() => {});
+          }
         }
       })
       .catch((caught: unknown) => {
