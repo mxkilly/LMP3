@@ -111,7 +111,7 @@ export default function ProductGallery({ images, productId, productName, discoun
   return (
     <div className={images.length > 1 ? "min-w-0 space-y-3 lg:grid lg:grid-cols-[64px_minmax(0,1fr)] lg:items-start lg:gap-3 lg:space-y-0 xl:grid-cols-[80px_minmax(0,1fr)]" : "min-w-0 space-y-3"}>
       <div
-        className={`group relative aspect-[3/4] touch-pan-y overflow-hidden bg-gray-100 ${images.length > 1 ? "lg:col-start-2 lg:row-start-1" : ""}`}
+        className={`group relative aspect-[4/5] touch-pan-y overflow-hidden bg-neutral-50 ${images.length > 1 ? "lg:col-start-2 lg:row-start-1" : ""}`}
         onTouchStart={(event) => beginSwipe(event.touches[0].clientX)}
         onTouchEnd={(event) => endSwipe(event.changedTouches[0].clientX)}
       >
@@ -119,7 +119,7 @@ export default function ProductGallery({ images, productId, productName, discoun
         <div className="absolute right-3 bottom-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm shadow-lg transition-opacity opacity-0 group-hover:opacity-100" aria-hidden="true">
           <Expand size={15} strokeWidth={2} />
         </div>
-        <button type="button" onClick={() => setActionsVisible((visible) => !visible)} className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-black" aria-label={`Show actions for image ${safeIndex + 1} of ${images.length}`} aria-expanded={actionsVisible} />
+        <button type="button" onClick={() => setActionsVisible((visible) => !visible)} className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-black" aria-label={`Show actions for image ${safeIndex + 1} of ${images.length}`} aria-expanded={actionsVisible} />
         {discountPercent > 0 && <span className="badge-sale absolute left-3 top-3 px-3 py-1 text-sm">-{discountPercent}% OFF</span>}
         <div className={`absolute bottom-3 right-3 z-20 flex gap-2 transition-opacity ${actionsVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}>
           <button type="button" onClick={() => void saveCurrentPhoto()} disabled={saveStatus === "saving"} className="btn-sweep btn-sweep-right btn-sweep-ink flex h-11 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-brand-black shadow-md disabled:opacity-60" aria-label={`Save photo ${safeIndex + 1} of ${images.length}`}><Download size={16} aria-hidden="true" /> <span>Save photo</span></button>

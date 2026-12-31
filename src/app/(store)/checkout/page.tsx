@@ -55,12 +55,6 @@ const DELIVERY_COPY_DEFAULTS = {
   returns_window_days: 14,
 };
 
-const METHOD_FEE_KEY: Record<string, keyof DeliveryFees> = {
-  standard: "delivery_standard",
-  express:  "delivery_express",
-  pickup:   "delivery_pickup",
-};
-
 interface SavedAddress {
   id: string;
   name: string;
@@ -307,9 +301,9 @@ export default function CheckoutPage() {
     return sum + Number(variant?.price ?? product.price) * item.quantity;
   }, 0));
 
-  const deliveryFee = calculateDeliveryFee({
+  const feeFor = (deliveryMethod: "standard" | "express" | "pickup") => calculateDeliveryFee({
     subtotal,
-    deliveryMethod: form.deliveryMethod as "standard" | "express" | "pickup",
+    deliveryMethod,
     standardFee: fees.delivery_standard,
     expressFee: fees.delivery_express,
     pickupFee: fees.delivery_pickup,
@@ -319,7 +313,8 @@ export default function CheckoutPage() {
     { id: "standard", label: "Standard Delivery", desc: standardEstimate(form.region, deliveryCopy).text },
     { id: "express", label: "Express Delivery", desc: deliveryCopy.delivery_express_estimate },
     { id: "pickup", label: "Pickup Point", desc: deliveryCopy.pickup_instructions },
-  ];
+  ] as const;
+  const deliveryFee = feeFor(deliveryMethods.find(method => method.id === form.deliveryMethod)?.id ?? "standard");
   const paymentMethods = PAYMENT_METHODS.map((method) => ({
     ...method,
     desc: deliveryCopy.pay_on_delivery_instructions,
@@ -575,11 +570,11 @@ export default function CheckoutPage() {
             </h2>
             <div className="space-y-2">
               {deliveryMethods.map((m) => {
-                const fee = fees[METHOD_FEE_KEY[m.id]];
+                const fee = feeFor(m.id);
                 return (
                   <label
                     key={m.id}
-                    className={`flex items-center justify-between p-4 border cursor-pointer transition-colors ${
+                      className={`flex items-center justify-between gap-3 p-4 border cursor-pointer transition-colors ${
                       form.deliveryMethod === m.id
                         ? "border-brand-black bg-gray-50"
                         : "border-gray-200 hover:border-gray-400"
@@ -599,7 +594,7 @@ export default function CheckoutPage() {
                         <p className="text-xs text-gray-500">{m.desc}</p>
                       </div>
                     </div>
-                    <span className="font-bold text-sm">
+                    <span className="shrink-0 text-sm font-bold">
                       {fee === 0 ? "FREE" : formatPrice(fee)}
                     </span>
                   </label>
@@ -772,9 +767,9 @@ export default function CheckoutPage() {
                     key={cartLineKey(item)}
                     className="flex justify-between text-sm gap-2"
                   >
-                    <span className="text-gray-700 truncate">
+                    <span className="min-w-0 break-words text-gray-700">
                       {product.name}
-                      {item.size && ` (${item.size})`} × {item.quantity}
+                      <span className="block text-xs text-gray-600">{[item.color, item.size, `Qty ${item.quantity}`].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="font-semibold whitespace-nowrap">
                       {formatPrice(price * item.quantity)}

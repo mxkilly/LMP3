@@ -190,7 +190,7 @@ export default function CatalogListing({
           <SlidersHorizontal size={16} aria-hidden="true" />
           Filters{hasFilters ? ` (${chips.length})` : ""}
         </button>
-        {facets.occasions.length > 0 && <div className="flex w-full gap-2 overflow-x-auto py-1 lg:ml-auto lg:w-auto" aria-label="Shop by occasion">
+        {facets.occasions.length > 0 && <div className="lampsi-scroll-x flex w-full gap-2 overflow-x-auto py-1 lg:ml-auto lg:w-auto" aria-label="Shop by occasion">
           {facets.occasions.map(({ label, image }) => (
             <button key={label} type="button" aria-pressed={occasion === label} onClick={() => updateQuery({ occasion: occasion === label ? "" : label })}
               className="flex shrink-0 items-center gap-2 border border-gray-200 pr-3 text-xs font-semibold hover:border-black aria-pressed:border-black aria-pressed:bg-black aria-pressed:text-white">

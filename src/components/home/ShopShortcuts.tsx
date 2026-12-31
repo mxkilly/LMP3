@@ -4,7 +4,7 @@ const edits = [
   { number: "01", label: "New arrivals", description: "Fresh to the shop", href: "/shop?isNew=true" },
   { number: "02", label: "Trending now", description: "The current favourites", href: "/shop?isTrending=true" },
   { number: "03", label: "The sale edit", description: "Styles with a reduced price", href: "/shop?sale=true" },
-  { number: "04", label: "Shop everything", description: "Find your next look", href: "/shop" },
+  { number: "04", label: "Shop all", description: "Find your next look", href: "/shop" },
 ] as const;
 
 export default function ShopShortcuts() {

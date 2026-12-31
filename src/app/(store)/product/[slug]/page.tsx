@@ -386,7 +386,10 @@ export default function ProductPage() {
         <div className="flex min-w-0 flex-col md:sticky md:top-24 md:self-start">
           {/* Name + rating */}
           <div className="mb-2">
-            {currentCategory && <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.24em] text-brand-pink">LAMPSI / {currentCategory.name}</p>}
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-brand-pink">LAMPSI{currentCategory && ` / ${currentCategory.name}`}</p>
+              <ProductShare productId={product.id} slug={product.slug} title={product.name} />
+            </div>
             {(avgRating > 0) && (
               <div className="flex items-center gap-1 mb-2">
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -405,10 +408,7 @@ export default function ProductPage() {
                 </span>
               </div>
             )}
-            <div className="flex items-start justify-between gap-3">
-              <h1 className="min-w-0 break-words text-xl font-black leading-tight text-brand-black sm:text-2xl xl:text-[2rem]">{product.name}</h1>
-              <ProductShare productId={product.id} slug={product.slug} title={product.name} />
-            </div>
+            <h1 className="break-words text-xl font-black leading-tight text-brand-black sm:text-2xl xl:text-[2rem]">{product.name}</h1>
           </div>
 
           {/* Price */}
@@ -416,7 +416,7 @@ export default function ProductPage() {
             <span className="text-2xl font-bold text-brand-black">
               {formatPrice(currentPrice)}
             </span>
-            {product.comparePrice && (
+            {discountPercent > 0 && (
               <span className="text-lg text-gray-400 line-through">
                 {formatPrice(product.comparePrice)}
               </span>
@@ -772,7 +772,7 @@ export default function ProductPage() {
         <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-gray-200 bg-white p-3 shadow-[0_-10px_32px_-16px_rgba(0,0,0,0.25)] lg:hidden">
           <div className="flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-gray-500 truncate">{product.name}</p>
+              <p className="truncate text-[10px] font-bold uppercase tracking-[0.1em] text-gray-600">{[selectedSize && `Size ${selectedSize}`, selectedColor, product.name].filter(Boolean).join(" · ")}</p>
               <p className="text-sm font-black text-brand-black">{formatPrice(currentPrice)}</p>
             </div>
             <button

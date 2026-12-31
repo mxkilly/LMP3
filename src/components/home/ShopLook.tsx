@@ -29,13 +29,13 @@ export default function ShopLook({ looks }: { looks: LookSlide[] }) {
           </Link>
         </div>
         <div className="flex min-w-0 flex-col justify-center px-5 py-5 md:px-[4vw] md:py-10 xl:px-20">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 pr-12 md:pr-0">
             <p className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-[.22em] text-brand-gold">
-              <span className="h-px w-7 bg-brand-gold" /> The lookbook
+              <span className="hidden h-px w-7 bg-brand-gold sm:block" /> The lookbook
             </p>
             {looks.length > 1 && <div className="flex items-center">
               <button type="button" aria-label="Previous look" onClick={() => setIndex((index + looks.length - 1) % looks.length)} className="grid h-11 w-11 place-items-center hover:text-brand-gold"><ArrowLeft size={18} /></button>
-              <span className="text-xs tabular-nums">{index + 1} / {looks.length}</span>
+              <span className="whitespace-nowrap text-xs tabular-nums max-[370px]:sr-only">{index + 1} / {looks.length}</span>
               <button type="button" aria-label="Next look" onClick={() => setIndex((index + 1) % looks.length)} className="grid h-11 w-11 place-items-center hover:text-brand-gold"><ArrowRight size={18} /></button>
             </div>}
           </div>
