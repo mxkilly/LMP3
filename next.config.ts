@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
+    // Serve uploaded photos directly on Vercel; the hosted optimizer can
+    // return 402 for every size even when the original is available.
+    unoptimized: process.env.VERCEL === "1" && process.env.LAMPSI_IMAGE_OPTIMIZATION !== "true",
     qualities: [75, 80, 90],
     contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",

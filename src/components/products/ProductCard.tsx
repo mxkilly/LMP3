@@ -143,6 +143,7 @@ export default function ProductCard({
   variant = "default",
 }: ProductCardProps) {
   const [hovered, setHovered] = useState(false);
+  const [alternateLoaded, setAlternateLoaded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [addingVariantId, setAddingVariantId] = useState<string | null>(null);
   const colorOptions = useMemo(() => uniqueVariantValues(product.variants, "color"), [product.variants]);
@@ -193,8 +194,8 @@ export default function ProductCard({
   return (
     <article
       className="product-card-layout group relative flex h-full min-w-0 flex-col product-card-hover"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
     >
       <div className="relative aspect-[3/4] overflow-hidden bg-gray-100">
         <Link href={`/product/${product.slug}`} onClick={recordProductClick} className="absolute inset-0 block" aria-label={`View ${product.name}`}>
@@ -205,17 +206,18 @@ export default function ProductCard({
               fill
               priority={priority}
               quality={90}
-              className={`object-contain transition-[opacity,transform] duration-300 ${hovered && alternateImage ? "scale-[1.02] opacity-0" : "scale-100 opacity-100"}`}
+              className={`object-contain transition-[opacity,transform] duration-300 ${hovered && alternateLoaded ? "scale-[1.02] opacity-0" : "scale-100 opacity-100"}`}
               sizes={imageSizes}
             />
           )}
-          {alternateImage && (
+          {alternateImage && (hovered || alternateLoaded) && (
             <Image
               src={alternateImage.url}
+              onLoad={() => setAlternateLoaded(true)}
               alt=""
               fill
               quality={90}
-              className={`object-contain transition-[opacity,transform] duration-300 ${hovered ? "scale-[1.02] opacity-100" : "scale-100 opacity-0"}`}
+              className={`object-contain transition-[opacity,transform] duration-300 ${hovered && alternateLoaded ? "scale-[1.02] opacity-100" : "scale-100 opacity-0"}`}
               sizes={imageSizes}
               aria-hidden="true"
             />

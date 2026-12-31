@@ -389,12 +389,12 @@ export default function AiAssistant({ config }: { config: AiAssistantPublicConfi
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className="btn-sweep btn-sweep-left btn-sweep-gold group peer fixed bottom-36 right-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border border-white/20 bg-neutral-950 px-4 text-xs font-extrabold text-white shadow-[0_14px_36px_rgba(0,0,0,0.28)] lg:bottom-20"
+          className="btn-sweep btn-sweep-left btn-sweep-gold group peer fixed bottom-[calc(9rem+env(safe-area-inset-bottom))] right-3 z-40 inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full border border-white/20 bg-neutral-950 text-xs font-extrabold text-white shadow-[0_14px_36px_rgba(0,0,0,0.28)] lg:bottom-20 lg:right-4 lg:px-4"
           data-floating-control-open={open}
           aria-label={config.available ? `Ask ${config.assistantName}, LAMPSI AI Style Assistant` : `Open Human Support through ${config.assistantName}`}
         >
           {config.available ? <Sparkles size={16} className="text-brand-gold transition-colors group-hover:text-brand-black" aria-hidden="true" /> : <Headphones size={16} className="text-brand-gold transition-colors group-hover:text-brand-black" aria-hidden="true" />}
-          {config.available ? `Ask ${config.assistantName}` : "Human Support"}
+          <span className="sr-only lg:not-sr-only">{config.available ? `Ask ${config.assistantName}` : "Human Support"}</span>
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

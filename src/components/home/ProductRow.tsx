@@ -23,7 +23,7 @@ export default function ProductRow({
   return (
     <section className="py-10">
       <div className="container-store">
-        <ScrollReveal className="mb-6 flex items-end justify-between gap-4">
+        <ScrollReveal className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             {subtitle && (
               <p
@@ -45,7 +45,7 @@ export default function ProductRow({
           )}
         </ScrollReveal>
 
-        <ProductGrid products={products} priorityCount={2} />
+        <ProductGrid products={products} priorityCount={0} />
       </div>
     </section>
   );

@@ -21,7 +21,7 @@ export default function ShopLook({ looks }: { looks: LookSlide[] }) {
       <div className="mx-auto grid max-w-[100rem] md:grid-cols-2">
         <div className="relative min-w-0">
           <Link href={`/product/${lead.slug}`} className="group relative block h-[clamp(20rem,47svh,34rem)] overflow-hidden bg-neutral-900 md:h-full md:min-h-[32rem] lg:min-h-[min(48vw,43rem)]">
-            <Image key={lead.image} src={lead.image} fill loading="eager" fetchPriority="high" alt={lead.name} className="object-cover object-[center_30%] transition-transform duration-700 motion-safe:group-hover:scale-[1.025]" sizes="(min-width:768px) 50vw, 100vw" />
+            <Image key={lead.image} src={lead.image} fill loading="eager" fetchPriority="high" alt={lead.name} className="object-cover object-top transition-transform duration-700 motion-safe:group-hover:scale-[1.025]" sizes="(min-width:768px) 50vw, 100vw" />
             <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/80 to-transparent px-5 pb-5 pt-20 text-white sm:px-8">
               <span className="text-sm font-semibold">{lead.name}<span className="mt-1 block text-xs">{formatPrice(lead.price)}</span></span>
               <ArrowUpRight size={22} aria-hidden="true" />

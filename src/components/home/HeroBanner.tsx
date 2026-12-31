@@ -64,7 +64,7 @@ function HeroSlidePicture({ item, priority }: { item: BannerSlide; priority: boo
 
   return (
     <picture>
-      {mobile?.srcSet && <source media="(max-width: 639px)" srcSet={mobile.srcSet} />}
+      {mobile && <source media="(max-width: 639px)" srcSet={mobile.srcSet || mobile.src} />}
       <img {...desktop} alt="" />
     </picture>
   );

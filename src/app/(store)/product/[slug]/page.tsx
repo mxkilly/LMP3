@@ -738,7 +738,7 @@ export default function ProductPage() {
           <div className="lampsi-scroll-x flex gap-4 overflow-x-auto pb-2">
             {related.map((product) => (
               <div key={product.id} className="shrink-0 w-[200px] sm:w-[220px]">
-                <ProductCard key={product.id} product={product} priority variant="strip" imageSizes="(max-width: 640px) 200px, 220px" />
+                <ProductCard key={product.id} product={product} variant="strip" imageSizes="(max-width: 640px) 200px, 220px" />
               </div>
             ))}
           </div>
@@ -749,7 +749,7 @@ export default function ProductPage() {
       {recentlyViewed.length > 0 && (
         <div className="mt-16">
           <h2 className="section-heading mb-6">Recently Viewed</h2>
-          <ProductGrid products={recentlyViewed} />
+          <ProductGrid products={recentlyViewed} priorityCount={0} />
         </div>
       )}
 
