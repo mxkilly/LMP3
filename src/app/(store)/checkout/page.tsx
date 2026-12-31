@@ -68,7 +68,7 @@ interface SavedAddress {
 }
 
 export default function CheckoutPage() {
-  const { items, clearCart } = useCart();
+  const { items, hydrated, clearCart } = useCart();
   const router = useRouter();
 
   const [products, setProducts]         = useState<Record<string, Product>>({});
@@ -116,6 +116,7 @@ export default function CheckoutPage() {
 
   // Fetch products, delivery fees, and user saved addresses on mount
   useEffect(() => {
+    if (!hydrated) return;
     if (items.length === 0) {
       router.replace("/cart");
       return;
@@ -170,7 +171,7 @@ export default function CheckoutPage() {
           setForm((f) => ({ ...f, name: meData.user.name || f.name, email: meData.user.email || f.email }));
         }
       }).finally(() => setLoading(false));
-  }, [items, router]);
+  }, [hydrated, items, router]);
 
   useEffect(() => {
     const attributedItems = items.flatMap((item) => (

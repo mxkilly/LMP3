@@ -69,6 +69,13 @@ test("cart presentation calculates subtotal and configured delivery progress", (
   assert.equal(freeDeliveryProgress(320, 300)?.unlocked, true);
 });
 
+test("checkout waits for saved cart hydration before redirecting an empty bag", async () => {
+  const checkout = await source("src/app/(store)/checkout/page.tsx");
+  assert.match(checkout, /const \{ items, hydrated, clearCart \} = useCart\(\)/);
+  assert.match(checkout, /useEffect\(\(\) => \{\s*if \(!hydrated\) return;\s*if \(items\.length === 0\) \{\s*router\.replace\("\/cart"\)/);
+  assert.match(checkout, /\}, \[hydrated, items, router\]\)/);
+});
+
 test("gallery navigation wraps safely with thirty images", () => {
   assert.equal(nextGalleryIndex(29, 30, 1), 0);
   assert.equal(nextGalleryIndex(0, 30, -1), 29);
