@@ -19,7 +19,7 @@ import {
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { formatPrice, getDiscountPercent } from "@/lib/utils";
-import { genericSizeFinderSupported } from "@/lib/sizeFinder";
+import { genericSizeFinderSupported, hasSizeFinderMeasurements } from "@/lib/sizeFinder";
 import ProductCard from "@/components/products/ProductCard";
 import ProductGrid from "@/components/products/ProductGrid";
 import ProductGallery from "@/components/products/ProductGallery";
@@ -273,13 +273,14 @@ export default function ProductPage() {
     categoryCursor = categoryCursor.parent ?? undefined;
   }
 
-  // The finder button must not appear on products it cannot size. SizeFinder
-  // already refuses to recommend for accessories internally, but that only
-  // governed the dialog — the button itself was gated on `sizes.length`, so
-  // watches and heels that happened to carry size strings still offered it.
+  // Don't offer a finder for accessories or for garments whose currently
+  // purchasable sizes have no usable measurements yet.
   const sizeFinderSupported = genericSizeFinderSupported(
     categoryPath.map((category) => category.name),
     product.name,
+  ) && hasSizeFinderMeasurements(
+    product.sizeMeasurements ?? [],
+    sizes.filter((size) => size.available && size.compatible).map((size) => size.value),
   );
 
   function selectColor(color: string) {

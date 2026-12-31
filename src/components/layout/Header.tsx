@@ -564,6 +564,9 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
       {totalItems > 9 ? "9+" : totalItems}
     </span>
   );
+  const cartLabel = totalItems > 0
+    ? `Cart ${totalItems > 9 ? "9+" : totalItems} ${totalItems === 1 ? "item" : "items"}`
+    : "Cart";
 
   return (
     <Dialog.Root
@@ -638,7 +641,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
               <Search size={20} />
             </button>
 
-            <Link href="/wishlist" className="relative p-2.5 hover:text-brand-pink transition-colors" aria-label="Wishlist">
+            <Link href="/wishlist" className="relative p-2.5 hover:text-brand-pink transition-colors" aria-label={wishlistCount > 0 ? `Wishlist ${wishlistCount} saved` : "Wishlist"}>
               <Heart size={20} />
               {wishlistCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-pink text-[10px] font-bold">
@@ -714,7 +717,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
               </nav>
             </DesktopActionPreview>
 
-            <Link href="/cart" className="relative p-2.5 transition-colors hover:text-brand-pink lg:hidden" aria-label="Cart">
+            <Link href="/cart" className="relative p-2.5 transition-colors hover:text-brand-pink lg:hidden" aria-label={cartLabel}>
               <ShoppingBag size={20} aria-hidden="true" />
               {cartBadge}
             </Link>
@@ -730,7 +733,7 @@ export default function Header({ categories }: { categories: StorefrontNavigatio
                   href="/cart"
                   data-preview-trigger
                   className="relative block p-2.5 transition-colors hover:text-brand-pink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
-                  aria-label="Cart"
+                   aria-label={cartLabel}
                   aria-expanded={activePreview === "cart"}
                   aria-controls="cart-preview-panel"
                 >

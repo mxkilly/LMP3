@@ -531,7 +531,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
       <section className="space-y-3">
         <div className="border-b pb-2">
           <h2 className="text-xs font-bold uppercase tracking-widest text-gray-500">Size &amp; Fit Measurements</h2>
-          <p className="mt-1 text-xs leading-relaxed text-gray-500">Optional. Enter full garment circumference in centimetres, not laid-flat width. Length and inseam are linear measurements.</p>
+           <p className="mt-1 text-xs leading-relaxed text-gray-500">Optional. Add one row per size (e.g. S, then M), including sizes listed together in a variant. Enter full garment circumference in centimetres, not laid-flat width. Length and inseam are linear measurements.</p>
         </div>
         {form.sizeMeasurements.length > 0 && (
           <div className="max-w-full overflow-x-auto overscroll-x-contain">
@@ -543,7 +543,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
                 {form.sizeMeasurements.map((row, index) => (
                   <tr key={row.rowKey}>
                     {MEASUREMENT_INPUT_KEYS.map((key) => (
-                      <td key={key} className="pb-2 pr-2"><input type={key === "sizeLabel" ? "text" : "number"} min={key === "sizeLabel" ? undefined : 0.1} max={key === "sizeLabel" ? undefined : 500} step={key === "sizeLabel" ? undefined : 0.1} value={row[key]} onChange={(event) => setMeasurement(index, key, event.target.value)} className={`input-field text-sm ${key === "sizeLabel" ? "w-20" : "w-28"}`} placeholder={key === "sizeLabel" ? "S, M…" : "cm"} aria-label={`${key} for measurement row ${index + 1}`} /></td>
+                       <td key={key} className="pb-2 pr-2"><input type={key === "sizeLabel" ? "text" : "number"} min={key === "sizeLabel" ? undefined : 0.1} max={key === "sizeLabel" ? undefined : 500} step={key === "sizeLabel" ? undefined : 0.1} value={row[key]} onChange={(event) => setMeasurement(index, key, event.target.value)} className={`input-field text-sm ${key === "sizeLabel" ? "w-20" : "w-28"}`} placeholder={key === "sizeLabel" ? "e.g. M" : "cm"} aria-label={`${key} for measurement row ${index + 1}`} /></td>
                     ))}
                     <td className="pb-2"><button type="button" onClick={() => setForm((current) => ({ ...current, sizeMeasurements: current.sizeMeasurements.filter((_, rowIndex) => rowIndex !== index) }))} className="inline-flex h-10 w-10 items-center justify-center text-gray-400 hover:text-red-600" aria-label={`Remove size measurement ${index + 1}`}><Trash2 size={14} /></button></td>
                   </tr>

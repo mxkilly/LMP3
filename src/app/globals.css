@@ -533,7 +533,7 @@
 
   /* Product badges */
   .badge-new {
-    @apply inline-flex items-center bg-brand-pink px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white;
+    @apply inline-flex items-center bg-brand-pink-dark px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white;
   }
 
   .badge-sale {

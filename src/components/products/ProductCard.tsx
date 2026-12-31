@@ -308,7 +308,7 @@ export default function ProductCard({
         )}
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="font-bold text-brand-black">{formatPrice(product.price)}</span>
-          {product.comparePrice && <span className="text-xs text-gray-400 line-through">{formatPrice(product.comparePrice)}</span>}
+          {product.comparePrice && <span className="text-xs text-gray-600 line-through">{formatPrice(product.comparePrice)}</span>}
           {discountPercent > 0 && <span className="text-[10px] font-bold text-brand-red">{discountPercent}% OFF</span>}
         </div>
         {variant === "strip" && directVariant && (

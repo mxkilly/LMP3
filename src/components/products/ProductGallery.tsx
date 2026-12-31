@@ -101,7 +101,7 @@ export default function ProductGallery({ images, productId, productName, discoun
         onTouchEnd={(event) => endSwipe(event.changedTouches[0].clientX)}
       >
         <Image key={current.id} src={current.url} alt={current.alt || productName} fill priority quality={90} className="pointer-events-none animate-fade-in-up object-contain transition-transform duration-500 group-hover:scale-[1.03]" sizes="(max-width: 768px) 100vw, 50vw" />
-        <div className="absolute right-3 bottom-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm shadow-lg transition-opacity opacity-0 group-hover:opacity-100" aria-label="Zoom in on image">
+        <div className="absolute right-3 bottom-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm shadow-lg transition-opacity opacity-0 group-hover:opacity-100" aria-hidden="true">
           <Expand size={15} strokeWidth={2} />
         </div>
         <button type="button" onClick={() => setActionsVisible((visible) => !visible)} className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-black" aria-label={`Show actions for image ${safeIndex + 1} of ${images.length}`} aria-expanded={actionsVisible} />

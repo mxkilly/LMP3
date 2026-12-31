@@ -81,11 +81,25 @@ export function availableSizeMeasurements(
   return measurements.filter((row) => allowed.has(normalizedSize(row.sizeLabel)));
 }
 
+/** Show the finder only when a purchasable size has a usable garment girth. */
+export function hasSizeFinderMeasurements(
+  measurements: ProductSizeMeasurementInput[],
+  availableSizes: string[],
+): boolean {
+  return availableSizeMeasurements(measurements, availableSizes)
+    .some((row) => GIRTH_FIELDS.some((field) => usable(row[field])));
+}
+
 export function invalidSizeMeasurementLabels(
   measurements: ProductSizeMeasurementInput[],
   variants: VariantSizeInput[],
 ): string[] {
-  const variantSizes = new Set(variants.map((variant) => normalizedSize(variant.size)).filter(Boolean));
+  // Older catalog variants can store "S, M, L" in one row. The storefront
+  // already treats these as separate sizes, so Admin must accept measurements
+  // for each individual size instead of requiring the joined string.
+  const variantSizes = new Set(
+    variants.flatMap((variant) => (variant.size ?? "").split(",").map(normalizedSize).filter(Boolean)),
+  );
   return measurements
     .map((row) => row.sizeLabel.trim())
     .filter((label) => !variantSizes.has(normalizedSize(label)));

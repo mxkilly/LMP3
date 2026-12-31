@@ -64,7 +64,7 @@ export default function Footer() {
           <Link href="/" className="inline-block" aria-label={`${settings.site_name} home`}>
             <Image src={logo} alt={settings.site_name} width={230} height={77} className="mb-3 h-12 w-auto object-contain" unoptimized={logo.startsWith("http")} />
           </Link>
-          <p className="mb-4 max-w-[260px] text-xs leading-relaxed text-gray-500">{settings.site_tagline}</p>
+          <p className="mb-4 max-w-[260px] text-xs leading-relaxed text-gray-400">{settings.site_tagline}</p>
           {showSocial && <SocialHoverCard />}
         </div>
 
@@ -91,7 +91,7 @@ export default function Footer() {
         </ul>
       </nav>
 
-      <div className="overflow-hidden transition-[max-height,opacity] duration-500 ease-in-out" style={{ maxHeight: showLinks ? 420 : 0, opacity: showLinks ? 1 : 0 }} aria-hidden={!showLinks}>
+      <div className="overflow-hidden transition-[max-height,opacity] duration-500 ease-in-out" style={{ maxHeight: showLinks ? 420 : 0, opacity: showLinks ? 1 : 0 }} aria-hidden={!showLinks} inert={!showLinks}>
         <div className="container-store grid grid-cols-2 gap-x-6 gap-y-6 pb-8 md:grid-cols-3">
           {[
             { title: "Shop", links: SHOP_LINKS.map((link) => ({ ...link, id: link.href })) },
@@ -103,7 +103,7 @@ export default function Footer() {
               <ul className="space-y-2">
                 {column.links.map((link) => (
                   <li key={link.id}>
-                    <Link href={link.href} className="text-xs text-gray-500 transition-colors hover:text-white">{link.label}</Link>
+                    <Link href={link.href} className="text-xs text-gray-400 transition-colors hover:text-white">{link.label}</Link>
                   </li>
                 ))}
               </ul>
@@ -121,7 +121,7 @@ export default function Footer() {
               <CashBadge />
             </div>
           )}
-          <p className="text-center text-[10px] text-gray-500 sm:ml-auto sm:text-right">© {new Date().getFullYear()} {legalIdentity}. All Rights Reserved.</p>
+          <p className="text-center text-[10px] text-gray-400 sm:ml-auto sm:text-right">© {new Date().getFullYear()} {legalIdentity}. All Rights Reserved.</p>
         </div>
       </div>
     </footer>

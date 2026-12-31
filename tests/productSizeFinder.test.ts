@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
+  hasSizeFinderMeasurements,
   invalidSizeMeasurementLabels,
   genericSizeFinderSupported,
   recommendProductSize,
@@ -101,6 +102,18 @@ test("Admin measurement labels must match actual variant size labels", () => {
     [{ size: "S" }, { size: "M" }],
   ), ["XL"]);
   assert.deepEqual(invalidSizeMeasurementLabels([{ sizeLabel: "M", bustCm: 98 }], [{ size: " M " }]), []);
+  assert.deepEqual(invalidSizeMeasurementLabels(
+    [{ sizeLabel: "m", bustCm: 98 }, { sizeLabel: "2XL", chestCm: 115 }, { sizeLabel: "XS", bustCm: 85 }],
+    [{ size: "S, M, L, 2XL" }],
+  ), ["XS"]);
+});
+
+test("the finder is only offered when an available size has a usable girth", () => {
+  assert.equal(hasSizeFinderMeasurements([], ["M"]), false);
+  assert.equal(hasSizeFinderMeasurements([{ sizeLabel: "M", inseamCm: 72 }], ["M"]), false);
+  assert.equal(hasSizeFinderMeasurements([{ sizeLabel: "M", chestCm: 96 }], ["L"]), false);
+  assert.equal(hasSizeFinderMeasurements([{ sizeLabel: "m", chestCm: 96 }], ["M"]), true);
+  assert.equal(hasSizeFinderMeasurements([{ sizeLabel: "M", chestCm: 301 }], ["M"]), false);
 });
 
 test("size finder is offered on garments and withheld from accessories", () => {

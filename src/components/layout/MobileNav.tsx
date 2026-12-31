@@ -36,7 +36,7 @@ export default function MobileNav() {
               key={href}
               href={href}
               className={`relative flex flex-1 flex-col items-center justify-center py-2 gap-0.5 text-[10px] font-semibold uppercase tracking-wide transition-colors ${
-                active ? "text-brand-black" : "text-gray-400"
+                 active ? "text-brand-black" : "text-gray-600"
               }`}
             >
               <span className="relative">

@@ -166,9 +166,11 @@ export default function HeroBanner() {
       </div>
 
       {slides.length > 1 && (
-        <div className="absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 gap-2">
+        <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-1">
           {slides.map((item, index) => (
-            <button key={item.id} type="button" onClick={() => setActive(index)} className={`h-1 transition-[width,background-color] ${index === active ? "w-10 bg-brand-pink" : "w-3 bg-white/40 hover:bg-white/75"}`} aria-label={`Show slide ${index + 1}: ${item.title}`} aria-current={index === active} />
+            <button key={item.id} type="button" onClick={() => setActive(index)} className="group flex h-11 w-11 items-center justify-center" aria-label={`Show slide ${index + 1}: ${item.title}`} aria-current={index === active}>
+              <span className={`h-1 transition-[width,background-color] ${index === active ? "w-10 bg-brand-pink" : "w-3 bg-white/60 group-hover:bg-white"}`} aria-hidden="true" />
+            </button>
           ))}
         </div>
       )}

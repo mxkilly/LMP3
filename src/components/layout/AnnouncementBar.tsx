@@ -47,7 +47,7 @@ export default function AnnouncementBar() {
   const item = items[index];
 
   return (
-    <div className="relative bg-brand-pink px-4 py-2.5 text-white" role="region" aria-label="Store announcements">
+    <div className="relative bg-brand-pink-dark px-4 py-2.5 text-white" role="region" aria-label="Store announcements">
       <div className="container-store flex items-center justify-center gap-4 text-[11px] font-bold uppercase tracking-[0.1em] sm:text-xs">
         <button type="button" onClick={() => setIndex((current) => (current - 1 + items.length) % items.length)} className="hidden items-center opacity-70 transition-opacity hover:opacity-100 sm:flex" aria-label="Previous announcement"><ChevronLeft size={14} /></button>
         <Link href={item.link.startsWith("/") ? item.link : "/shop"} className="min-w-0 text-center tracking-widest hover:underline">{item.message}</Link>
